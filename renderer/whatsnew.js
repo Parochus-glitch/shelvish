@@ -8,6 +8,24 @@
 //   sections: [{ h, items: [[headline, more]] }] }; newest first.
 window.BS_WHATSNEW = [
   {
+    version: '1.12.0.0', android: '1.12.0.0', date: '2026-12-15', title: "Shelvish's first release: spines on the left, a museum of magazines and TV, square GBA boxes",
+    highlights: [
+      "Spines only on the box's left side, as on a real retail box: the right side is solid, and cardboard boxes take the dominant colour of the front cover's right edge",
+      "The Museum is now just the magazine viewer and the Retro TV: the game shelves are gone",
+      "Game Boy Advance boxes are square, as the real boxes are"
+    ],
+    platforms: [
+      "All platforms: Windows portable, Linux AppImage and Android builds."
+    ],
+    sections: [
+      { h: "Changed", items: [
+        ["Spines on the left side only", "A box's spine used to show on both sides as you scrolled, and could poke out below the case. Now the spine appears only when the box turns to reveal its left side, the side the spine is on on a real retail box. The right side is solid: the case colour for CD/DVD and plastic cartridge cases, and for printed cardboard boxes (N64, SNES, NES, the Game Boy family and the like) the dominant colour of the right edge of the front cover, so Super Mario 64's right side is solid red."],
+        ["A museum of magazines and TV", "The Museum no longer has shelves of games. Entering it gives you the magazine and guide racks and the Retro TV, and navigation only ever lands on a rack or the TV. The TV is always there now."],
+        ["Square Game Boy Advance boxes", "GBA boxes were drawn as rectangles, the same shape as Game Boy and Game Boy Color boxes. The real US/EU GBA boxes are essentially square, and so are they on the shelf now. Game Boy and Game Boy Color boxes are unchanged."]
+      ] }
+    ]
+  },
+  {
     version: '1.11.0.0', android: '1.11.0.0', date: '2026-11-16', title: "Museum rooms, and a Retro TV with its own body and sound",
     highlights: [
       "Museum rooms: a room per maker or per genre, with an Arcade wing, a Computers room and a Reading & media room",
