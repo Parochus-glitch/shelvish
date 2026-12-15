@@ -30,6 +30,19 @@ server.listen(0, async () => {
       await page.keyboard.press('ArrowDown'); await page.waitForTimeout(1400);
     }
     check('every console\'s spines are as tall as their boxes', seen.length >= 4 && !bad.length, JSON.stringify({ seen: seen.length, bad }));
+    // Shelvish: the spine is only on the box's left side (as on a retail box); the right/opening side is solid
+    const sides = await page.evaluate(() => ({ rightSpine: document.querySelectorAll('.slot .f-right .spine-img, .slot .f-right .spine-band, .slot .f-right .spine-title').length,
+      leftSpine: document.querySelectorAll('.slot .f-left .spine-title').length, slots: document.querySelectorAll('.slot').length }));
+    check('no spine on the right side of any box (left side only)', sides.slots > 0 && sides.rightSpine === 0 && sides.leftSpine === sides.slots, JSON.stringify(sides));
+    // Shelvish: cardboard boxes (N64…) take their right-side colour from the front cover's right edge;
+    // plastic cases (Switch/DS/Vita/clamshells) and jewel cases keep their case colour
+    const edge = await page.evaluate(() => { const E = Shelf._edge; if (!E) return null;
+      const strip = spec => { const d = []; for (const [rgb, n] of spec) for (let i = 0; i < n; i++) d.push(...rgb, 255); return new Uint8ClampedArray(d); };
+      return { mario: E.dominantColor(strip([[[220, 30, 35], 70], [[245, 245, 245], 15], [[40, 80, 200], 10]])),
+        card: ['n64', 'snes', 'nes', 'gb', 'gba'].map(id => E.isCardId(id)),
+        plastic: ['switch', 'nds', 'psvita', 'megadrive', 'psx'].map(id => E.isCardId(id)) }; });
+    check('cardboard right side samples the front edge colour (Mario 64 red)', edge && edge.mario === 'rgb(220,30,35)', JSON.stringify(edge));
+    check('only printed cardboard boxes sample; plastic/jewel cases keep case colour', edge && edge.card.every(Boolean) && edge.plastic.every(x => !x), JSON.stringify(edge));
     const src = fs.readFileSync(path.join(WWW, 'inspect3d.js'), 'utf8');
     check('Inspect: the modelled cases\' booklet clips are clear plastic, not solid blocks over the booklet', /\/Clip\/\.test\(n\.name \|\| ''\)\) \{ n\.material = clear;/.test(src) && /opacity: \.28/.test(src));
     check('Inspect: a disc game in the card case doesn\'t show that case\'s booklet under its disc', /if \(disc && names\.includes\('Booklet'\)\) \{ n\.visible = false;/.test(src));

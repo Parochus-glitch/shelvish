@@ -367,6 +367,48 @@ function sampleHueHere(url,cb){
     if(best!=null){capSet(hueCache,url,best,400);cb(best)}}catch(e){}};img.decode?img.decode().then(go,go):go()}; /* decoded off the main thread first: drawImage then only scales it */
   img.src=url;
 }
+/* Shelvish: a printed cardboard box (N64, SNES, NES, Game Boy family…: sharp corners, thick) has no plastic
+   opening side — its right side is printed card, and the ScreenScraper spine asset is only the left side.
+   So the right face takes the dominant colour of the right strip of the front cover (Super Mario 64's
+   front is red down its right side, so its right face is solid red). CD/DVD/jewel and plastic cartridge
+   cases (Switch, DS/3DS, Vita, Genesis clamshells) keep their solid case colour. */
+const isCardBox=os=>!!os&&(os.pack?os.pack==="box":(os.rc||.03)<=.012&&(os.depth||0)>=.1);
+const edgeCache=new Map(),edgeWait=new Map();
+// the dominant colour of RGBA pixels: the most populous coarse colour bin, averaged within the bin
+// (a plain average of busy art muddies to brown/grey; the mode keeps Mario red red)
+function dominantColor(d){
+  const bins=new Map();let best=null,bestN=0;
+  for(let i=0;i<d.length;i+=4){if(d[i+3]<128)continue;
+    const k=((d[i]>>5)<<6)|((d[i+1]>>5)<<3)|(d[i+2]>>5);
+    let b=bins.get(k);if(!b){b={n:0,r:0,g:0,b:0};bins.set(k,b)}
+    b.n++;b.r+=d[i];b.g+=d[i+1];b.b+=d[i+2];
+    if(b.n>bestN){bestN=b.n;best=b}}
+  return best?`rgb(${Math.round(best.r/best.n)},${Math.round(best.g/best.n)},${Math.round(best.b/best.n)})`:null;
+}
+function sampleEdge(g,cb){
+  const url=thumb(g.art&&g.art.front,128);if(!url)return;
+  if(edgeCache.has(url)){const c=edgeCache.get(url);if(c)cb(c);return}
+  if(edgeWait.has(url)){edgeWait.get(url).push(cb);return}
+  edgeWait.set(url,[cb]);
+  const done=c=>{capSet(edgeCache,url,c,400);const ws=edgeWait.get(url)||[];edgeWait.delete(url);if(c)ws.forEach(f=>f(c))};
+  const read=(src,w,h)=>{const c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d",{willReadFrequently:true});
+    x.drawImage(src,0,0,w,h); // the rightmost ~12% of the front, full height
+    return dominantColor(x.getImageData(Math.floor(w*.88),0,w-Math.floor(w*.88),h).data)};
+  if(tinyOk(url)){tinyBits(url,48,48).then(bm=>{const c=read(bm,48,48);bm.close&&bm.close();return c}).then(done,()=>sampleEdgeHere(url,read,done));return}
+  sampleEdgeHere(url,read,done);
+}
+function sampleEdgeHere(url,read,done){
+  const img=new Image();img.crossOrigin="anonymous";
+  img.onload=()=>{const go=()=>{try{done(read(img,48,48))}catch(e){done(null)}};img.decode?img.decode().then(go,go):go()};
+  img.onerror=()=>done(null);
+  img.src=url;
+}
+// paint a cardboard box's right face from its front cover (async; the case colour shows until sampled,
+// and stays if there is no front art or sampling fails). elOf guards against a slot taken down meanwhile.
+function paintEdge(el,g,os){
+  if(!el||!isCardBox(os)||!(g.art&&g.art.front))return;
+  sampleEdge(g,c=>{if(!el.isConnected)return;const f=el.querySelector(".f-right");if(f)f.style.background=c});
+}
 
 /* ---------- build & layout ---------- */
 function measure(){
@@ -417,7 +459,7 @@ function qsPrebuild(){if(qsPrebuild.done||!window.requestIdleCallback)return;qsP
 function mount(s){
   const g=s.g,i=s.i,sh=st();const slot=document.createElement("div");slot.className="slot";
   slot.innerHTML=`<div class="box"><div class="face f-front"><img alt="" draggable="false" decoding="async" crossorigin="anonymous"><div class="dim"></div><div class="glare"></div><div class="sheen"></div></div><div class="face f-back"></div>
-      <div class="face f-left"><div class="spine-band"></div><div class="spine-title"></div></div><div class="face f-right spine2"><div class="spine-band"></div><div class="spine-title"></div></div><div class="face bev bev-fl"></div><div class="face bev bev-fr"></div><div class="face bev bev-bl"></div><div class="face bev bev-br"></div></div>`;
+      <div class="face f-left"><div class="spine-band"></div><div class="spine-title"></div></div><div class="face f-right"></div> <!-- the opening side: solid case colour, no spine (the spine is only on the left, as on a retail box) --><div class="face bev bev-fl"></div><div class="face bev bev-fr"></div><div class="face bev bev-bl"></div><div class="face bev bev-br"></div></div>`;
   const os=stOf(g);
   const gScale=(cfgInfo&&cfgInfo.config&&cfgInfo.config.ui&&cfgInfo.config.ui.gameScale&&cfgInfo.config.ui.gameScale[g.id])||1;
   if(os!==sh||gScale!==1){
@@ -433,7 +475,8 @@ function mount(s){
   slot.querySelectorAll(".spine-band").forEach(band=>{band.style.background=os.spineBand.bg;band.style.color=os.spineBand.fg;band.textContent=g.kind==="emulator"?"EMU":g.kind==="setup"?"ADD":os.spineBand.label});
   slot.querySelectorAll(".spine-title").forEach(t=>t.textContent=g.title);
   // (beta.10) Android: the spine's small copy sized like the front's (thumb), not the 1024 px display copy, on every case made
-  if(g.art&&g.art.spine){const su=ANDROID?thumb(g.art.spine,bh*OS):g.art.spine;slot.querySelectorAll(".f-left,.f-right").forEach(face=>{const sp=new Image();sp.className="spine-img";sp.alt="";sp.draggable=false;sp.decoding="async";sp.src=su;sp.onerror=()=>sp.remove();face.appendChild(sp)})}
+  if(g.art&&g.art.spine){const su=ANDROID?thumb(g.art.spine,bh*OS):g.art.spine;slot.querySelectorAll(".f-left").forEach(face=>{const sp=new Image();sp.className="spine-img";sp.alt="";sp.draggable=false;sp.decoding="async";sp.src=su;sp.onerror=()=>sp.remove();face.appendChild(sp)})}
+  paintEdge(slot,g,os); // cardboard boxes: the right side wears the front cover's right-edge colour
   slot.style.setProperty("--glow",hsl(g.hue,90,62));
   if(isGame(g)){
     slot.setAttribute("draggable","true");
@@ -2852,7 +2895,8 @@ function reveal(tile,tileG,pk,on){
   tile.el.querySelectorAll(".spine-title").forEach(t=>t.textContent=g.title);
   tile.el.querySelectorAll(".spine-band").forEach(b=>{b.style.background=style.spineBand.bg;b.style.color=style.spineBand.fg;b.textContent=style.spineBand.label});
   tile.el.querySelectorAll(".spine-img").forEach(x=>x.remove());
-  if(on&&g.art&&g.art.spine)tile.el.querySelectorAll(".f-left,.f-right").forEach(face=>{const sp=new Image();sp.className="spine-img";sp.alt="";sp.draggable=false;sp.src=g.art.spine;sp.onerror=()=>sp.remove();face.appendChild(sp)});
+  if(on&&g.art&&g.art.spine)tile.el.querySelectorAll(".f-left").forEach(face=>{const sp=new Image();sp.className="spine-img";sp.alt="";sp.draggable=false;sp.src=g.art.spine;sp.onerror=()=>sp.remove();face.appendChild(sp)});
+  {const f=tile.el.querySelector(".f-right");if(f)f.style.background="";if(on)paintEdge(tile.el,g,style)}
   tile.back.innerHTML="";tile.backDrawn=false;if(rawItem()===tileG)ensureBack(); // draw the back right away so a flip is never blank
   updateInfo();
 }
@@ -4849,6 +4893,7 @@ window.Shelf={
   // a PC game in a console box: the case colours the shelf gives it (android-app/ci/boxcolor-test.js)
   _boxStyle:plat=>{const b=stOf({kind:"steam",artFrom:"console",boxPlat:plat});return {case:b.caseColor,side:b.caseSide}},
   _caseOf:id=>{const os=STYLE[id];return os?{ratio:os.ratio,h:os.h||1,...boxShape(os,id)}:null}, // (tests: a console's box proportions as the shelf draws them)
+  _edge:{dominantColor,isCardBox,isCardId:id=>isCardBox(STYLE[id])}, // (tests: the cardboard right-side colour sampler)
   // manual sorting test hooks (android-app/ci/sortdrag-test.js)
   _sort:{state:()=>({sel,sort:sortBy,cfg:cfgInfo&&cfgInfo.config.ui.sort,custom:JSON.stringify((cfgInfo&&cfgInfo.config.ui.customSort)||{}),order:cur()?cur().items.map(g=>g.id).join(","):"",drag:!!drag}),
     box:k=>{const s=slots[sel+k];if(!s||!s.el)return null;const r=s.el.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}},pick:v=>pickSort(0,v),
@@ -4894,10 +4939,10 @@ window.Shelf={
   // pictures arrived for games already on the shelf (Android's background box art fetch; g.art is already filled in):
   // the cases in view swap their cover in place, nothing is rebuilt; cases not built yet pick it up when they are
   artUpdated:ids=>{const want=new Set((ids||[]).map(String));let n=0;for(const s of slots){if(!s.el||!s.g||!want.has(String(s.g.id)))continue;const g=s.g;
-    // a spine that arrived after the case was made (Android's full box art, or one picked in Art Studio): onto its sides as mount() puts it
+    // a spine that arrived after the case was made (Android's full box art, or one picked in Art Studio): onto its left side as mount() puts it
     if(g.art&&g.art.spine){const su=ANDROID?thumb(g.art.spine,bh*OS):g.art.spine,have=s.el.querySelectorAll(".spine-img");if(have.length)have.forEach(sp=>{if(sp.getAttribute("src")!==su)sp.src=su});
-      else s.el.querySelectorAll(".f-left,.f-right").forEach(face=>{const sp=new Image();sp.className="spine-img";sp.alt="";sp.draggable=false;sp.decoding="async";sp.src=su;sp.onerror=()=>sp.remove();face.appendChild(sp)})}
-    if(!s.img||!(g.art&&g.art.front))continue;if(ANDROID)artSwapQueue(s);else setFront(s,g,g.art.front);n++} /* Android: decoded first, one swap per frame, never mid-slide */
+      else s.el.querySelectorAll(".f-left").forEach(face=>{const sp=new Image();sp.className="spine-img";sp.alt="";sp.draggable=false;sp.decoding="async";sp.src=su;sp.onerror=()=>sp.remove();face.appendChild(sp)})}
+    if(!s.img||!(g.art&&g.art.front))continue;paintEdge(s.el,g,stOf(g));if(ANDROID)artSwapQueue(s);else setFront(s,g,g.art.front);n++} /* Android: decoded first, one swap per frame, never mid-slide */
     // a case still waiting for its generated cover would otherwise paint that over the real picture a moment later
     if(coverQ.length)coverQ=coverQ.filter(q=>!(q.g&&want.has(String(q.g.id))&&q.g.art&&q.g.art.front));
     if(ANDROID&&mode==="museum"&&window.Museum&&Museum.refreshArt)Museum.refreshArt([...want],x=>musArtOf(x._g)); /* (0.3.5) and on the museum's wall */return n},

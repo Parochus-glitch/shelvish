@@ -80,8 +80,7 @@ details.adv summary{cursor:pointer;font-size:13px;color:var(--ink-dim)}
 [hidden]{display:none!important}
 .hints{width:max-content}
 .su-ver{margin-top:auto;padding:16px 12px 0;font-size:11px;color:var(--ink-dim);letter-spacing:.04em}
-.f-left .spine-img,.f-right .spine-img{position:absolute;top:var(--edge);bottom:var(--edge);left:0;right:0;width:100%;height:calc(100% - var(--edge)*2);object-fit:cover;max-width:none}
-.f-right .spine-img{transform:scaleX(-1)}
+.f-left .spine-img{position:absolute;top:var(--edge);bottom:var(--edge);left:0;right:0;width:100%;height:calc(100% - var(--edge)*2);object-fit:cover;max-width:none}
 .info{top:calc(42% + var(--bh)/2 + 8vh)}
 /* Selected box: rim light drawn inside the face (outer shadows get clipped on big 3D boxes); glow comes from the halo behind it */
 .slot.sel .f-front,.slot.sel .f-back{box-shadow:inset 0 0 calc(22px*var(--os,1)) calc(-4px*var(--os,1)) var(--glow)!important}
@@ -109,8 +108,6 @@ details.adv summary{cursor:pointer;font-size:13px;color:var(--ink-dim)}
 /* ---- depth: floor reflections, shaded spines and edges ---- */
 body.fx .slot.sel .f-front{-webkit-box-reflect:below 3px linear-gradient(transparent 58%,rgba(255,255,255,.3))}
 .f-left::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,.35),rgba(255,255,255,.06) 45%,rgba(0,0,0,.25))}
-.f-right.spine2{background:var(--spine-bg)!important;padding-top:var(--edge);padding-bottom:var(--edge);display:flex;flex-direction:column;align-items:center;overflow:hidden}
-.f-right.spine2::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,.25),rgba(255,255,255,.06) 55%,rgba(0,0,0,.35));z-index:3}
 
 .slot.sel .f-left::after{background:linear-gradient(90deg,rgba(0,0,0,.15),rgba(255,255,255,.14) 45%,rgba(0,0,0,.2))}
 .floor{background:radial-gradient(ellipse 18% 26% at 50% 16%,var(--sel-glow),transparent 75%),radial-gradient(ellipse 55% 34% at 50% 26%,rgba(0,0,0,.55),transparent 72%)!important}
@@ -472,10 +469,8 @@ body.pad-input #setup .su-scroller:focus{outline:2px solid #fff;outline-offset:3
 .art-box>.card.grp:first-child{margin-top:0}
 .start-bar .art-summary{margin:0;padding:0}
 .field>.lbl{margin-bottom:0}.grp-item>.field>.lbl{margin:0}
-/* the right-hand spine reads the right way round (it was mirrored) */
-.f-right .spine-img{transform:none}
 /* spine art fills the spine exactly (it was cropped top and bottom when the spine's shape was a hair wider than the art) */
-.f-left .spine-img,.f-right .spine-img{object-fit:fill}
+.f-left .spine-img{object-fit:fill}
 .su-links{gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}.su-links .hint-text{margin:0}
 
 /* ---- Details, roomier (1.62): a little wider on big screens, more air between sections, and a compact button block

@@ -454,17 +454,15 @@ body.pad-input,body.pad-input *{cursor:none!important}
 .hint .hold{display:inline-flex;align-items:center;gap:4px;margin-left:-1px;opacity:.82}
 .hint .hold i{font-style:normal;font-size:9.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:2px 5px;border-radius:4px;background:rgba(255,255,255,.1);color:rgba(255,255,255,.7)}
 .hint .lab+.hold::before{content:"·";opacity:.45;margin-right:2px}
-/* The selected case's right side is the side that opens, not a second spine. (Cases to the right of the selection
-   turn this side towards you on the shelf, so there it keeps showing the spine.) */
-.f-right.spine2>*{transition:opacity .25s}
-.f-right.spine2::before{content:"";position:absolute;inset:0;z-index:2;opacity:0;transition:opacity .25s;pointer-events:none;
+/* A case's right side is the side that opens, not a second spine: solid case colour with the moulded seam,
+   always. The spine (art, band, title) is only on the left side, as on a retail box, so it appears as the
+   box rotates to reveal its left side. */
+.f-right::before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
   background:
     linear-gradient(to right,rgba(255,255,255,.22) 0 1px,transparent 1px calc(100% - 1px),rgba(0,0,0,.4) calc(100% - 1px)), /* moulded edges */
     linear-gradient(to right,transparent 44%,rgba(0,0,0,.38) 47%,rgba(0,0,0,.5) 50%,rgba(255,255,255,.14) 52%,transparent 56%), /* seam where the halves close */
     linear-gradient(to bottom,rgba(255,255,255,.1),transparent 18%,transparent 82%,rgba(0,0,0,.18)), /* soft top/bottom falloff */
     var(--case-side)}
-.slot.sel .f-right.spine2>*{opacity:0}
-.slot.sel .f-right.spine2::before{opacity:1}
 
 /* ---- loading screen (v1.8.3): the game's art washed in its console's colour, the cover floating, the console's
    wordmark, the title and a slim glowing line. Fades to black as the game's window takes over. ---- */
@@ -661,7 +659,7 @@ body.theme-aurora .theme-fx{display:none}
 /* the rounded edge strip and the opening-side face stop short of the front's rounded corners, so nothing pokes out past the curve */
 .bev{top:calc(var(--rc)*.55);height:calc(100% - var(--rc)*1.1);border-radius:calc(var(--re)*.5)}
 .f-right{top:calc(var(--rc)*.3);height:calc(100% - var(--rc)*.6)}
-/* both sides show a spine (the left-hand stack shows the right side), so both are full width with curved shading, and
+/* both sides are full width with curved shading (the spine on the left, the solid opening side on the right), and
    the front and back are full width too: nothing to see through at the edges or corners */
 .f-front,.f-back{inset:0}
 .f-left,.f-right{width:var(--bd);left:calc(50% - var(--bd)/2);top:0;height:100%;border-radius:calc(var(--rc)*.5)}
@@ -669,13 +667,13 @@ body.theme-aurora .theme-fx{display:none}
 .bev{display:none!important}
 /* the spines' corners curve with the front's, so where they meet there's no square notch beside the rounded corner */
 .f-left,.f-right{border-radius:var(--rc)}
-/* close the hairline seams: the spines run a pixel past each edge so they tuck under the front and back, and their
+/* close the hairline seams: the sides run a pixel past each edge so they tuck under the front and back, and their
    ends curve tighter across the depth so the rounded corners meet without a gap */
 .f-left,.f-right{width:calc(var(--bd) + 2px);left:calc(50% - var(--bd)/2 - 1px);border-radius:calc(var(--rc)*.4) / calc(var(--rc)*.85)}
 .f-front,.f-back{inset:0 -.5px}
-/* corners: the front is rounded only on the side away from the spine you can see, and that spine is square-ended,
-   so where the front meets the spine the edge is one clean, unbroken line (no notch at the top or bottom). Cases to the
-   right of the selection show their other side, so they mirror it. */
+/* corners: the front is rounded only on the side away from the side you can see, and that side is square-ended,
+   so where the front meets it the edge is one clean, unbroken line (no notch at the top or bottom). Cases to the
+   right of the selection show their other (opening) side, so they mirror it. */
 .f-left,.f-right{border-radius:0}
 .f-front{border-radius:0 var(--rc) var(--rc) 0}
 .f-back{border-radius:var(--rc) 0 0 var(--rc)}
