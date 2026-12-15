@@ -59,7 +59,7 @@ const HELP={gc:"Dolphin runs GameCube games. Point to Dolphin.exe.",wii:"Dolphin
   xbox:"xemu runs original Xbox games: .iso disc images (XISO). Set up its BIOS, boot ROM and hard disk in xemu first (Machine → System).",
   gamecom:"MAME runs Game.com games: .bin or .tgc cartridges. Put the Game.com's own system file, gamecom.zip (from a MAME BIOS set), in MAME's roms folder first.",
   x360:"Xenia runs Xbox 360 games: .iso discs, extracted folders, XBLA .xex files or .zar archives.",n3ds:"Azahar runs 3DS games: decrypted .3ds / .cci / .cxi, or decrypted .cia files (installed into Azahar the first time you play)."};
-const MUS_DEF={grouping:"classic",tv:false,mail:true,bright:1,warmth:0,spot:1,wall:"plaster",floor:"stone",shelf:"walnut",bench:false,plinths:false,ropes:false,posters:false,dust:1,timeOfDay:false,walkIn:true,tvStand:"cart",tvSize:"m",tvPos:"right",tvCh:"ads",tvVol:1,tvMute:false,tvNear:false,tvCrt:.6,tvAnim:true,tvModel:"crt",tvSpatial:true};
+const MUS_DEF={grouping:"classic",tv:true,mail:false,bright:1,warmth:0,spot:1,wall:"plaster",floor:"stone",shelf:"walnut",bench:false,plinths:false,ropes:false,posters:false,dust:1,timeOfDay:false,walkIn:true,tvStand:"cart",tvSize:"m",tvPos:"right",tvCh:"ads",tvVol:1,tvMute:false,tvNear:false,tvCrt:.6,tvAnim:true,tvModel:"crt",tvSpatial:true};
 const MUS_OPTS={grouping:[["classic","Classic wall"],["manufacturer","Rooms by maker"],["genre","Rooms by genre"]],light:[["gallery","Classic"],["daylight","Daylight"],["night","Evening"],["neon","Neon night"],["spotlit","Spotlit gallery"],["lightsout","Lights out"]],
   tvModel:[["crt","Tube set"],["wood","70s console"],["flat","Flat panel"]],
   tvStand:[["cart","Wooden TV cart"],["cabinet","Low cabinet"],["floor","Floor-standing set"],["wall","Wall mount"]],tvSize:[["s","Small"],["m","Medium"],["l","Large"]],tvPos:[["left","Left"],["centre","Centre"],["right","Right"]],tvCh:[["ads","Vintage commercials"],["trailers","Game trailers"],["recent","Recently played"],["mix","Shuffle all"]],
@@ -294,28 +294,25 @@ function build(){
     C("Attract mode starts after","ui.attractMinutes",[[2,"2 min"],[3,"3 min"],[5,"5 min"],[10,"10 min"],[20,"20 min"]],3,"How long without input before the tour begins.",{keys:"idle",live:v=>applyUi({attractMinutes:v})}),
     C("Dim the screen after","ui.dimMinutes",[[0,"Never"],[10,"10 min"],[20,"20 min"],[30,"30 min"]],0,"Fades the screen to black after a long idle spell, to protect OLED TVs. Any button wakes it.",{keys:"oled burn in screensaver blank sleep",live:v=>applyUi({dimMinutes:v})}),
   ]},
-  {g:"(T)rustyShelf",id:"museum",name:"Museum",ic:"museum",lead:"Your collection's room. Changes preview live behind this page; all of them can also be changed inside the museum (Y).",rows:[
-    H("Rooms"),
-    musC("Organization","grouping","The Classic wall is one shelving wall. By maker groups the shelves into Nintendo, Sony and friends with an arcade, computers and a reading room; by genre does the same by game genre. Takes effect the next time the museum opens.",{keys:"rooms organization manufacturer genre grouping"}),
+  {g:"(T)rustyShelf",id:"museum",name:"Museum",ic:"museum",lead:"Magazines, guides and the Retro TV. Changes preview live behind this page; all of them can also be changed inside the museum (Y).",rows:[
     H("Lighting"),
-    {t:"choice",label:"Scene",opts:()=>musOpts("light"),...bindv("ui.museumLight","gallery"),set:v=>{sp("ui.museumLight",v);if(cfg.ui.museumStyle)cfg.ui.museumStyle.timeOfDay=false},info:"The whole room's light at once, cross-faded as you change it. Classic is the original look; Neon night lights each shelf in its console's colour; Lights out leaves only the TV and the shelves' own glow.",keys:"lighting mood daylight evening neon spotlit gallery dark",preview:"mus",live:v=>shelf("setMuseumLight",v)},
+    {t:"choice",label:"Scene",opts:()=>musOpts("light"),...bindv("ui.museumLight","gallery"),set:v=>{sp("ui.museumLight",v);if(cfg.ui.museumStyle)cfg.ui.museumStyle.timeOfDay=false},info:"The whole room's light at once, cross-faded as you change it. Classic is the original look; Lights out leaves only the TV and the reading corner's own glow.",keys:"lighting mood daylight evening neon spotlit gallery dark",preview:"mus",live:v=>shelf("setMuseumLight",v)},
     musT("Follow the time of day","timeOfDay","Daylight in the morning, Classic in the afternoon, Evening at night."),
-    M("Fine-tune the light","mus-light","Brightness, warmth, the spotlight on the case and the dust in the light.","On top of the scene you picked.",[
+    M("Fine-tune the light","mus-light","Brightness, warmth, the spotlight and the dust in the light.","On top of the scene you picked.",[
       musS("Brightness","bright",.4,1.6,.1,v=>Math.round(v*100)+"%","Overall brightness of the room, on top of the scene."),
       musS("Warmth","warmth",-1,1,.1,v=>v>.05?`Warm ${Math.round(v*100)}%`:v<-.05?`Cool ${Math.round(-v*100)}%`:"Neutral","Cooler or warmer light."),
-      musS("Spotlight on the case","spot",0,2,.1,v=>Math.round(v*100)+"%","How strongly the selected case is lit.",{preview:null}),
+      musS("Spotlight","spot",0,2,.1,v=>Math.round(v*100)+"%","How strongly what you are looking at is lit.",{preview:null}),
       musS("Dust in the light","dust",0,2,.25,v=>v===0?"Off":Math.round(v*100)+"%","Specks drifting in the lamp light. (The Low performance level turns them off.)",{preview:null}),
     ]),
     H("Retro TV"),
-    musT("Retro TV","tv","A CRT in the room that plays vintage commercials for your games, their trailers, or what you played lately.",{keys:"commercials ads crt television trailers",preview:"mus"}),
     // the TV guide lives in the museum (it needs the 3D room): this goes there, at the TV, with the guide open
     A("Choose what's on","Open guide","Opens the museum at the TV with its guide: commercials, trailers, recently played, or all three shuffled. Switches the TV on if it's off.",async()=>{await close();if(shelf("openTvGuide")===false)shelf("toast","The museum opens from the shelf");},{keys:"tv guide channel whats on commercials trailers shuffle favourites"}),
     M("TV set & sound","mus-tv","The TV's stand, size, place in the room, channel, sound and CRT look.","How the retro TV looks and sounds.",[
-      ...(()=>{const on=()=>!!gp("ui.museumStyle.tv"),pct=v=>v<=0?"Off":Math.round(v*100)+"%";return [
+      ...(()=>{const on=()=>true /* the TV is always in the room */,pct=v=>v<=0?"Off":Math.round(v*100)+"%";return [
         musC("Body","tvModel","The set's own design: a deep tube set, a 70s wood console with dials, or a modern flat panel. Works on any stand.",{when:on,keys:"tube crt wood flat panel television"}),
         musC("Stand","tvStand","A wooden cart with a VCR, a low cabinet with a couple of consoles inside, a floor-standing tube set, or a bracket on the wall.",{when:on,keys:"cart cabinet wall mount floor"}),
         musC("Size","tvSize","Small, medium or large.",{when:on}),
-        musC("Position","tvPos","Left or right of the room, or in the middle between the shelves and the reading corner (which moves along to make room).",{when:on,keys:"left right centre center"}),
+        musC("Position","tvPos","Left or right of the room, or in the middle between the wall and the reading corner (which moves along to make room).",{when:on,keys:"left right centre center"}),
         musC("Channel","tvCh","What's on when you switch it on. At the TV, up and down change the channel too; Shuffle all mixes the other three.",{when:on,keys:"commercials trailers recently played",preview:null}),
         musS("TV volume","tvVol",0,1,.1,pct,"On top of (T)rustyShelf's own volume.",{when:on,preview:null,keys:"sound loud"}),
         musT("Mute the TV","tvMute","Pictures only.",{when:on,keys:"sound silent"}),
@@ -323,16 +320,15 @@ function build(){
         musT("Sound from the set","tvSpatial","Stereo and distance from where the TV stands: its sound sits with the set. Off: plain volume.",{when:on,keys:"stereo spatial 3d panning"}),
         musS("CRT effect","tvCrt",0,1,.1,pct,"Scanlines, curved glass and glow on the TV's picture.",{when:on,keys:"scanlines curvature glow"}),
         musT("Power on and off animation","tvAnim","The picture opens out of a bright line when it switches on, and folds back to a dot when it goes off.",{when:on})]})(),
-    ],{when:()=>!!gp("ui.museumStyle.tv")}),
+    ]),
     H("Room"),
-    M("Walls, gallery & visits","mus-room","Walls, floor and shelves, the gallery pieces, how a visit starts, and resetting the room.","The room itself, the pieces in it and how a visit starts.",[
+    M("Walls, gallery & visits","mus-room","Walls, floor and rack wood, the gallery pieces, how a visit starts, and resetting the room.","The room itself, the pieces in it and how a visit starts.",[
       H("Room"),
-      musC("Walls","wall","The walls of the room."),musC("Floor","floor","What the floor is made of."),musC("Shelves","shelf","The wood (or paint) of the shelves."),
+      musC("Walls","wall","The walls of the room."),musC("Floor","floor","What the floor is made of."),musC("Rack wood","shelf","The wood (or paint) of the magazine racks."),
       H("Gallery pieces"),
-      musT("Display plinths","plinths","Your favourite (or most played) games on lit plinths."),musT("Velvet ropes","ropes","Brass posts and a velvet rope."),musT("Museum bench","bench","A bench in front of the shelves."),musT("Posters of your favourites","posters","Framed box-art posters on the walls."),
+      musT("Velvet ropes","ropes","Brass posts and a velvet rope."),musT("Museum bench","bench","A bench in front of the reading corner."),
       H("Visits"),
-      musT("Deliveries for new games","mail","New games arrive in a parcel you unpack, instead of already being on the shelf. From your next visit.",{keys:"mail parcel crate package"}),
-      musT("Walk-in when you enter","walkIn","The lights come on shelf by shelf. Off goes straight to the overview.",{keys:"intro lights skip"}),
+      musT("Walk-in when you enter","walkIn","The lights come on as you walk in. Off goes straight to the overview.",{keys:"intro lights skip"}),
       A("Reset the room",()=>asking("musreset")?"Press again":"Reset","Puts every museum setting back to how it started.",()=>twice("musreset",()=>{delete cfg.ui.museumStyle;cfg.ui.museumLight="gallery";shelf("setMuseumLight","gallery");changed(null);toast("The room is back to how it started")},"Press again to reset the room"),{warnBtn:()=>asking("musreset")}),
     ]),
   ]},
@@ -2773,7 +2769,7 @@ let coverT=0;const cover=on=>{clearTimeout(coverT);if(!on){document.body.classLi
 function peek(kind){if(kind==="mus")musLook();if(kind!=="shelf"&&kind!=="mus")return;document.body.classList.add("bss-peek");E.stage.classList.add("peek");clearTimeout(peekT);
   peekT=setTimeout(()=>{E.stage.classList.remove("peek");document.body.classList.remove("bss-peek")},900)}
 const MOOD={gallery:"#6a4a2c",daylight:"#9a9c94",night:"#5a2e3e",neon:"#6a1f70",spotlit:"#3e2c18",lightsout:"#0c0c12"},WALL={plaster:"#2c2723",wood:"#4a2f1c",brick:"#5a2a20",wallpaper:"#3c3446",green:"#1f3a2c",burgundy:"#4a1622",navy:"#18233f"},FLOOR={stone:"#5a5650",wood:"#6a4426",carpet:"#5a1f26",checker:"#cfcfcf"};
-function musStyleNow(){return Object.assign({},MUS_DEF,(window.TrustyShelfMuseumRoom||{}).defaults||{},cfg.ui.museumStyle||{},{light:cfg.ui.museumLight||"gallery"})}
+function musStyleNow(){return Object.assign({},MUS_DEF,(window.TrustyShelfMuseumRoom||{}).defaults||{},cfg.ui.museumStyle||{},{light:cfg.ui.museumLight||"gallery",tv:true,plinths:false,posters:false})}
 function musLook(){const st=musStyleNow(),el=E.mus;el.style.setProperty("--mus0",`color-mix(in srgb,${MOOD[st.light]||MOOD.gallery} 60%,${WALL[st.wall]||WALL.plaster})`);el.style.setProperty("--musFloor",FLOOR[st.floor]||FLOOR.stone);
   const b=+st.bright||1,w=+st.warmth||0;el.style.filter=`brightness(${b}) sepia(${Math.max(0,w)*.4}) hue-rotate(${w<0?w*20:0}deg)`;
   // the Retro TV's stand, size and place, drawn in the preview so a change shows at once (the room itself is 3D only in the museum)

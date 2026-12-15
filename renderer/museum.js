@@ -1,12 +1,12 @@
 // Based on Boxshelf by sassiestrhihno (https://github.com/sassiestrhihno/boxshelf-source, GPL-3.0): most of this file is Boxshelf's
 // renderer/museum.js; modified for (T)rustyShelf (see the git history). Looking left and right, and reaching the side displays
 // from the wide view, are by TrapEmAll (https://github.com/TrapEmAll), from boxshelf-source pull request #4.
-/* Museum: your whole collection as one tall shelving wall. One shelf row per system, every game as a real-sized
-   case standing spine-out (real spine art when you have it), the console (your .glb or an original stand-in) at
-   the end of its row with a plaque. Opening: the picture lights come on row by row while the camera pulls back to
-   reveal the wall; games added since your last visit slide into their gap. Up/down picks a row, left/right a case
-   (it slides out, then turns to face you, with a little card beneath), A inspects it, the console can be picked up
-   and turned. three.js; shadows only under the row you're looking at, textures built a few per frame. */
+/* Museum (Shelvish): the reading corner and the Retro TV only — no game shelves. The magazine/guide racks
+   (and movie ledges) stand against the wall with the TV beside them; the old shelving-wall code below is
+   kept as the room's scaffolding (anchor rows give the racks their ledge levels) but no game cases, consoles
+   or shelf furniture are built, and navigation only ever lands on a rack unit or the TV. Opening: the lights
+   come on while the camera pulls back to reveal the room. Left/right picks a magazine, up/down a ledge,
+   A picks it up / reads it. three.js; textures built a few per frame. */
 window.Museum = (() => {
   const T = () => window.BS3D && window.BS3D.THREE;
   const DEG = Math.PI / 180;
@@ -263,7 +263,7 @@ window.Museum = (() => {
     // room mode: the displays flank the back wall in the free margins beside the side walls (the walls' inner faces are
     // at -1.25 and maxW+1.25); classic keeps its wider spread beyond the bookcase and the reading corner
     const sides = roomMode ? [-.62, o.maxW + .62] : [-2.6 - (tvS0 === 'left' ? tvW : 0), (o.rackEnd || o.maxW) + 2.6 + (tvS0 === 'right' ? tvW : 0)]; // gallery pieces step aside for the TV
-    if (room.plinths) sides.forEach((px, k) => {
+    if (room.plinths && favs.length) sides.forEach((px, k) => {
       // a white plinth with a glass vitrine; inside, one of your favourite games standing under its own small light
       const pl = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.45, 1.05), new THREE.MeshStandardMaterial({ color: 0xe9e6df, roughness: .85 })); pl.position.set(px, fy + .725, .75); pl.castShadow = pl.receiveShadow = true; g.add(pl);
       const glass = new THREE.Mesh(new THREE.BoxGeometry(.88, .98, .88), new THREE.MeshStandardMaterial({ color: 0xddeeff, roughness: .02, metalness: .1, transparent: true, opacity: .12, depthWrite: false })); glass.position.set(px, fy + 1.45 + .49, .75); g.add(glass);
@@ -281,11 +281,11 @@ window.Museum = (() => {
     });
     if (room.bench) {
       // a museum bench in the foreground, facing the shelves (you see it from the wide view)
-      const bz = 4.4, bx = o.maxW / 2 - (roomMode ? 3.4 : 0), seat = new THREE.Mesh(new THREE.BoxGeometry(2.8, .14, .72), new THREE.MeshStandardMaterial({ color: 0x23201d, roughness: .55 })); seat.position.set(bx, fy + .62, bz); seat.castShadow = seat.receiveShadow = true; g.add(seat);
+      const bz = 4.4, bx = (o.rackEnd || o.maxW) / 2 - (roomMode ? 3.4 : 0), seat = new THREE.Mesh(new THREE.BoxGeometry(2.8, .14, .72), new THREE.MeshStandardMaterial({ color: 0x23201d, roughness: .55 })); seat.position.set(bx, fy + .62, bz); seat.castShadow = seat.receiveShadow = true; g.add(seat);
       const cush = new THREE.Mesh(new THREE.BoxGeometry(2.72, .07, .64), new THREE.MeshStandardMaterial({ color: 0x3a1f1c, roughness: .9 })); cush.position.set(bx, fy + .725, bz); g.add(cush);
       [[-1.3, -.28], [-1.3, .28], [1.3, -.28], [1.3, .28]].forEach(([dx, dz]) => { const leg = new THREE.Mesh(new THREE.BoxGeometry(.055, .55, .055), metal); leg.position.set(bx + dx, fy + .275, bz + dz); g.add(leg); });
     }
-    if (room.posters) {
+    if (room.posters && favs.length) {
       const picks = (o.posterUrls || []).slice(0, 2);
       picks.forEach((url, k) => {
         const px = k ? (o.rackEnd || o.maxW) + 1.75 + (tvS0 === 'right' && room.tvStand === 'wall' ? tvW : 0) : -1.75 - (tvS0 === 'left' && room.tvStand === 'wall' ? tvW : 0), py = o.midY + .35, fw = .95, fh = 1.3;
@@ -299,11 +299,11 @@ window.Museum = (() => {
     if (old) { old.traverse(n => { if (n.geometry) n.geometry.dispose(); if (n.material) { [].concat(n.material).forEach(m => { const mm = m.map; if (mm && !(mm.userData && mm.userData.url)) mm.dispose(); m.dispose(); }); } }); (old.userData.texs || []).forEach(unref); wall.remove(old); }
   }
   // settings from the shelf: any subset of ROOM_DEF's keys
-  function setRoom(o) { const prev = Object.assign({}, room), ch = ks => ks.some(k => room[k] !== prev[k]); Object.assign(room, o || {}); applyLight(); if (ch(['wall', 'floor', 'shelf'])) applyRoomSurfaces(true); if (ch(['bench', 'plinths', 'ropes', 'posters'])) { buildExtras(); shadowDirty = true; if (wide && !gals().length && isGalSel(wideSel)) { gaze = null; wideSel = tv ? tvIdx() : Math.min(Math.max(0, rowI), rows.length - 1); hooks.onSelect && hooks.onSelect(current()); } } /* only what changed is rebuilt (each Room-menu step used to rebuild the extras) */ if (!roomObj) return;
+  function setRoom(o) { const prev = Object.assign({}, room), ch = ks => ks.some(k => room[k] !== prev[k]); Object.assign(room, o || {}); room.tv = true; room.plinths = false; room.posters = false; /* Shelvish: the TV is half the room; no favourite-game gallery pieces */ applyLight(); if (ch(['wall', 'floor', 'shelf'])) applyRoomSurfaces(true); if (ch(['bench', 'plinths', 'ropes', 'posters'])) { buildExtras(); shadowDirty = true; if (wide && !gals().length && isGalSel(wideSel)) { gaze = null; wideSel = tv ? tvIdx() : firstWide(); hooks.onSelect && hooks.onSelect(current()); } } /* only what changed is rebuilt (each Room-menu step used to rebuild the extras) */ if (!roomObj) return;
     // the Retro TV in or out, or a new stand / size / place: rebuilt at once (the reading corner moves for a TV in the middle,
     // the gallery pieces step aside), and a short look at it from the Room menu; its picture settings apply on the next frame
-    const tvNow = !!(o && 'tv' in o ? o.tv : tvOn), lay = tvNow !== tvOn || (tvNow && ch(['tvStand', 'tvSize', 'tvPos', 'tvModel'])), rackMoves = (tvNow && room.tvPos === 'centre') !== (tvOn && prev.tvPos === 'centre') || (tvNow && room.tvPos === 'centre' && ch(['tvStand', 'tvSize']));
-    if (lay) { const wasSel = wide && isTvSel(wideSel); tvOn = tvNow; if (!tvOn && tvView) { tvView = false; wide = true; wideSel = 0; } if (rackMoves && rack) setLibrary(lastLib); else { buildTV(); buildExtras(); } if (!tvOn) tvPeekAt = -1e9; else if (roomView) showTv(); if (gaze) { gaze = null; } if (wide && isGalSel(wideSel) && !gals().length) wideSel = tv ? tvIdx() : Math.min(Math.max(0, rowI), rows.length - 1); if (wide) wideSel = wasSel && tv ? tvIdx() : wasSel ? Math.min(Math.max(0, rowI), rows.length - 1) : Math.max(0, Math.min(wideSel, wideCount() - 1)); hooks.onSelect && hooks.onSelect(current()); }
+    const tvNow = true, /* the TV is always in the room now */ lay = tvNow !== tvOn || (tvNow && ch(['tvStand', 'tvSize', 'tvPos', 'tvModel'])), rackMoves = (tvNow && room.tvPos === 'centre') !== (tvOn && prev.tvPos === 'centre') || (tvNow && room.tvPos === 'centre' && ch(['tvStand', 'tvSize']));
+    if (lay) { const wasSel = wide && isTvSel(wideSel); tvOn = tvNow; if (!tvOn && tvView) { tvView = false; wide = true; wideSel = firstWide(); } if (rackMoves && rack) setLibrary(lastLib); else { buildTV(); buildExtras(); } if (!tvOn) tvPeekAt = -1e9; else if (roomView) showTv(); if (gaze) { gaze = null; } if (wide && isGalSel(wideSel) && !gals().length) wideSel = tv ? tvIdx() : firstWide(); if (wide) wideSel = wasSel && tv ? tvIdx() : normWide(Math.max(0, Math.min(wideSel, wideCount() - 1))); hooks.onSelect && hooks.onSelect(current()); }
   }
   function showTv() { if (tv) { tvPeekAt = performance.now(); lastInput = woke(); } }
   // far rows get a small printed spine (a quarter of the pixels) so every case on the wall always shows its title;
@@ -763,8 +763,8 @@ window.Museum = (() => {
     // room mode: one group per wall, so every row keeps its wall-local coordinates and a wall turns as a whole
     wallGroups = null; wallOf = []; wallFrames = null;
     const gap0 = .012, plankT0 = .055, PLQ0 = 1.75; // (the room's width is known before its walls stand: dims below use the same numbers)
-    const dims0 = r => { const st = r.style, w = H * (st.h || 1) * st.ratio, d = Math.max(.045, w * st.depth), consoleW = Math.max(1.3, w * 1.7); return r.games.length * (d + gap0) + (r.games.length >= 3 ? .16 : 0) + consoleW + .5 + PLQ0; };
-    const maxBackW = Math.max(4, ...data.filter(r => (r.wall || 'back') === 'back').map(dims0), ...data.map(dims0)); // (an empty back wall: the widest row still bounds the room)
+    const dims0 = r => { if (r.kind === 'media') return 0; const st = r.style, w = H * (st.h || 1) * st.ratio, d = Math.max(.045, w * st.depth), consoleW = Math.max(1.3, w * 1.7); return r.games.length * (d + gap0) + (r.games.length >= 3 ? .16 : 0) + consoleW + .5 + PLQ0; };
+    const maxBackW = Math.max(data.every(r => r.kind === 'media') ? 0 : 4, ...data.filter(r => (r.wall || 'back') === 'back').map(dims0), ...data.map(dims0)); // (an empty back wall: the widest row still bounds the room)
     if (roomPlan && roomPlan.room && roomPlan.room.segments.some(s => s.wallId !== 'back')) {
       wallFrames = { back: WALL_FRAME.back, left: WALL_FRAME.left, right: { x: maxBackW + 1.7, z: .3, ry: -Math.PI / 2 } };
       wallGroups = {}; WALL_ORDER.forEach(id => { const g = new THREE.Group(), f = wallFrames[id]; g.position.set(f.x, 0, f.z); g.rotation.y = f.ry; wall.add(g); wallGroups[id] = g; g.visible = true; });
@@ -772,10 +772,10 @@ window.Museum = (() => {
     const gap = .012, plankT = .055;
     const PLQ = 1.75; /* room for the name plate beside the console */
     // a case's height: 1 for the usual 190 mm cases; smaller ones (3DS) say so in their style (h) and stand on the same shelf
-    const dims = r => { const st = r.style, w = H * (st.h || 1) * st.ratio, d = Math.max(.045, w * st.depth), consoleW = Math.max(1.3, w * 1.7); return { w, d, consoleW, totalW: r.games.length * (d + gap) + (r.games.length >= 3 ? .16 : 0) + consoleW + .5 + PLQ }; };
+    const dims = r => { const st = r.style, w = H * (st.h || 1) * st.ratio, d = Math.max(.045, w * st.depth), consoleW = Math.max(1.3, w * 1.7); return { w, d, consoleW, totalW: r.kind === 'media' ? 0 : r.games.length * (d + gap) + (r.games.length >= 3 ? .16 : 0) + consoleW + .5 + PLQ }; };
     // room mode: each wall gets its own width (its longest row); classic keeps the single fullW
-    const maxByWall = {}; data.forEach(r => { const id = r.wall || 'back'; maxByWall[id] = Math.max(maxByWall[id] || 4, dims(r).totalW); });
-    let maxW = Math.max(4, ...Object.values(maxByWall)); const fullW = maxW;
+    const maxByWall = {}; data.forEach(r => { const id = r.wall || 'back'; maxByWall[id] = Math.max(maxByWall[id] || (r.kind === 'media' ? 0 : 4), dims(r).totalW); });
+    let maxW = Math.max(data.every(r => r.kind === 'media') ? 0 : 4, ...Object.values(maxByWall)); const fullW = maxW;
     const woodMat = new THREE.MeshStandardMaterial({ map: wood(), roughness: .55 });
     const wri = {}; // per wall: the next local shelf index (each wall stacks its own rows top to bottom)
     data.forEach((r, ri) => {
@@ -787,14 +787,14 @@ window.Museum = (() => {
       row.wall = wallOf[ri];
       const group = new THREE.Group(); group.position.y = y; wallGroupOf(wallOf[ri]).add(group); row.group = group;
       row.wallW = maxByWall[wallOf[ri]]; // this wall's width, for its shell and views
-      const span = Math.max(totalW, 4), lx = totalW / 2;
+      const media = r.kind === 'media'; const span = Math.max(totalW, 4), lx = media ? 2.6 : totalW / 2; // media anchor rows: the lamp lights the racks, no shelf furniture is drawn
       // warm picture light over the row (off until the opening turns it on); shadows only while this row is the one in view
       const ly = ROW - H / 2 - plankT - .07, lz = -DEPTH / 2 + .3; // just under the shelf above, near the back wall
       // the light itself sits a little forward of the shade; a 58° cone keeps the shadow camera's field narrow enough for a clean map
       const lamp = new THREE.SpotLight(0xffe0b0, 0, 7.5, 58 * DEG, .75, 1.1); lamp.position.set(lx, ly - .02, lz + .55); lamp.target.position.set(lx, -H / 2, 0);
       lamp.castShadow = false; lamp.shadow.mapSize.set(perf().shadowSize, perf().shadowSize); lamp.shadow.bias = -.0015; lamp.shadow.normalBias = .02; lamp.shadow.camera.near = .25; lamp.shadow.camera.far = 6; if (!lampPooled()) group.add(lamp, lamp.target); row.lamp = lamp; /* (Android: copied into the lamp pool instead, see poolLamps) */ row.lampOn = 0; row.lampX0 = lx;
       const brass = new THREE.MeshStandardMaterial({ color: 0x8a6a34, metalness: .85, roughness: .3 });
-      const fix = new THREE.Group(); group.add(fix); row.fixture = fix; // the brass lamp: hidden in Neon
+      const fix = new THREE.Group(); group.add(fix); row.fixture = fix; fix.visible = !media; // the brass lamp: hidden in Neon (and on media anchor rows: no shelf to hang it over)
       const tube = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .62, 16, 1, false, 0, Math.PI), brass); tube.rotation.set(0, 0, Math.PI / 2); tube.rotation.x = -Math.PI / 2 * .35; tube.position.set(lx, ly, lz); fix.add(tube); // half-shade, open toward the shelf
       [-.22, .22].forEach(ax => { const arm = new THREE.Mesh(new THREE.BoxGeometry(.02, .02, .3), brass); arm.position.set(lx + ax, ly + .01, lz - .15); fix.add(arm); const cap = new THREE.Mesh(new THREE.CylinderGeometry(.032, .032, .012, 16), brass); cap.rotation.z = Math.PI / 2; cap.position.set(lx + ax * 1.45, ly, lz); fix.add(cap); });
       const bulb = new THREE.Mesh(new THREE.CylinderGeometry(.014, .014, .5, 10), new THREE.MeshStandardMaterial({ color: 0x332a1a, emissive: 0xffd9a0, emissiveIntensity: 0 })); bulb.rotation.z = Math.PI / 2; bulb.position.set(lx, ly - .012, lz + .012); fix.add(bulb); row.bulb = bulb;
@@ -806,22 +806,22 @@ window.Museum = (() => {
         const stripM = new THREE.MeshBasicMaterial({ color: 0xffe2b8, toneMapped: false, transparent: true }); // (see-through from the start: a scene fades it, and changing that later would rebuild its shader)
         const strip = new THREE.Mesh(stripG, stripM); strip.position.set(-.3, ROW - H / 2 - plankT - .006, (DEPTH + .1) / 2 - .05); strip.scale.x = .0001; group.add(strip); row.strip = strip; row.stripW = row.wallW + .6;
         const washM = new THREE.MeshBasicMaterial({ map: washTex(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, color: 0xffd9a8 });
-        const wash = new THREE.Mesh(new THREE.PlaneGeometry(row.wallW + .5, ROW - plankT), washM); wash.position.set(row.wallW / 2, ROW / 2 - H / 2 - plankT / 2 - .01, -DEPTH / 2 + .03); group.add(wash); row.wash = wash; }
+        const wash = new THREE.Mesh(new THREE.PlaneGeometry(row.wallW + .5, ROW - plankT), washM); wash.position.set(row.wallW / 2, ROW / 2 - H / 2 - plankT / 2 - .01, -DEPTH / 2 + .03); group.add(wash); row.wash = wash; if (media) { strip.visible = false; wash.visible = false; } }
       // a soft beam under the lamp (gallery moods): a faint shaft of light falling onto the cases
-      const beam = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(span, 5.2), ROW * .92), new THREE.MeshBasicMaterial({ map: beamTex(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, color: 0xffe2b8 })); beam.position.set(lx, ly - ROW * .46, lz + .42); beam.rotation.x = -.12; group.add(beam); row.beam = beam;
+      const beam = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(span, 5.2), ROW * .92), new THREE.MeshBasicMaterial({ map: beamTex(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, color: 0xffe2b8 })); beam.position.set(lx, ly - ROW * .46, lz + .42); beam.rotation.x = -.12; group.add(beam); row.beam = beam; beam.visible = !media;
       // dust in the lamp cone
       const n = 70, pos = new Float32Array(n * 3), seed = new Float32Array(n);
       for (let i = 0; i < n; i++) { pos[i * 3] = lx + (Math.random() - .5) * Math.min(span, 5); pos[i * 3 + 1] = -H / 2 + Math.random() * H * 1.2; pos[i * 3 + 2] = -.2 + Math.random() * 1.4; seed[i] = Math.random() * 100; }
       const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      const dp = new THREE.Points(dg, new THREE.PointsMaterial({ color: 0xffe6c0, size: .012, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); group.add(dp); dust.push({ pts: dp, seed, row });
+      const dp = new THREE.Points(dg, new THREE.PointsMaterial({ color: 0xffe6c0, size: .012, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); group.add(dp); dust.push({ pts: dp, seed, row }); dp.visible = !media;
       // plank
-      const plank = new THREE.Mesh(new THREE.BoxGeometry(row.wallW + .66, plankT, DEPTH + .1), woodMat); plank.receiveShadow = true; plank.castShadow = true;
-      plank.position.set(row.wallW / 2, -H / 2 - plankT / 2, 0); group.add(plank);
+      if (!media) { const plank = new THREE.Mesh(new THREE.BoxGeometry(row.wallW + .66, plankT, DEPTH + .1), woodMat); plank.receiveShadow = true; plank.castShadow = true;
+      plank.position.set(row.wallW / 2, -H / 2 - plankT / 2, 0); group.add(plank); } // no shelf plank on a media anchor row
       // Neon lighting: an LED strip glowing in the console's colour along the shelf's front edge (hidden in the other moods)
       // two glowing strips (the shelf's front edge, and under the shelf above) and two soft panel lights that wash the
       // whole row in the console's colour, from below and from above
       const ledM = new THREE.MeshBasicMaterial({ color: new THREE.Color(st.glow || '#9d8cff'), transparent: true, opacity: 0 }); // faded in and out with Neon night
-      const led = new THREE.Group(); group.add(led); row.led = led; led.visible = light.hue > .01;
+      const led = new THREE.Group(); group.add(led); row.led = led; led.visible = !media && light.hue > .01;
       const ledB = new THREE.Mesh(new THREE.BoxGeometry(row.wallW + .6, plankT * .3, .012), ledM); ledB.position.set(row.wallW / 2, -H / 2 - plankT / 2, (DEPTH + .1) / 2 + .004); led.add(ledB);
       const ledT = new THREE.Mesh(new THREE.BoxGeometry(row.wallW + .6, .014, .014), ledM); ledT.position.set(row.wallW / 2, ROW - H / 2 - plankT - .012, (DEPTH + .1) / 2 - .02); led.add(ledT);
 
@@ -872,9 +872,10 @@ window.Museum = (() => {
       if (r.games.length >= 3) { const base = new THREE.Mesh(new THREE.BoxGeometry(.12, .02, w * .9), woodMat); base.position.set(x + .05, -H / 2 + .01, mesh0z(w)); const up = new THREE.Mesh(new THREE.BoxGeometry(.02, ch * .62, w * .9), woodMat); up.position.set(x + .005, -H / 2 + ch * .31, mesh0z(w)); up.castShadow = true; group.add(base, up); x += .16; }
       // console + plaque at the end of the row
       const cg = new THREE.Group(); cg.position.set(x + .3 + consoleW / 2, -H / 2 + .001, 0); group.add(cg); row.consoleG = cg; row.consoleX = cg.position.x;
+      if (!media) { // no console exhibit or plaque on a media anchor row
       if (!r.cont) { const si = standIn(st, consoleW, H * .34, DEPTH * .7); si.position.y = H * .17; cg.add(si); } /* (issue 17: a row continued below has its console at the end of the last part) */
       if (r.console && r.console.model) loadModel(row);
-      const ptex = plaqueTex(row); const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.5, .56), new THREE.MeshStandardMaterial({ map: ptex, roughness: .6, metalness: .1, emissive: 0xffffff, emissiveMap: ptex, emissiveIntensity: 0 })); row.plaque = pl; pl.position.set(x + .3 + consoleW + .12 + .75, -H / 2 + .3, -DEPTH / 2 + .06); group.add(pl);
+      const ptex = plaqueTex(row); const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.5, .56), new THREE.MeshStandardMaterial({ map: ptex, roughness: .6, metalness: .1, emissive: 0xffffff, emissiveMap: ptex, emissiveIntensity: 0 })); row.plaque = pl; pl.position.set(x + .3 + consoleW + .12 + .75, -H / 2 + .3, -DEPTH / 2 + .06); group.add(pl); }
       row.lodInfo = { cy, z: mesh0z(w), plain }; // (issue 17 again: the row's stand-in, see lodUpdate)
       rows.push(row);
     });
@@ -895,8 +896,9 @@ window.Museum = (() => {
       const hW = list.length * ROW, mid = -(list.length - 1) * ROW / 2, bW = -(list.length - 1) * ROW - H / 2 - plankT;
       const bw = new THREE.Mesh(new THREE.PlaneGeometry(w + (wallGroups ? 2 : 60), hW + 8), new THREE.MeshStandardMaterial({ color: 0x171a24, roughness: .95 })); bw.receiveShadow = true; { const t0 = bw.geometry.attributes.uv; for (let i = 0; i < t0.count; i++) t0.setXY(i, t0.getX(i) * (w + 2) / 4, t0.getY(i) * (hW + 8) / 4); } // world-scaled UVs so wall patterns keep their size
       bw.position.set(w / 2, mid, -DEPTH / 2 - .01); g.add(bw);
+      if (!list.every(r => r.kind === 'media')) { // no bookcase frame around the reading corner
       const topBoard = new THREE.Mesh(new THREE.BoxGeometry(w + .8 + .14, plankT, DEPTH + .1), woodMat); topBoard.position.set(w / 2, ROW - H / 2 + plankT / 2 - .001, 0); topBoard.castShadow = true; g.add(topBoard);
-      [-.4, w + .4].forEach(ux => { const up = new THREE.Mesh(new THREE.BoxGeometry(.14, hW + .4, DEPTH + .1), woodMat); up.castShadow = true; up.position.set(ux, mid - .1, 0); g.add(up); });
+      [-.4, w + .4].forEach(ux => { const up = new THREE.Mesh(new THREE.BoxGeometry(.14, hW + .4, DEPTH + .1), woodMat); up.castShadow = true; up.position.set(ux, mid - .1, 0); g.add(up); }); }
       const base = new THREE.Mesh(new THREE.BoxGeometry(w + (wallGroups ? 2 : 60), .16, .06), woodMat); base.position.set(w / 2, bW - .32, -DEPTH / 2 + .03); g.add(base);
       if (id === 'back' || !wallGroups) { backBw = bw; backMax = w; }
     });
@@ -990,7 +992,7 @@ window.Museum = (() => {
     const hrs = ms / 36e5; return { played, hours: hrs >= 1 ? `${hrs.toFixed(1)} h played` : ms ? `${Math.round(ms / 6e4)} min played` : 'not played yet', top: topMs > 0 ? top : null, fav };
   }
   const fitZ = (w, h) => { const fov = camera.fov * DEG, asp = innerWidth / innerHeight; return Math.max((h / 2) / Math.tan(fov / 2), (w / 2) / Math.tan(fov / 2) / asp); };
-  const rowView = () => { const r = rows[rowI], sel = r.boxes[colI] || null, ri = sel ? null : rackItem(); const cx = sel ? sel.userData.home.x : ri ? ri.mesh.userData.home.x + .2 : r.consoleX; if (fan && fan.it.ri === rowI && !(libHeld && libHeld.temp)) { const h0 = fan.it.mesh.userData.home; return { x: h0.x, y: r.y + .2, z: h0.z + 1.55 + 2.85 }; } if (libHeld && libHeld.ri === rowI) { const h0 = libHeld.mesh.userData.home; return { x: h0.x + hPan.x, y: r.y + .22 + hPan.y, z: h0.z + 1.7 + 2.05 / handZoom }; } if (heldCase) { const k = peek && peek.box === heldCase ? ss(peek.k) : 0, hw = heldCase.getWorldPosition(sv('rowWp')), hl = wallLocal(hw); return { x: hl.x - r.w * .5 * k / handZoom + hPan.x, y: hl.y + hPan.y, z: hl.z + (2.35 + .3 * k) / handZoom }; } /* far enough back to see the whole case (and both halves once open) */ /* open: both halves in view */ return holding ? { x: cx, y: r.y + .42, z: 3.0 } : { x: cx - .2, y: r.y + .02, z: 3.7 }; };
+  const rowView = () => { const r = rows[rowI], sel = r.boxes[colI] || null, ri = sel ? null : rackItem(); const cx = sel ? sel.userData.home.x : ri ? ri.mesh.userData.home.x + .2 : rack ? (rack.x0 + rack.x1) / 2 : r.consoleX; if (fan && fan.it.ri === rowI && !(libHeld && libHeld.temp)) { const h0 = fan.it.mesh.userData.home; return { x: h0.x, y: r.y + .2, z: h0.z + 1.55 + 2.85 }; } if (libHeld && libHeld.ri === rowI) { const h0 = libHeld.mesh.userData.home; return { x: h0.x + hPan.x, y: r.y + .22 + hPan.y, z: h0.z + 1.7 + 2.05 / handZoom }; } if (heldCase) { const k = peek && peek.box === heldCase ? ss(peek.k) : 0, hw = heldCase.getWorldPosition(sv('rowWp')), hl = wallLocal(hw); return { x: hl.x - r.w * .5 * k / handZoom + hPan.x, y: hl.y + hPan.y, z: hl.z + (2.35 + .3 * k) / handZoom }; } /* far enough back to see the whole case (and both halves once open) */ /* open: both halves in view */ return holding ? { x: cx, y: r.y + .42, z: 3.0 } : { x: cx - .2, y: r.y + .02, z: 3.7 }; };
   // the whole wall (bookcase and reading corner), snug; with the Room menu open, framed in the space left of the menu
   // room mode: the rack and the TV live in the Reading & media room (which has no side walls), so a themed room frames
   // just its own shelves; the wide view steps between the room's walls instead of pulling back to see all of them.
@@ -1014,14 +1016,17 @@ window.Museum = (() => {
   const tvIdx = () => tv ? wideN() - 1 : -1;
   const galXs = () => { const tvW = tvOn ? tvDims().W + 1.05 : 0, s = tvSide(); // the same spots buildExtras puts the side pieces at
     return wallGroups ? [-.62, (roomObj && roomObj.maxW || wallW) + .62] : [-2.6 - (s === 'left' ? tvW : 0), (roomObj && roomObj.rackEnd || roomObj && roomObj.maxW || wallW) + 2.6 + (s === 'right' ? tvW : 0)]; };
-  const gals = () => room.plinths && roomObj ? galXs() : [];
+  const gals = () => room.plinths && roomObj && openOpts && openOpts.favs && openOpts.favs.length ? galXs() : [];
   const wideCount = () => wideN() + (gals().length ? 2 : 0);
   const isTvSel = i => !!tv && i === tvIdx();
   const isGalSel = i => !!gals().length && i >= wideN();
+  // Shelvish: the anchor rows are never a wide selection — only rack units and the TV are
+  const firstWide = () => rack && rack.units && rack.units.length ? rows.length : tv ? tvIdx() : 0;
+  const normWide = i => i >= rows.length && i < wideCount() ? i : firstWide();
   function wideBox(i) {
     const plankT = .055; if (isTvSel(i)) return tvBox();
     if (isGalSel(i)) { const px = galXs()[i - wideN()], fy = roomObj.bottom - .4; return { x0: px - .65, x1: px + .65, y0: fy - .05, y1: fy + 2.55, z: 1.25, label: 'Display case', sub: 'a favourite under glass' }; }
-    if (i < rows.length) { const r = rows[i]; return { x0: -.47, x1: (roomObj ? roomObj.maxW : wallW) + .47, y0: r.y - H / 2 - plankT - .03, y1: r.y + ROW - H / 2 - plankT + .02, label: r.name, sub: `${r.games.length} game${r.games.length === 1 ? '' : 's'}` }; }
+    if (i < rows.length) { const f = firstWide(); if (f !== i) return wideBox(f); const r = rows[i] || { y: 0 }; return { x0: -.47, x1: 2.4, y0: r.y - H / 2 - plankT - .03, y1: r.y + ROW - H / 2 - plankT + .02, label: 'Reading corner', sub: 'Nothing yet' }; }
     const u = rack && rack.units[i - rows.length]; if (!u) { const r = rows[Math.max(0, Math.min(rows.length - 1, rowI))] || { y: 0 }; return { x0: -.47, x1: (roomObj ? roomObj.maxW : wallW) + .47, y0: r.y - H / 2 - plankT - .03, y1: r.y + ROW - H / 2 - plankT + .02, label: r.name || '', sub: '' }; }
     const plankT2 = .055; let top = ROW - H / 2 + .1, bot = rows[rows.length - 1].y - H / 2 - .1;
     if (u.top != null && rows[u.top]) { const split = rows[u.top].y + ROW - H / 2 - plankT2 - .03; if (u.band) top = split - .02; else bot = split + .02; } // the movies have the lower half
@@ -1038,23 +1043,23 @@ window.Museum = (() => {
     const at = (m, x, y, sx, sy) => { const k = t == null ? 1 : t; m.position.set(sm(m.position.x, x, k), sm(m.position.y, y, k), z); m.scale.set(sm(m.scale.x, sx, k), sm(m.scale.y, sy, k), 1); };
     const [a, b2, c, d] = f.children; at(a, cx, b.y1, w + th, th); at(b2, cx, b.y0, w + th, th); at(c, b.x0, cy, th, h); at(d, b.x1, cy, th, h);
   }
-  function wideFromHere() { const r = rows[rowI]; if (r && colI > r.boxes.length && rack && rack.units && rack.units.length) { const it = rackItem(); const u = it ? rack.units.findIndex(u => !!u.movie === !!it.movie && it.mesh.userData.home.x >= u.x0 && it.mesh.userData.home.x <= u.x1) : 0; return rows.length + Math.max(0, u); } return rowI; }
+  function wideFromHere() { const r = rows[rowI]; if (r && colI > r.boxes.length && rack && rack.units && rack.units.length) { const it = rackItem(); const u = it ? rack.units.findIndex(u => !!u.movie === !!it.movie && it.mesh.userData.home.x >= u.x0 && it.mesh.userData.home.x <= u.x1) : 0; return rows.length + Math.max(0, u); } return firstWide(); }
   function wideMove(dx, dy) {
-    const n = wideCount(); if (!n) return; let i = wideSel;
-    if (isTvSel(i)) { if (dx < 0) { const U = (rack && rack.units) || [], pr = U.map((x, j) => j).filter(j => !U[j].movie && !U[j].band).sort((p, q) => U[q].x0 - U[p].x0); i = pr.length ? rows.length + pr[0] : Math.min(rows.length - 1, Math.max(0, rowI)); wideSel = i; hooks.onSelect && hooks.onSelect(current()); } else if (dx > 0 && gals().length) i = wideN(); return; } // the TV: left to the reading corner, right on to the side displays
+    const n = wideCount(); if (!n) return; let i = normWide(wideSel);
+    if (isTvSel(i)) { if (dx < 0) { const U = (rack && rack.units) || [], pr = U.map((x, j) => j).filter(j => !U[j].movie && !U[j].band).sort((p, q) => U[q].x0 - U[p].x0); i = pr.length ? rows.length + pr[0] : firstWide(); wideSel = i; hooks.onSelect && hooks.onSelect(current()); } else if (dx > 0 && gals().length) i = wideN(); return; } // the TV: left to the reading corner, right on to the side displays
     if (isGalSel(i)) { const first = wideN(); // the side displays: left / right between the two ends, back past the first to the TV
-      if (dx < 0) i = i === first ? (tv ? tvIdx() : Math.min(rows.length - 1, Math.max(0, rowI))) : first;
+      if (dx < 0) i = i === first ? (tv ? tvIdx() : firstWide()) : first;
       else if (dx > 0 && i === first) i = first + 1; return; }
     if (i < rows.length) { if (dy) i = Math.max(0, Math.min(rows.length - 1, i + dy));
       // room mode: left / right in the overview walk the room's walls (the camera swings round); a single-wall room ignores it.
       // Past the last wall: the side displays (or the reading corner in classic/media), then the ropes' displays go on
       else if (dx && wallGroups) { if (dx > 0) { if (!setWall(wallI + 1) && wallI === WALL_ORDER.length - 1) i = rack && rack.units && rack.units.length ? rows.length : wideN(); } else if (dx < 0 && !setWall(wallI - 1) && wallI === 0) i = Math.max(0, Math.min(rows.length - 1, i)); }
       else if (dx > 0 && n > rows.length) i = rack && rack.units && rack.units.length ? rows.length : wideN(); }
-    else if (!rack || !rack.units) i = Math.min(rows.length - 1, Math.max(0, rowI)); // the rack went away (library emptied): back to the shelves
+    else if (!rack || !rack.units) i = tv ? tvIdx() : firstWide(); // the rack went away (library emptied): the TV
     else { const U = rack.units, u = U[i - rows.length], idx = j => rows.length + j;
       if (dy && u && u.band != null) { const want = u.band + dy, mid = (u.x0 + u.x1) / 2, j = U.findIndex(x => x.band === want && mid >= x.x0 - .01 && mid <= x.x1 + .01); if (want >= 0 && want <= 1 && j >= 0) i = idx(j); } // straight up / down: same column
       else if (dx) { const same = U.map((x, j) => j).filter(j => (U[j].band || 0) === ((u && u.band) || 0)).sort((p, q) => U[p].x0 - U[q].x0), at = same.indexOf(i - rows.length), t = at + dx;
-        i = t < 0 ? Math.min(rows.length - 1, Math.max(0, rowI)) : t < same.length ? idx(same[t]) : tv ? tvIdx() : gals().length ? wideN() : i; } // past the last unit: the TV, then the side displays
+        i = t < 0 ? i : t < same.length ? idx(same[t]) : tv ? tvIdx() : gals().length ? wideN() : i; } // past the last unit: the TV, then the side displays (left of the racks: nothing — no shelves)
       if (i >= rows.length && rack.units[i - rows.length] && !rack.units[i - rows.length].movie) rack.lastPrint = i - rows.length; }
     if (i !== wideSel) { wideSel = i; hooks.onSelect && hooks.onSelect(current()); }
   }
@@ -1069,7 +1074,7 @@ window.Museum = (() => {
     hooks.onSelect && hooks.onSelect(current());
   }
   function wideEnter() {
-    const i = wideSel;
+    const i = normWide(wideSel); wideSel = i;
     if (isTvSel(i)) { wide = false; tvView = true; tvReturn = null; const was = tv.power && tv.pow > 0; tvPower(true); lastInput = lastNav = woke(); return { tv: true, playing: was }; } // already on (left playing): carry on
     if (isGalSel(i)) { gazeAt(galXs()[i - wideN()]); return null; }
     if (i >= rows.length && !(rack && rack.units && rack.units[i - rows.length])) { wideSel = Math.max(0, Math.min(wideSel, wideCount() - 1)); hooks.onSelect && hooks.onSelect(current()); return null; } // the rack changed under the frame
@@ -1134,10 +1139,11 @@ window.Museum = (() => {
   // that room's walls. Inactive rooms are plain descriptors: no scene graph, no materials, no textures, no animation. ----
   let shelfBySys = null, restoreId = null, lastSelByRoom = new Map(); // lastSelByRoom: selection restored by game id
   function mediaRows(room) {
-    // the Reading & media room: no game shelves, just the rack's ledge levels as anchor rows (all on the back wall)
+    // the reading corner: no game shelves, just the rack's ledge levels as anchor rows (all on the back wall).
+    // Four ledges: a bookcase-height rack beside the TV, not a towering empty wall (a big library makes the
+    // racks wider instead, see buildRack's per-ledge count).
     const st = { ratio: .71, depth: .1, caseColor: '#222222', caseSide: '#111111', spineInk: '#ffffff', spineBand: { bg: '#333333', fg: '#ffffff', label: 'READ' }, glow: '#888888' };
-    const n = Math.max(4, Math.min(12, Math.ceil((ML().MEDIA_CAP) / 3 / 3))); // ledges for a capped rack (3 per ledge per rack, two racks)
-    return Array.from({ length: n }, (x, i) => ({ id: 'media', name: room.title, style: st, games: [], wall: 'back', cont: i > 0, console: {}, stats: { played: 0, hours: '', top: null, fav: 0 } }));
+    return Array.from({ length: 4 }, (x, i) => ({ id: 'media', name: (room && room.title) || 'Reading & media', kind: 'media', style: st, games: [], wall: 'back', cont: i > 0, console: null, stats: { played: 0, hours: '', top: null, fav: 0 } }));
   }
   function roomRows(room) {
     // the active room's shelf rows: one row per segment (each segment one source system), the console exhibit at the
@@ -1238,41 +1244,21 @@ window.Museum = (() => {
     // Mail: games that are new since your last visit (and ones you haven't opened yet) wait on the shelf as parcels.
     // Computed against the COMPLETE collection (every shelf), so pending mail for other rooms survives room switches
     // and a room's mail can't make revisits look like new acquisitions elsewhere.
-    grouping = data.grouping && ML() && data.grouping !== 'classic' ? (data.grouping === 'genre' ? 'genre' : 'manufacturer') : 'classic';
-    openOpts = data; plan = null; lastSelByRoom = new Map();
-    { let pend = []; try { pend = JSON.parse(localStorage.getItem('museum-mail') || '[]').map(String); } catch {}
-      const ids = new Set(); data.forEach(r => (r.games || []).forEach(g => ids.add(String(g.id))));
-      const fresh = seen.size ? [...ids].filter(id => !seen.has(id) && !seen.has(+id)) : [];
-      owner = String(data.owner || '').slice(0, 24); mailSet = data.mail === false ? new Set() : new Set([...pend, ...fresh].filter(id => ids.has(id)));
-      try { mailAt = JSON.parse(localStorage.getItem('museum-mail-at') || '{}') || {}; } catch { mailAt = {}; }
-      let no = ids.size - mailSet.size; for (const id of mailSet) if (!mailAt[id]) mailAt[id] = { at: Date.now(), no: ++no }; // item numbers: next in the collection
-      for (const id of Object.keys(mailAt)) if (!mailSet.has(id)) delete mailAt[id];
-      try { localStorage.setItem('museum-mail', JSON.stringify([...mailSet])); localStorage.setItem('museum-mail-at', JSON.stringify(mailAt)); } catch {} }
-    rowI = Math.max(0, rowI | 0);
-    // the plan: every shelf's games classified once (pure, no meshes); the active room is built below
-    const ids0 = d => { const s = new Set(); d.forEach(r => (r.games || []).forEach(g => s.add(String(g.id)))); return s; };
-    if (grouping !== 'classic') {
-      const entries = [];
-      data.forEach(r => (r.games || []).forEach(g => entries.push({ id: String(g.id), systemId: r.id, primaryGenre: g.genre || null, sourceOrder: entries.length })));
-      plan = ML().planMuseum(entries, { grouping });
-      shelfBySys = {}; data.forEach(r => { shelfBySys[r.id] = r; });
-    }
-    if (grouping === 'classic') build(wrapRows(data.map(r => ({ ...r, stats: stats(r, data.hist || {}, new Set(data.favs || [])) }))));
-    else { if (!buildRoom(data.musRoomI || 0, data.musSelId != null ? String(data.musSelId) : null)) { grouping = 'classic'; build(wrapRows(data.map(r => ({ ...r, stats: stats(r, data.hist || {}, new Set(data.favs || [])) })))); plan = null; } }
-    tvOn = grouping === 'classic' ? data.tv === true : !!plan && plan.rooms[roomI].kind === 'media' && data.tv === true; // before the rack: the room's extras make way for the TV (rooms: the TV lives in the media room)
-    lastLib = data.lib || []; if (grouping === 'classic') { try { buildRack(lastLib); } catch (e) { console.warn('rack', e); } try { buildTV(); } catch (e) { console.warn('tv', e); } }
-    // seen: the whole collection (an inactive room's games don't turn into "new" on their room's first visit)
-    try { localStorage.setItem('museum-seen', JSON.stringify([...ids0(data)])); } catch {}
-    rows.forEach(r => r.boxes.forEach(b => { b.userData.isNew = seen.size > 0 && !seen.has(b.userData.g.id) && !b.userData.mail; if (b.userData.isNew) { b.userData.slide = 1; b.position.z = b.userData.home.z + 1.1; } }));
-    if (grouping === 'classic') { rowI = Math.min(rowI, rows.length - 1); colI = 0; wide = false; } holding = null; heldCase = null; shadowRow = -1; lastInput = woke();
+    // Shelvish: the museum is the reading corner + Retro TV only. Game shelves, grouping rooms, mail
+    // parcels and console exhibits are never built, whatever the saved settings say; the TV is always
+    // present (it is half the room now), and game shelves are ignored if a caller still passes them.
+    grouping = 'classic'; plan = null; shelfBySys = null;
+    openOpts = data; lastSelByRoom = new Map();
+    owner = String(data.owner || '').slice(0, 24); mailSet = new Set(); mailAt = {};
+    build(mediaRows({ title: 'Reading & media' }));
+    tvOn = true; // before the rack: the room's extras make way for the TV
+    lastLib = (data.lib || []).slice(0, ML() ? ML().MEDIA_CAP : 2000);
+    try { buildRack(lastLib); } catch (e) { console.warn('rack', e); } try { buildTV(); } catch (e) { console.warn('tv', e); }
+    rowI = 0; colI = rackLen(0) ? 1 : 0; wide = false; holding = null; heldCase = null; shadowRow = -1; lastInput = woke();
     // a visit that ended with something in your hands (hold A to play with the disc out, Stremio from a Blu-ray) left the room
     // dimmed, the camera's eye-level look and the hand zoom / pan behind: the next walk-in started dark and looking straight ahead
     dimK = 0; holdLook = 0; driftK = 0; handZoom = handZoomT = 1; hPan.x = hPan.y = hPan.tx = hPan.ty = 0; hPan.lx = hPan.ly = 0; hold = { rx: 0, ry: 0, trx: 0, try: 0 }; roomView = false; preRow = -1; preOn = false; gaze = null; gazeK = 0; lookF = 0; look.x = look.y = look.tx = look.ty = 0; lookIn = -1e9;
-    // the mail: one delivery for everything new, and the walk-in ends at the first new game's place
-    { const list = []; rows.forEach(r => r.boxes.forEach(b => { if (b.userData.mail) { b.userData.mk = list.length; list.push(b); } }));
-      dvFrom = { rowI, colI };
-      if (list.length) { try { buildDelivery(list); const u0 = list[0].userData; rowI = u0.ri; colI = rows[u0.ri].boxes.indexOf(list[0]); }
-        catch (e) { console.warn('mail', e); if (delivery) dropDelivery(); delivery = null; rows.forEach(r => r.boxes.forEach(b => { const u = b.userData; if (u.finalX != null) { u.home.x = u.finalX; b.position.x = u.finalX; delete u.finalX; } if (u.mail) { u.mail = false; b.visible = true; delete u.mk; } })); } } }
+    dvFrom = { rowI, colI };
     const ov = overview(); camP = { x: ov.x, y: ov.y - .3, z: ov.z + 1.6 }; tw.on = false; twKey = null; camV.x = camV.y = camV.z = 0;
     intro = { on: true, t: 0, len: .9 + rows.length * .36 + .8 };
     // Room → "Lights come on as you walk in" off (or Reduce motion): straight to the overview with every lamp lit
@@ -1303,7 +1289,7 @@ window.Museum = (() => {
   }
   function close() { lastOpen = null; endPeek(); if (tv) tvOff(); tvView = false; if (delivery) dropDelivery(); opening = null; active = false; if (tvCtx) { try { tvCtx.suspend(); } catch {} } /* the TV's audio graph rests while the museum is closed */ if (sparks) { try { sparks.parent.remove(sparks); sparks.geometry.dispose(); } catch {} sparks = null; } /* an unboxing's sparkle cut short */ cancelAnimationFrame(raf); raf = 0; if (canvas) canvas.classList.remove('on'); setTimeout(() => { if (!active && wall) { disposeWall(); rows = []; work = []; dust = []; card = null; dropQueued(); tex.forEach(t => { try { t.dispose(); } catch {} }); trimTex(24); if (renderer) renderer.setSize(8, 8, false); /* (beta.8) the full-screen drawing buffers go too (open() sizes them again first) */ if (rebuildGL) { rebuildGL = false; teardown(); } } }, 700); } // GPU copies only: the decoded images stay, so reopening re-uploads instead of re-downloading
   // the walk-in ends on the whole room (the overview, a gold frame on the shelf you were last on) instead of zooming into a shelf
-  function endIntro() { intro.on = false; rows.forEach(r => { r.lampOn = 1; r.lamp.intensity = LAMP(); }); if (!wide && rows.length) { wide = true; wideSel = Math.max(0, Math.min(rows.length - 1, rowI)); hooks.onSelect && hooks.onSelect(current()); } }
+  function endIntro() { intro.on = false; rows.forEach(r => { r.lampOn = 1; r.lamp.intensity = LAMP(); }); if (!wide && rows.length) { wide = true; wideSel = firstWide(); hooks.onSelect && hooks.onSelect(current()); } }
   function skipFill() { if (!intro.on) return false; endIntro(); return true; }
 
   /* the console fit panel: what the shelf you're on has, and live changes (saved by the shelf in console.json) */
@@ -1317,7 +1303,7 @@ window.Museum = (() => {
     Object.entries(patch || {}).forEach(([k, v]) => { if (v === null || v === undefined) delete o[k]; else o[k] = v; });
     loadModel(r); return consoleFit();
   }
-  function toConsole() { const r = rows[rowI]; if (!r) return; wide = false; colI = r.boxes.length; lastInput = lastNav = woke(); hooks.onSelect && hooks.onSelect(current()); }
+  function toConsole() { const r = rows[rowI]; if (!r || r.kind === 'media') return; /* no console exhibit in the reading-corner museum */ wide = false; colI = r.boxes.length; lastInput = lastNav = woke(); hooks.onSelect && hooks.onSelect(current()); }
 
   /* ---- the reading corner: a magazine rack to the right of the bookcase, one ledge level with each shelf, covers
      facing out (magazines on the upper ledges, guides below). Right from a console steps onto its ledge. ---- */
@@ -1912,10 +1898,10 @@ window.Museum = (() => {
   let libPending = null;
   const libBusy = () => !!(libHeld || fan || reader || (rack && rack.items.some(it => (it.mesh.userData.lift || 0) > 0)));
   function setLibrary(list) { if (!active || !rows.length) return; if (plan && plan.rooms[roomI] && plan.rooms[roomI].kind !== 'media') { libPending = null; lastLib = list || []; return; } // room mode: the reading corner lives in the media room only (a library update waits for the next entry, kept in lastLib: entering builds from it)
-    if (libBusy()) { libPending = list || []; return; } libPending = null; lastLib = list || []; const was = rackItem(), wasTv = wide && isTvSel(wideSel); buildRack(plan ? lastLib.slice(0, ML().MEDIA_CAP) : lastLib); /* (the media room's display capacity, as on entry) */ buildTV(); let r = rows[rowI]; if (r && colI > r.boxes.length) colI = Math.min(colI, r.boxes.length + rackLen(rowI));
+    if (libBusy()) { libPending = list || []; return; } libPending = null; lastLib = list || []; const was = rackItem(), wasTv = wide && isTvSel(wideSel); lastLib = lastLib.slice(0, ML() ? ML().MEDIA_CAP : 2000); buildRack(lastLib); buildTV(); let r = rows[rowI]; if (r && colI > r.boxes.length) colI = Math.min(colI, r.boxes.length + rackLen(rowI));
     if (was && was.d && was.d.id != null && rack) { const id = was.d.id; for (let ri = 0; ri < rows.length; ri++) { const k = (rack.byRow[ri] || []).findIndex(it => it.d && it.d.id === id); if (k >= 0) { if (ri !== rowI && !wide) { rowI = ri; r = rows[ri]; } if (ri === rowI) colI = r.boxes.length + 1 + k; break; } } } // the same magazine stays selected, wherever it moved
-    if (was && !rackItem()) colI = r.boxes.length; if (wide) wideSel = wasTv && tv ? tvIdx() : wasTv ? Math.min(Math.max(0, rowI), rows.length - 1) : Math.max(0, Math.min(wideSel, wideCount() - 1)); hooks.onSelect && hooks.onSelect(current()); }
-  function current() { const r = rows[rowI]; if (!r) return null; if (tvView && tv) return { tv: { meta: tv.meta, mode: tv.mode, card: tv.card, ch: room.tvCh || 'ads' }, row: r }; if (wide && tv && isTvSel(wideSel) && !delivery) return { wide: { label: 'Retro TV', sub: TV_CH[room.tvCh] || TV_CH.ads, tv: true, on: !!tv.power }, row: r }; if (delivery) return { delivery: { n: delivery.n, crate: delivery.crate, shelf: dvShelf(delivery.list), open: !!delivery.open, waiting: !delivery.shown }, parcel: delivery.shown && !delivery.open, crate: delivery.crate && !delivery.open ? delivery.n : 0, row: r }; if (wide && wideSel < wideCount()) { const b = wideBox(wideSel), gi = isGalSel(wideSel), ru = !gi && wideSel >= rows.length && rack && rack.units && rack.units[wideSel - rows.length] || null; return { wide: { label: b.label, sub: b.sub, rack: !gi && wideSel >= rows.length, gal: gi, kind: ru ? (ru.movie ? 'movie' : ru.guide ? 'guide' : 'magazine') : null, empty: ru ? !ru.n : false }, row: r }; } if (libHeld && libHeld.temp) return { lib: libHeld.d, row: rows[libHeld.ri] || r }; /* (beta.11) an issue picked up out of a fan */ if (fan && !fan.closing) return { lib: fan.it.box.issues[fan.i], fan: { i: fan.i, n: fan.n, series: fan.it.box.series, year: fan.it.box.years[fan.i] || 0 }, row: rows[fan.it.ri] || r }; if (colI > r.boxes.length) { const it = rackItem(); if (it) return it.box ? { lib: it.d, stack: { series: it.box.series, n: it.box.issues.length, years: yearSpan(it.box.years), guide: it.d.kind === 'guide' }, row: r } : { lib: it.d, row: r }; } if (colI >= r.boxes.length) return { console: true, row: r }; const bx = r.boxes[colI]; return { game: bx.userData.g, sealed: !!bx.userData.sleeve, row: r }; }
+    if (was && !rackItem()) colI = rackLen(rowI) ? r.boxes.length + 1 : r.boxes.length; if (wide) wideSel = wasTv && tv ? tvIdx() : normWide(Math.max(0, Math.min(wideSel, wideCount() - 1))); hooks.onSelect && hooks.onSelect(current()); }
+  function current() { const r = rows[rowI]; if (!r) return null; if (tvView && tv) return { tv: { meta: tv.meta, mode: tv.mode, card: tv.card, ch: room.tvCh || 'ads' }, row: r }; if (wide && tv && isTvSel(wideSel) && !delivery) return { wide: { label: 'Retro TV', sub: TV_CH[room.tvCh] || TV_CH.ads, tv: true, on: !!tv.power }, row: r }; if (delivery) return { delivery: { n: delivery.n, crate: delivery.crate, shelf: dvShelf(delivery.list), open: !!delivery.open, waiting: !delivery.shown }, parcel: delivery.shown && !delivery.open, crate: delivery.crate && !delivery.open ? delivery.n : 0, row: r }; if (wide && wideSel < wideCount()) { const b = wideBox(wideSel), gi = isGalSel(wideSel), ru = !gi && wideSel >= rows.length && rack && rack.units && rack.units[wideSel - rows.length] || null; return { wide: { label: b.label, sub: b.sub, rack: !gi && wideSel >= rows.length, gal: gi, kind: ru ? (ru.movie ? 'movie' : ru.guide ? 'guide' : 'magazine') : null, empty: ru ? !ru.n : false }, row: r }; } if (libHeld && libHeld.temp) return { lib: libHeld.d, row: rows[libHeld.ri] || r }; /* (beta.11) an issue picked up out of a fan */ if (fan && !fan.closing) return { lib: fan.it.box.issues[fan.i], fan: { i: fan.i, n: fan.n, series: fan.it.box.series, year: fan.it.box.years[fan.i] || 0 }, row: rows[fan.it.ri] || r }; if (colI > r.boxes.length) { const it = rackItem(); if (it) return it.box ? { lib: it.d, stack: { series: it.box.series, n: it.box.issues.length, years: yearSpan(it.box.years), guide: it.d.kind === 'guide' }, row: r } : { lib: it.d, row: r }; } if (colI >= r.boxes.length) return r.kind === 'media' ? { empty: true, row: r } : { console: true, row: r }; const bx = r.boxes[colI]; return { game: bx.userData.g, sealed: !!bx.userData.sleeve, row: r }; }
   // Hands-on: A takes the case off the shelf into your hands (the room dims, a light falls on it) and the stick turns it.
   // X opens it on its hinge (the spine side): the disc / cartridge sits in the tray and the manual is clipped inside
   // the lid. X again takes the disc out (hold A then plays it), Y lifts the manual out to read, page by page. B steps
@@ -2169,13 +2155,13 @@ window.Museum = (() => {
         let ri = rowI + dy; while (ri >= 0 && ri < rows.length && !rackLen(ri)) ri += dy;
         if (ri >= 0 && ri < rows.length) { const x = cur.mesh.position.x; let best = 0, bd = 1e9; rack.byRow[ri].forEach((it, i) => { const dd = Math.abs(it.mesh.position.x - x); if (dd < bd) { bd = dd; best = i; } }); rowI = ri; rowNavAt = performance.now(); colI = rows[ri].boxes.length + 1 + best; }
         hooks.onSelect && hooks.onSelect(current()); return; } }
-    if (dy) { const r0 = rows[rowI], k = colI - r0.boxes.length - 1, ri0 = rowI; rowI = Math.max(0, Math.min(rows.length - 1, rowI + dy)); if (rowI === ri0) { hooks.onSelect && hooks.onSelect(current()); return; } rowNavAt = performance.now(); const r = rows[rowI]; colI = k >= 0 && rackLen(rowI) ? r.boxes.length + 1 + Math.min(k, rackLen(rowI) - 1) : Math.min(colI, r.boxes.length); }
-    if (dx) { const r = rows[rowI]; colI = Math.max(0, Math.min(r.boxes.length + rackLen(rowI), colI + dx)); }
+    if (dy) { const r0 = rows[rowI], k = colI - r0.boxes.length - 1, ri0 = rowI; rowI = Math.max(0, Math.min(rows.length - 1, rowI + dy)); if (rowI === ri0) { hooks.onSelect && hooks.onSelect(current()); return; } rowNavAt = performance.now(); const r = rows[rowI]; colI = k >= 0 && rackLen(rowI) ? r.boxes.length + 1 + Math.min(k, rackLen(rowI) - 1) : rackLen(rowI) ? r.boxes.length + 1 : Math.min(colI, r.boxes.length); }
+    if (dx) { const r = rows[rowI], lo = rackLen(rowI) ? r.boxes.length + 1 : 0; colI = Math.max(lo, Math.min(r.boxes.length + rackLen(rowI), colI + dx)); }
     hooks.onSelect && hooks.onSelect(current());
   }
   function jump(n) { if (delivery || tvView) return; lastInput = lastNav = woke(); if (fan) { fanJump(Math.sign(n)); return; } const r = rows[rowI]; if (!r || holding || heldCase || libHeld) return;
     if (wide && plan && wallGroups && !intro.on) { stepRoom(Math.sign(n)); return; } // room mode, stepped back: L1/R1 walk the room directory
-    colI = Math.max(0, Math.min(r.boxes.length + rackLen(rowI), colI + n)); hooks.onSelect && hooks.onSelect(current()); }
+    colI = Math.max(rackLen(rowI) ? r.boxes.length + 1 : 0, Math.min(r.boxes.length + rackLen(rowI), colI + n)); hooks.onSelect && hooks.onSelect(current()); }
   function activate() {
     lastInput = woke(); if (intro.on) { skipFill(); return null; }
     if (tvView) return { tvPlay: true };
@@ -2190,6 +2176,7 @@ window.Museum = (() => {
     if (heldCase) return { inHand: true }; // A in your hands: hold-to-play is handled by the shelf (needs the disc out)
     const c = current(); if (!c) return null;
     if (selParcel()) return { parcelTap: true }; // a parcel opens with a hold, not a tap
+    if (c.empty) return { find: 'magazine' }; // an empty ledge: A goes to find some
     if (c.stack) { const it = rackItem(); if (!it || !it.box || holding || heldCase) return null; openFan(it); return { fan: true }; }
     if (c.lib) return liftLib() ? { libLift: true } : null;
     if (c.console) { holding = holding ? null : c.row; const cg = c.row && c.row.consoleG, ry = cg ? cg.rotation.y / DEG : 0; hold = { rx: cg ? cg.rotation.x / DEG : 0, ry, trx: -10, try: 25 + Math.round((ry - 25) / 360) * 360 }; return { held: !!holding }; }
@@ -2200,7 +2187,7 @@ window.Museum = (() => {
     lastInput = woke(); if (intro.on) { skipFill(); return true; }
     if (gaze) { gaze = null; look.tx = look.ty = 0; hooks.onSelect && hooks.onSelect(current()); return true; } // B while leaning to a side display: back to the whole wall
     if (delivery) { if (delivery.shown) skipOpening(); return true; }
-    if (tvView) { tvView = false; if (tvReturn && rows[tvReturn.rowI]) { rowI = tvReturn.rowI; colI = tvReturn.colI; wide = false; } else { wide = true; wideSel = tv ? tvIdx() : Math.min(Math.max(0, rowI), rows.length - 1); } tvReturn = null; hooks.onSelect && hooks.onSelect(current()); return true; } // off the TV, back where you were (it keeps playing; X switches it off)
+    if (tvView) { tvView = false; if (tvReturn && rows[tvReturn.rowI]) { rowI = tvReturn.rowI; colI = tvReturn.colI; wide = false; } else { wide = true; wideSel = tv ? tvIdx() : firstWide(); } tvReturn = null; hooks.onSelect && hooks.onSelect(current()); return true; } // off the TV, back where you were (it keeps playing; X switches it off)
     if (reader && !reader.out) { reader.out = true; snd('flip'); return true; }
     if (peek && peek.discT) { peek.discT = 0; discHome(); snd('discIn'); return true; }
     if (peek && peek.t) { peek.t = 0; clampPan(); snd('caseClose'); return true; } // (an open case lets the view pan further: bring it back inside a closed one's limits)
@@ -2329,13 +2316,13 @@ window.Museum = (() => {
       // the walk-in: each row's light line draws across left to right with a quick flicker, then the glow fills the back
       const k0 = intro.on ? (intro.t - (.9 + i * .36)) / .7 : 9, draw = Math.max(0, Math.min(1, k0 / .8)), e = 1 - Math.pow(1 - draw, 3);
       const flick = intro.on && draw > 0 && draw < 1 ? (Math.sin(intro.t * 70 + i) > .6 ? .55 : 1) : 1;
-      if (rw.strip) { rw.strip.scale.x = Math.max(.0001, rw.stripW * e); const so = Math.min(1, light.strip) * (1 - light.hue); rw.strip.material.opacity = so; rw.strip.visible = so > .01 && draw > 0; }
-      if (rw.wash) rw.wash.material.opacity = .16 * light.wash * (1 - light.hue) * Math.max(0, Math.min(1, (k0 - .3) / .9)) * flick * room.bright * (1 - .5 * dimK);
+      if (rw.strip) { rw.strip.scale.x = Math.max(.0001, rw.stripW * e); const so = Math.min(1, light.strip) * (1 - light.hue); rw.strip.material.opacity = so; rw.strip.visible = rw.kind !== 'media' && so > .01 && draw > 0; }
+      if (rw.wash) rw.wash.material.opacity = rw.kind === 'media' ? 0 : .16 * light.wash * (1 - light.hue) * Math.max(0, Math.min(1, (k0 - .3) / .9)) * flick * room.bright * (1 - .5 * dimK);
       rw.fill = (intro.on ? Math.max(0, Math.min(1, (k0 - .2) / 1)) : 1) * flick;
     });
     rows.forEach(rw => { if (rw.bulb) rw.bulb.material.emissiveIntensity = LAMP() ? (rw.lamp.intensity / LAMP()) * 2.2 : 0; if (rw.beam) rw.beam.material.opacity = (light.beam || 0) * rw.lampOn * room.bright * (1 - dimK) * 1; if (rw.plaque) rw.plaque.material.emissiveIntensity = .35 * rw.lampOn; });
     // dust drifts in the light
-    const dustOn = perf().dust, f60 = dt * 60; dust.forEach(({ pts, seed, row }) => { pts.visible = dustOn; if (!dustOn) return; pts.material.opacity = .55 * row.lampOn * room.dust; if (row.lampOn <= 0 || Math.abs(row.y - camP.y) > 3.2) return; const a = pts.geometry.attributes.position; for (let i = 0; i < a.count; i++) { a.array[i * 3] += Math.sin(now / 1700 + seed[i]) * .0004 * f60; a.array[i * 3 + 1] += (Math.cos(now / 2300 + seed[i] * 1.3) * .0003 - .00006) * f60; /* (per 60 Hz frame, scaled to the real one) */ if (a.array[i * 3 + 1] < -H / 2) a.array[i * 3 + 1] = H * .7; } a.needsUpdate = true; });
+    const dustOn = perf().dust, f60 = dt * 60; dust.forEach(({ pts, seed, row }) => { pts.visible = dustOn && row.kind !== 'media'; if (!dustOn) return; pts.material.opacity = .55 * row.lampOn * room.dust; if (row.lampOn <= 0 || Math.abs(row.y - camP.y) > 3.2) return; const a = pts.geometry.attributes.position; for (let i = 0; i < a.count; i++) { a.array[i * 3] += Math.sin(now / 1700 + seed[i]) * .0004 * f60; a.array[i * 3 + 1] += (Math.cos(now / 2300 + seed[i] * 1.3) * .0003 - .00006) * f60; /* (per 60 Hz frame, scaled to the real one) */ if (a.array[i * 3 + 1] < -H / 2) a.array[i * 3 + 1] = H * .7; } a.needsUpdate = true; });
     // new games slide into their gap once the lights are on (the picture lamp now follows you, so every other row's new
     // games slide in as soon as the walk-in is over instead of waiting, pulled out, for a lamp that may never come on)
     rows.forEach(rw => rw.boxes.forEach(b => { if (b.userData.slide > 0 && (rw.lampOn >= 1 || !intro.on)) b.userData.slide = Math.max(0, b.userData.slide - dt * .9); }));

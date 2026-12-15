@@ -2404,7 +2404,7 @@ api.onLibraryChanged&&api.onLibraryChanged(info=>{const note=info&&manualNote(in
   msgs.forEach(m=>toast(m));if(rk)toastDone(rk);
   const n0=libGames();Promise.resolve(refresh(true)).then(()=>libAfter(n0,info&&info.watch))});
 function libGames(){return allShelves.reduce((a,sh)=>a+((sh.games||[]).filter(g=>g.kind==="rom").length),0)}
-function libAfter(n0,watch){if(qm.open)qsSoft();const n=libGames()-n0;if(watch&&n>0)toast(`${n} new game${n===1?"":"s"} found`+(musStyle().mail!==false?(n===1?" · it's":" · they're")+" waiting for you in the museum mail":""))}
+function libAfter(n0,watch){if(qm.open)qsSoft();const n=libGames()-n0;if(watch&&n>0)toast(`${n} new game${n===1?"":"s"} found`)}
 // console.json options with per-system defaults: front-slot consoles load the disc upright through the front; GameCube is top-loading
 const FRONT_SLOT=new Set(["wii","wiiu","ps2","ps3","ps4","ps5","x360"]);
 // 3D models that come with (T)rustyShelf: the PC shelf's gaming PC (an original model, made for (T)rustyShelf), turned so its glass side shows
@@ -2467,21 +2467,20 @@ function renderCustomize(){
     row.innerHTML=`<div class="set-head"><div class="set-thumb"></div><div class="set-name"></div></div>`+
       R("Logo",t.logo?"Your image":"Built-in wordmark",B("logo",t.logo?"Replace":"Add image",!t.logo)+(isConsole&&api.findLogos?B("findlogo","Find a logo"):"")+(t.logoPrev?B("restorelogo","Restore previous"):"")+(t.logo?B("rmlogo","Remove"):""),isConsole&&api.findLogos&&!(czPick&&czPick.id===id)?"Find a logo: official logos from Wikimedia Commons, free to use":"")+
       (czPick&&czPick.id===id?czPickHtml(name):"")+
-      (isConsole?R("3D console",t.model?"Your 3D model":"Built-in",B("model",t.model?"Replace":"Add model",!t.model)+B("findmodel","Find a model")+(t.model?B("fit","Fit on shelf")+(INSERT_3D?B("testmodel","Test"):"")+B("rmmodel","Remove"):""),INSERT_3D?"Shown in the start-up animation and on its museum shelf":"Stands on its museum shelf (Fit on shelf takes you there)")+
+      (isConsole?R("3D console",t.model?"Your 3D model":"Built-in",B("model",t.model?"Replace":"Add model",!t.model)+B("findmodel","Find a model")+(t.model?(INSERT_3D?B("testmodel","Test"):"")+B("rmmodel","Remove"):""),INSERT_3D?"Shown in the start-up animation":"Kept with this console's theme")+
         // console.png only fed the 3D start-up animation (switched off): the row stays only to remove one you added
         (INSERT_3D||t.console?R("Console picture",t.console?"Your image":"None",(INSERT_3D?B("console",t.console?"Replace":"Add image"):"")+(t.console?B("rmconsole","Remove"):""),INSERT_3D?"A flat picture, used when there's no 3D model":"Not shown anywhere at the moment (it was for the old start-up animation)"):"")+
-        R("Controller",t.controller?"Your 3D model":"None added",B("ctl",t.controller?"Replace":"Add model")+(t.controller?B("rmcontroller","Remove"):""),"Lies on the museum shelf; Fit on shelf can also use one from the console model")+
+        R("Controller",t.controller?"Your 3D model":"None added",B("ctl",t.controller?"Replace":"Add model")+(t.controller?B("rmcontroller","Remove"):""),"Kept with this console's theme")+
         R(media,t.media?"Your 3D model":"Built-in",B("media",t.media?"Replace":"Add model")+(t.media?B("rmmedia","Remove"):""))+
         R("Boot video",t.boot?"Your video":"Built-in intro",B("boot",t.boot?"Replace":"Add video")+B("preview","Preview")+(t.boot?B("rmboot","Remove"):"")+`<button class="chip cz-toggle${autoBoot?" on":""}" type="button" data-a="bootauto" aria-pressed="${autoBoot}">${autoBoot?"Plays on launch":"Off on launch"}</button>`,sc&&sc.insertAnim!==false&&!t.boot?"No video added: with the boot screen on (Settings → this console) games start on that instead of the built-in intro":""):"")+
-      // the PC shelf has no start-up animation, but its museum shelf shows a 3D PC (a built-in one, or yours)
-      (id==="pc"?R("3D PC",t.model?"Your 3D model":"Built-in gaming PC",B("model",t.model?"Replace":"Add model",!t.model)+B("findmodel","Find a model")+B("fit","Fit on shelf")+(t.model?B("rmmodel","Remove"):""),"Stands on the PC shelf in the museum. Your own .glb replaces the built-in one; Remove brings it back"):"")+
+      (id==="pc"?R("3D PC",t.model?"Your 3D model":"Built-in gaming PC",B("model",t.model?"Replace":"Add model",!t.model)+B("findmodel","Find a model")+(t.model?B("rmmodel","Remove"):""),"Your own .glb replaces the built-in one; Remove brings it back"):"")+
       R("Files","themes\\"+id,B("folder","Open folder"));
     row.querySelector(".set-name").textContent=name;
     const th=row.querySelector(".set-thumb");if(t.logo){const im=new Image();im.src=t.logo;im.alt="";th.appendChild(im)}else{const sp=document.createElement("span");sp.textContent=name;th.appendChild(sp)}
     row.addEventListener("click",async ev=>{const a=ev.target.closest("[data-a]");if(!a)return;const act=a.dataset.a;
       try{
         if(act==="logo"||act==="boot"||act==="console"){const img=act!=="boot";const f=await api.pick({kind:"file",title:act==="logo"?`Choose a ${name} logo`:act==="console"?`Choose a ${name} console image (transparent PNG works best)`:`Choose a ${name} boot video`,filters:img?[{name:"Images",extensions:["png","svg","webp","jpg"]}]:[{name:"Videos",extensions:["mp4","webm","mov"]}]});if(f){await api.setTheme(id,act,f);toast(act==="logo"?`Logo set for ${name}`:act==="console"?`Console image set for ${name}`:`Boot video set for ${name}`);reloadThemes()}}
-        else if(act==="model"){const f=await api.pick({kind:"file",title:`Choose a ${name} 3D model (.glb)`,filters:[{name:"3D models",extensions:["glb","gltf"]}]});if(f){await api.setTheme(id,"model",f);toast(`3D model set for ${name}. Use Fit on shelf to check which way it faces`);await reloadThemes();if(INSERT_3D)testModel(id)}}
+        else if(act==="model"){const f=await api.pick({kind:"file",title:`Choose a ${name} 3D model (.glb)`,filters:[{name:"3D models",extensions:["glb","gltf"]}]});if(f){await api.setTheme(id,"model",f);toast(`3D model set for ${name}`);await reloadThemes();if(INSERT_3D)testModel(id)}}
         else if(act==="fit"){musFitAt(id)}
         else if(act==="findlogo"){czFindLogo(id,name)}
         else if(act==="uselogo"){czUseLogo(id,name,a.dataset.k)}
@@ -2583,7 +2582,7 @@ function qsRows(){const ui=qsUi(),r=qsAch(),g=qsGame(),out=[];
   out.push({id:"sort",icon:QS_I.sort,lbl:"Sort & filter",val:()=>qsName(SORTS,sortBy)+(filterBy!=="all"?" · "+filterName(filterBy):""),lines:()=>[{k:"sort",l:"Sort by",opts:SORTS,cur:sortBy},{k:"filter",l:"Show",opts:filterList(),cur:filterBy}]});
   out.push({id:"ach",icon:QS_I.trophy,lbl:"Trophies",val:()=>!RA.on?"Not connected":r&&r.total?`${r.earned} / ${r.total}`+(RA.profile?` · ${RA.profile.points.toLocaleString()} pts`:""):RA.profile?`${RA.profile.points.toLocaleString()} points`:"",
     lines:()=>!RA.on?[{k:"note",note:"Sign in once and (T)rustyShelf tracks every unlock."},{k:"go",opts:[["rasetup","Connect RetroAchievements ›"]],big:1}]:[{k:"achinfo",info:1},...(r&&r.total?[{k:"go",opts:[["achg","See this game's achievements ›"]],big:1}]:[])]});
-  out.push({id:"mus",icon:QS_I.museum,lbl:"Museum",val:()=>"Walk your collection",go:1});
+  out.push({id:"mus",icon:QS_I.museum,lbl:"Museum",val:()=>"Magazines & TV",go:1});
   if(ANDROID)qsAndroidOrder(out,ui); // (0.3.2) the Thor's order: Museum, Art Studio, Trophies first; then the looks, sounds and sorting
   // (beta.10) while box art downloads in the background: the controller's way to its Pause / Resume and Cancel (the card in
   // the corner takes the mouse and touch; the shelf keeps the D-pad)
@@ -2936,40 +2935,37 @@ function companionStep(){const c=compPlay;if(!c)return;if(performance.now()>c.un
 const MUS_SCENES=[["gallery","Classic"],["daylight","Daylight"],["night","Evening"],["neon","Neon night"],["spotlit","Spotlit gallery"],["lightsout","Lights out"]];
 const MUS_GROUPINGS=[["classic","Classic wall"],["manufacturer","Rooms by maker"],["genre","Rooms by genre"]]; // the museum's organization (issue 19); separate from the lighting scene named Classic
 const MUS_ROOM=[
-  {group:"Rooms",key:"grouping",label:"Organization",type:"choice",opts:MUS_GROUPINGS,note:"Themed rooms by maker or genre, with an arcade, computers and a reading room; Classic is the single wall"},
-  {group:"Lighting",key:"light",label:"Scene",type:"choice",opts:MUS_SCENES,note:"Classic is the original look. Lights out leaves only the TV and the shelves' own glow."},
+  {group:"Lighting",key:"light",label:"Scene",type:"choice",opts:MUS_SCENES,note:"Classic is the original look. Lights out leaves only the TV and the reading corner's own glow."},
   {key:"timeOfDay",label:"Follow the time of day",type:"bool",note:"Daylight in the morning, Classic in the afternoon, Evening at night"},
   {key:"walkIn",label:"Lights come on as you walk in",type:"bool",note:"Off: the room opens with the lamps already on"},
   {key:"fine",label:"Fine-tune",type:"fold",note:"Brightness, warmth, the spotlight and the dust, on top of the scene"},
   {key:"bright",label:"Brightness",type:"range",min:.4,max:1.6,step:.1,fmt:v=>Math.round(v*100)+"%",fine:true},
   {key:"warmth",label:"Warmth",type:"range",min:-1,max:1,step:.1,fmt:v=>v>.05?`Warm ${Math.round(v*100)}%`:v<-.05?`Cool ${Math.round(-v*100)}%`:"Neutral",fine:true},
-  {key:"spot",label:"Spotlight on the case",type:"range",min:0,max:2,step:.1,fmt:v=>Math.round(v*100)+"%",fine:true},
+  {key:"spot",label:"Spotlight",type:"range",min:0,max:2,step:.1,fmt:v=>Math.round(v*100)+"%",fine:true},
   {key:"dust",label:"Dust in the light",type:"range",min:0,max:2,step:.25,fmt:v=>v===0?"Off":Math.round(v*100)+"%",fine:true},
-  {group:"Retro TV",key:"tv",label:"Retro TV",type:"bool",note:"A CRT that plays vintage commercials, your games' trailers or what you played lately"},
-  {key:"tvguide",label:"What's on TV…",type:"tvguide",room:true,note:"Walks you over to the TV and opens its guide (switching it on if it's off)"},
+  {group:"Retro TV",key:"tvguide",label:"What's on TV…",type:"tvguide",room:true,note:"Walks you over to the TV and opens its guide (switching it on if it's off)"},
   {key:"tvModel",label:"Body",type:"choice",opts:[["crt","Tube set"],["wood","70s console"],["flat","Flat panel"]],tv:true,note:"The set's own design, on any stand"},
   {key:"tvSpatial",label:"Sound from the set",type:"bool",tv:true,note:"Stereo and distance from where the TV stands (off: plain volume)"},
   {key:"tvStand",label:"Stand",type:"choice",opts:[["cart","Wooden TV cart"],["cabinet","Low cabinet"],["floor","Floor-standing set"],["wall","Wall mount"]],tv:true,note:"The low cabinet has a couple of consoles inside"},
   {key:"tvSize",label:"Size",type:"choice",opts:[["s","Small"],["m","Medium"],["l","Large"]],tv:true},
-  {key:"tvPos",label:"Position",type:"choice",opts:[["left","Left"],["centre","Centre"],["right","Right"]],tv:true,note:"Centre: between the shelves and the reading corner, which moves along to make room"},
+  {key:"tvPos",label:"Position",type:"choice",opts:[["left","Left"],["centre","Centre"],["right","Right"]],tv:true,note:"Centre: between the wall and the reading corner, which moves along to make room"},
   {key:"tvCh",label:"Channel",type:"choice",opts:[["ads","Vintage commercials"],["trailers","Game trailers"],["recent","Recently played"],["mix","Shuffle all"]],tv:true,note:"At the TV, up and down change the channel too. Shuffle all mixes the other three"},
   {key:"tvVol",label:"Volume",type:"range",min:0,max:1,step:.1,fmt:v=>v<=0?"Off":Math.round(v*100)+"%",tv:true,note:"On top of (T)rustyShelf's own volume"},
   {key:"tvMute",label:"Mute",type:"bool",tv:true},
   {key:"tvNear",label:"Sound only when I'm looking at it",type:"bool",tv:true,note:"Fades in as you face the TV or walk up to it, and away as you leave"},
   {key:"tvCrt",label:"CRT effect",type:"range",min:0,max:1,step:.1,fmt:v=>v<=0?"Off":Math.round(v*100)+"%",tv:true,note:"Scanlines, curved glass and glow"},
   {key:"tvAnim",label:"Power on and off animation",type:"bool",tv:true},
-  {key:"rooms",label:"Rooms…",type:"rooms",room:true,note:"Every room in the museum, picked from a list"},
   {group:"Room",key:"wall",label:"Walls",type:"choice",opts:[["plaster","Dark plaster"],["wood","Wood panels"],["brick","Brick"],["wallpaper","Wallpaper"],["green","Green"],["burgundy","Burgundy"],["navy","Navy"]]},
   {key:"floor",label:"Floor",type:"choice",opts:[["stone","Stone"],["wood","Wood boards"],["carpet","Carpet"],["checker","Checkerboard"]]},
-  {key:"shelf",label:"Shelves",type:"choice",opts:[["walnut","Walnut"],["oak","Oak"],["black","Black"],["white","White"]]},
-  {group:"Gallery pieces",key:"plinths",label:"Display plinths",type:"bool"},{key:"ropes",label:"Velvet ropes",type:"bool"},{key:"bench",label:"Museum bench",type:"bool"},{key:"posters",label:"Posters of your favourites",type:"bool"},{key:"mail",label:"New games arrive by mail",type:"bool",note:"From your next visit"},
-  {group:"On the shelves",key:"fit",label:"Fit this shelf's console…",type:"fit",room:true},
-  {key:"find",label:"Find magazines & guides…",type:"find",room:true},
+  {key:"shelf",label:"Rack wood",type:"choice",opts:[["walnut","Walnut"],["oak","Oak"],["black","Black"],["white","White"]]},
+  {group:"Gallery pieces",key:"ropes",label:"Velvet ropes",type:"bool"},{key:"bench",label:"Museum bench",type:"bool"},
+  {group:"Reading corner",key:"find",label:"Find magazines & guides…",type:"find",room:true},
   {key:"reseal",label:"Reseal everything you've opened",type:"reseal",room:true}];
-const MUS_ROOM_DEF={grouping:"classic",walkIn:true,tv:false,mail:true,bright:1,warmth:0,spot:1,wall:"plaster",floor:"stone",shelf:"walnut",bench:false,plinths:false,ropes:false,posters:false,dust:1,timeOfDay:false,tvStand:"cart",tvSize:"m",tvPos:"right",tvCh:"ads",tvVol:1,tvMute:false,tvNear:false,tvCrt:.6,tvAnim:true,tvModel:"crt",tvSpatial:true};
+const MUS_ROOM_DEF={grouping:"classic",walkIn:true,tv:true,mail:false,bright:1,warmth:0,spot:1,wall:"plaster",floor:"stone",shelf:"walnut",bench:false,plinths:false,ropes:false,posters:false,dust:1,timeOfDay:false,tvStand:"cart",tvSize:"m",tvPos:"right",tvCh:"ads",tvVol:1,tvMute:false,tvNear:false,tvCrt:.6,tvAnim:true,tvModel:"crt",tvSpatial:true};
 
-function musStyle(){const ui=cfgInfo&&cfgInfo.config.ui||{};const st=Object.assign({},MUS_ROOM_DEF,ui.museumStyle||{},{light:MUS_SCENES.some(x=>x[0]===ui.museumLight)?ui.museumLight:"gallery"}); // a malformed organization reaching the UI falls back to the Classic wall
-  return MUS_GROUPINGS.some(x=>x[0]===st.grouping)?st:Object.assign(st,{grouping:"classic"})}
+function musStyle(){const ui=cfgInfo&&cfgInfo.config.ui||{};const st=Object.assign({},MUS_ROOM_DEF,ui.museumStyle||{},{light:MUS_SCENES.some(x=>x[0]===ui.museumLight)?ui.museumLight:"gallery"});
+  // Shelvish: the museum is the reading corner + TV only, whatever an older config saved
+  return Object.assign(st,{grouping:"classic",tv:true,mail:false,plinths:false,posters:false})}
 function musLightNow(st){if(!st.timeOfDay)return st.light;const h=new Date().getHours();return h>=6&&h<11?"daylight":h>=11&&h<19?"gallery":"night"}
 // what the 3D room itself takes (the rest is the shelf's: the walk-in, time of day, the TV's volume)
 function musRoomKeys(st){const r={};Object.keys(MUS_ROOM_DEF).forEach(k=>{if(k!=="timeOfDay"&&k!=="walkIn"&&k!=="tvVol"&&k!=="tvMute"&&k!=="grouping")r[k]=st[k]});return r}
@@ -3279,9 +3275,8 @@ function musArtOf(g){const a=g&&g.art||{};return {spine:a.spine||null,back:a.bac
 let musOpenTok=0;
 function openMuseum(at){uiCrumb("Museum");
   if(sysBusy()||(mode!=="browse"&&mode!=="details"))return;if(!window.Museum||!Museum.available()){toast("The museum needs WebGL, which isn't available here");return}
-  // media-only collections may open too (the Reading & media room needs no game shelf); fake rows are never added to get past this
-  const hasGames=allShelves.some(sh=>(sh.kind==="console"||sh.kind==="steam")&&sh.items.some(isGame));
-  if(!hasGames&&!musLib().length){toast("Nothing on the shelves yet");return}
+  // Shelvish: magazines/guides/movies + the Retro TV only — it opens even with an empty library
+  // (the empty racks offer Find, and the TV is always there), so there is no empty-collection gate.
   closeDetails(true);musLaunch=null;
   // shadows follow the Performance level alone (Low turns them off). The old ui.museumShadows switch is no longer shown
   // in Settings, so it is deliberately ignored here: a hidden "off" left over from an older version can't be undone.
@@ -3294,11 +3289,10 @@ function openMuseum(at){uiCrumb("Museum");
   const tok=++musOpenTok,want=at||(cur()&&cur().id);void el.offsetWidth;
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
     if(tok!==musOpenTok||mode!=="museum")return;
-    const data=museumData();
-    const ri=Math.max(0,data.findIndex(r=>r.id===want));Museum.setRow(ri);museumSelect.first=true;
+    const data=[]; // no game shelves are handed to the museum any more
+    Museum.setRow(0);museumSelect.first=true;
     Museum.setRoom(musRoomKeys(musStyle())); // the room as you left it, built that way (not rebuilt a moment later)
-    const gr=musStyle().grouping,roomI0=gr!=="classic"?musRoomFor(want,gr):null; // which room holds that system (rooms mode)
-    const ok=Museum.open(Object.assign(data,{mail:musStyle().mail!==false,owner:RA.on&&RA.profile&&RA.profile.user||"",hist:HIST,favs:(cfgInfo&&cfgInfo.config.ui.favorites)||[],lib:musLib(),tv:musStyle().tv===true,walkIn:musStyle().walkIn!==false&&!reduced(),grouping:gr,musRoomI:roomI0,musSelId:musOpenSel}),{onTvEnded:err=>err?tvFailed():tvNext(1),onTvChannel:d=>tvNext(d),onTvBand:d=>tvBand(d),booklet:mg=>makeBooklet(mg._g),libCover,movieArt:d=>Promise.all([movieDisc(d).catch(()=>null),movieInsert(d).then(u=>u&&u[0]||null).catch(()=>null)]).then(([disc,inside])=>({disc,inside})),libBack:d=>d.kind==="movie"?movieBack(d).catch(()=>null):api.libraryCover(d.id,"back").catch(()=>null),onSelect:museumSelect,okWord:()=>okWord(),onSound:n=>play_(n),log:m=>api.log&&api.log(m),onRoom:musRoomChanged,onRoomDir:()=>musRoomsRender(),onShown:()=>{if(musBootSplash)musBootSplash();if(mode==="museum")play_("museum")},onReady:ms=>api.log&&api.log("museum open: build+shaders "+Math.round(performance.now()-tOpen)+" ms (shaders "+ms+" ms)")});
+    const ok=Museum.open(Object.assign(data,{owner:RA.on&&RA.profile&&RA.profile.user||"",lib:musLib(),tv:true,walkIn:musStyle().walkIn!==false&&!reduced()}),{onTvEnded:err=>err?tvFailed():tvNext(1),onTvChannel:d=>tvNext(d),onTvBand:d=>tvBand(d),booklet:mg=>makeBooklet(mg._g),libCover,movieArt:d=>Promise.all([movieDisc(d).catch(()=>null),movieInsert(d).then(u=>u&&u[0]||null).catch(()=>null)]).then(([disc,inside])=>({disc,inside})),libBack:d=>d.kind==="movie"?movieBack(d).catch(()=>null):api.libraryCover(d.id,"back").catch(()=>null),onSelect:museumSelect,okWord:()=>okWord(),onSound:n=>play_(n),log:m=>api.log&&api.log(m),onRoom:musRoomChanged,onRoomDir:()=>musRoomsRender(),onShown:()=>{if(musBootSplash)musBootSplash();if(mode==="museum")play_("museum")},onReady:ms=>api.log&&api.log("museum open: build+shaders "+Math.round(performance.now()-tOpen)+" ms (shaders "+ms+" ms)")});
     if(!ok){el.classList.remove("on","filling");el.setAttribute("aria-hidden","true");museumTeardown();mode="browse";ambient(true);toast("Couldn't start the museum (WebGL)");return}
     musOpenSel=null;
     renderMusHints();musApplyStyle(musStyle());libRefresh();if(api.onTvFound&&!tvS.hooked){tvS.hooked=true;api.onTvFound(()=>{if(mode==="museum"&&Museum.tvPowered()&&(tvCh()==="ads"||tvCh()==="mix")&&!tvS.list.length)tvStart()});if(api.onTvProgress)api.onTvProgress(p=>{tvS.prog=p||null;
@@ -3327,7 +3321,8 @@ function musAcquired(id){try{const m=JSON.parse(localStorage.getItem("museum-acq
 function museumSelect(c){
   if(!c)return;bsSelectSoon(); /* the bottom screen follows the wall (Android only; a moment after it rests) */const r=c.row;$("musRow").textContent=r.name;
   if(c.wide&&c.wide.tv){$("musRow").textContent="Room";$("musTitle").textContent="Retro TV";$("musMeta").textContent=`${c.wide.sub} · ${okWord()} to ${c.wide.on?"watch":"turn it on"}`;if(!museumSelect.first)play_("tick",{dir:1});museumSelect.first=false;renderMusHints();return}
-  if(c.wide){$("musRow").textContent=c.wide.rack?"Reading corner":"Shelf";$("musTitle").textContent=c.wide.label;$("musMeta").textContent=c.wide.sub+` · ${okWord()} to zoom in`;if(!museumSelect.first)play_("tick",{dir:1});museumSelect.first=false;renderMusHints();return}
+  if(c.wide){$("musRow").textContent="Reading corner";$("musTitle").textContent=c.wide.label;$("musMeta").textContent=c.wide.sub+` · ${okWord()} to zoom in`;if(!museumSelect.first)play_("tick",{dir:1});museumSelect.first=false;renderMusHints();return}
+  if(c.empty){$("musRow").textContent="Reading corner";$("musTitle").textContent="No magazines yet";$("musMeta").textContent=`${okWord()} to find some`;renderMusHints();return}
   if(c.stack){const k=c.stack;$("musRow").textContent=k.guide?"Guide box":"Magazine box";$("musTitle").textContent=k.series;$("musMeta").textContent=[`${k.n} ${k.guide?"guides":"issues"}`,k.years,`${okWord()} to flip through`].filter(Boolean).join(" · ");if(!museumSelect.first)play_("tick",{dir:1});museumSelect.first=false;renderMusHints();return}
   if(c.lib&&c.fan){const d=c.lib,f=c.fan;$("musRow").textContent=f.series;$("musTitle").textContent=d.title;$("musMeta").textContent=[`${f.i+1} of ${f.n}`,d.type==="pdf"?"PDF":d.pages?d.pages+" pages":""].filter(Boolean).join(" · ");renderMusHints();return}
   if(c.lib&&c.lib.kind==="movie"){const d=c.lib;$("musRow").textContent=d.type==="series"?"TV show":"Movie";$("musTitle").textContent=d.title;$("musMeta").textContent=`In your Stremio library · ${okWord()} to pick it up`}
@@ -3358,7 +3353,7 @@ function renderMusHints(){
   const h=$("musHints");const pad=inputMode==="pad";const held=Museum.isHolding(),c=Museum.current();
   tvRefreshHeld();
   if(tvS.guide)tvGuideChrome();
-  const items=tvS.guide?[]/* the guide has its own prompts */:musHand().tv?(()=>{const ch=tvCh(),m=Museum.tvMeta();return [[pad?["↔"]:["←","→"],ch==="ads"?"Next ad":"Next"],[pad?["↕"]:["↑","↓"],"Channel"],...(m&&m.trailer?[[pad?["x"]:["Enter"],"Watch trailer"]]:tvOwned(m)?[[pad?["x"]:["Enter"],"Play this game"]]:[]),[pad?["tri"]:["T"],"TV guide"],[pad?["sq"]:["X"],"Turn off"],[pad?["o"]:["Esc"],"Back"]]})():musHand().opening?[[pad?["x","o"]:["Enter","Esc"],"Skip"]]:c&&c.delivery?(c.delivery.waiting?[[pad?["x"]:["Enter"],"Skip"]]:[[pad?["L"]:["←","→","↑","↓"],"Turn"],[pad?["x"]:["Enter"],"Hold to open"],[pad?["o"]:["Esc"],"Skip"]]):musFind.open?[[pad?["L"]:["←","→","↑","↓"],"Move"],[pad?["R"]:["PgUp","PgDn"],"Scroll"],[pad?["L1","R1"]:["Tab"],"Section"],[pad?["x"]:["Enter"],"Select"],[pad?["o"]:["Esc"],window.TrustyShelfIA&&TrustyShelfIA.typing&&TrustyShelfIA.typing()?"Hide keyboard":"Close"]]:Museum.isWide&&Museum.isWide()?[[pad?["L"]:["←","→","↑","↓"],"Choose a section"],[pad?["x"]:["Enter"],c&&c.wide&&c.wide.empty?"Find some":"Zoom in"],...(c&&c.wide&&c.wide.rack&&c.wide.kind!=="movie"?[[pad?["sq"]:["X"],c.wide.empty?"Find some":"Find more"]]:[]),...(c&&c.wide&&c.wide.tv?[[pad?["tri"]:["T"],"TV guide"]]:[[pad?["tri"]:["L"],pad?"Room":"Lighting"]]),[pad?["o"]:["Esc"],"Back to shelf"]]:musHand().fan?[[pad?["L"]:["←","→"],"Flip"],[pad?["L1","R1"]:["Q","E"],musHand().fanYears?"Year":"Skip 10"],[pad?["x"]:["Enter"],musHand().libWrapped?"Hold to unwrap":"Read"],[pad?["tri"]:["P"],"Pick up"],[pad?["o"]:["Esc"],"Put back"]]:musHand().libHeld?[[pad?["R"]:["←","→"],"Turn"],[pad?["L2","R2"]:["↑","↓"],"Zoom"],[pad?["x"]:["Enter"],musHand().libWrapped?"Hold to unwrap":musHand().libMovie?(musHand().movieDisc?"Watch in Stremio":musHand().movieOpen?"Take out the disc":"Open case"):"Read"],...(musHand().libMovie?[[pad?["sq"]:["X"],"Read insert"]]:[]),[pad?["o"]:["Esc"],musHand().movieDisc?"Put the disc back":musHand().movieOpen?"Close case":"Put back"]]:held&&Museum.isHoldingCase()?musHandHints(pad):held?[[pad?["R"]:["←","→"],"Turn"],[pad?["o"]:["Esc"],"Put down"]]:[[pad?["L"]:["←","→"],pad?"Move":"Case"],...(pad?[]:[[["↑","↓"],"Shelf"]]),[pad?["L1","R1"]:["Q","E"],"Skip 10"],...(pad?[]:[[["L"],"Lighting"]]),...(c&&c.lib&&c.lib.kind!=="movie"?[[pad?["sq"]:["X"],"Find more"]]:[]),[pad?["x"]:["Enter"],c&&c.stack?"Flip through":c&&c.parcel?"Hold to open":"Pick up"],...(c&&c.console&&Museum.consoleFit&&Museum.consoleFit()?[[pad?["sq"]:["X"],"Fit console"]]:[]),[pad?["tri"]:["Tab"],"Room"],[pad?["o"]:["Esc"],"Back to shelf"]];
+  const items=tvS.guide?[]/* the guide has its own prompts */:musHand().tv?(()=>{const ch=tvCh(),m=Museum.tvMeta();return [[pad?["↔"]:["←","→"],ch==="ads"?"Next ad":"Next"],[pad?["↕"]:["↑","↓"],"Channel"],...(m&&m.trailer?[[pad?["x"]:["Enter"],"Watch trailer"]]:tvOwned(m)?[[pad?["x"]:["Enter"],"Play this game"]]:[]),[pad?["tri"]:["T"],"TV guide"],[pad?["sq"]:["X"],"Turn off"],[pad?["o"]:["Esc"],"Back"]]})():musHand().opening?[[pad?["x","o"]:["Enter","Esc"],"Skip"]]:c&&c.delivery?(c.delivery.waiting?[[pad?["x"]:["Enter"],"Skip"]]:[[pad?["L"]:["←","→","↑","↓"],"Turn"],[pad?["x"]:["Enter"],"Hold to open"],[pad?["o"]:["Esc"],"Skip"]]):musFind.open?[[pad?["L"]:["←","→","↑","↓"],"Move"],[pad?["R"]:["PgUp","PgDn"],"Scroll"],[pad?["L1","R1"]:["Tab"],"Section"],[pad?["x"]:["Enter"],"Select"],[pad?["o"]:["Esc"],window.TrustyShelfIA&&TrustyShelfIA.typing&&TrustyShelfIA.typing()?"Hide keyboard":"Close"]]:Museum.isWide&&Museum.isWide()?[[pad?["L"]:["←","→","↑","↓"],"Choose a section"],[pad?["x"]:["Enter"],c&&c.wide&&c.wide.empty?"Find some":"Zoom in"],...(c&&c.wide&&c.wide.rack&&c.wide.kind!=="movie"?[[pad?["sq"]:["X"],c.wide.empty?"Find some":"Find more"]]:[]),...(c&&c.wide&&c.wide.tv?[[pad?["tri"]:["T"],"TV guide"]]:[[pad?["tri"]:["L"],pad?"Room":"Lighting"]]),[pad?["o"]:["Esc"],"Back to shelf"]]:musHand().fan?[[pad?["L"]:["←","→"],"Flip"],[pad?["L1","R1"]:["Q","E"],musHand().fanYears?"Year":"Skip 10"],[pad?["x"]:["Enter"],musHand().libWrapped?"Hold to unwrap":"Read"],[pad?["tri"]:["P"],"Pick up"],[pad?["o"]:["Esc"],"Put back"]]:musHand().libHeld?[[pad?["R"]:["←","→"],"Turn"],[pad?["L2","R2"]:["↑","↓"],"Zoom"],[pad?["x"]:["Enter"],musHand().libWrapped?"Hold to unwrap":musHand().libMovie?(musHand().movieDisc?"Watch in Stremio":musHand().movieOpen?"Take out the disc":"Open case"):"Read"],...(musHand().libMovie?[[pad?["sq"]:["X"],"Read insert"]]:[]),[pad?["o"]:["Esc"],musHand().movieDisc?"Put the disc back":musHand().movieOpen?"Close case":"Put back"]]:held&&Museum.isHoldingCase()?musHandHints(pad):held?[[pad?["R"]:["←","→"],"Turn"],[pad?["o"]:["Esc"],"Put down"]]:[[pad?["L"]:["←","→"],pad?"Move":"Magazine"],...(pad?[]:[[["↑","↓"],"Ledge"]]),[pad?["L1","R1"]:["Q","E"],"Skip 10"],...(pad?[]:[[["L"],"Lighting"]]),...(c&&(c.empty||c.lib&&c.lib.kind!=="movie")?[[pad?["sq"]:["X"],c.empty?"Find some":"Find more"]]:[]),[pad?["x"]:["Enter"],c&&c.empty?"Find some":c&&c.stack?"Flip through":"Pick up"],[pad?["tri"]:["Tab"],"Room"],[pad?["o"]:["Esc"],"Back to shelf"]];
   // the same prompts as last time (every case along a shelf has the same ones): left as they are. Rebuilding them on
   // each step of a fast scroll was a few ms of DOM and layout work per case.
   const sig=(pad?"p"+glyph("x"):"k")+JSON.stringify(items);/* (the glyph: a different pad's buttons draw differently) */if(sig===renderMusHints.sig&&h.childElementCount===items.length)return;renderMusHints.sig=sig;h.innerHTML="";
@@ -3388,7 +3383,7 @@ const musHand=()=>window.Museum&&Museum.handState?Museum.handState():{};
 const musReading=()=>!!musHand().reading;
 function museumX(){const s=musHand();if(s.delivery)return;if(s.tv){tvS.tok++;clearInterval(tvS.slideT);tvS.slideT=0;if(tvS.guide)tvGuideClose();Museum.tvPower(false);Museum.back();play_("back");renderMusHints();return} // at the TV: switch it off and step back
   if(s.libHeld&&s.libMovie){const c=Museum.current();if(c&&c.lib&&c.lib.kind==="movie"){play_("flip");libOpen(c.lib,true)}return} // a Blu-ray in your hands: X reads its insert
-  if(!s.held&&!Museum.isHolding()){const c=Museum.current();if(c&&((c.lib&&c.lib.kind==="movie")||(c.wide&&c.wide.kind==="movie"))){toast("Add movies and shows in Stremio: they turn up here");return}if(c&&(c.lib||(c.wide&&c.wide.rack))){museumFind(c.lib?c.lib.kind:c.wide.kind);return}if(c&&c.console){if(!musFitOpen()){toast("Add a 3D model for this console in Settings → Customize");play_("error")}}return}if(!s.held||!Museum.handY)return;if(!s.reading&&(!s.open||s.discOut))return;const r=Museum.handY();if(!r){if(s.open&&!s.hasManual)toast("No manual for this game yet");return}renderMusHints()}
+  if(!s.held&&!Museum.isHolding()){const c=Museum.current();if(c&&((c.lib&&c.lib.kind==="movie")||(c.wide&&c.wide.kind==="movie"))){toast("Add movies and shows in Stremio: they turn up here");return}if(c&&c.empty){museumFind("magazine");return}if(c&&(c.lib||(c.wide&&c.wide.rack))){museumFind(c.lib?c.lib.kind:c.wide.kind);return}if(c&&c.console){if(!musFitOpen()){toast("Add a 3D model for this console in Settings → Customize");play_("error")}}return}if(!s.held||!Museum.handY)return;if(!s.reading&&(!s.open||s.discOut))return;const r=Museum.handY();if(!r){if(s.open&&!s.hasManual)toast("No manual for this game yet");return}renderMusHints()}
 // ---- the retro TV (Room menu → Retro TV): four channels, one playlist each; Y opens the TV guide ----
 // tvS.list is the playlist of the channel that's on: ads (a video each, from the Internet Archive) and title cards (a
 // game's trailer, or a game you played lately, shown for a few seconds). Shuffle all deals the three out in turn.

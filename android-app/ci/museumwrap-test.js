@@ -1,7 +1,6 @@
-// (T)rustyShelf issue 17: the museum with a big library. A console with more than 240 games (120 before the wall got wider) continues on the shelves below
-// (evenly split, the plaque says which part), the wall no longer stretches with the biggest console, and past ten shelves
-// three picture lights follow the row in view instead of one spot light per row. On the demo page (?big= gives every
-// console that many games). Run (after node copy-web.js): node ci/museumwrap-test.js www ../out/museumwrap
+// Shelvish: a big game library must not make museum game shelves (was issue 17's wrapping wall). The
+// museum is the reading corner + TV however many games the shelf holds. On the demo page (?big= gives
+// every console that many games). Run (after node copy-web.js): node ci/museumwrap-test.js www ../out/museumwrap
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http');
 const { chromium } = require('playwright');
@@ -31,16 +30,10 @@ server.listen(0, async () => {
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
     const big = await visit(browser, 600), R = big.info.rows;
-    const byId = {}; R.forEach((r, i) => { (byId[r.id] = byId[r.id] || []).push({ ...r, i }); });
-    const ids = Object.keys(byId), parts = ids.map(id => byId[id]);
-    check('A console with 600 games goes on 3 shelves of 200, one after another, its plaque naming the part', parts.length > 0 && parts.every(p => p.length === 3 && p.every(r => r.n === 200) && p[1].i === p[0].i + 1 && p[2].i === p[0].i + 2 && /· 1 of 3$/.test(p[0].name) && /· 3 of 3$/.test(p[2].name)), JSON.stringify(R.slice(0, 6)));
-    console.log('  lod:', JSON.stringify(big.info.lod));
-    check('Wide view of a big wall: the rows far away are one block each, and the frame takes far fewer drawings (a third or less)', big.info.lod.on.far > 0 && big.info.lod.on.calls * 3 <= big.info.lod.off.calls && big.info.lod.off.far === 0 && big.info.lod.back.far === big.info.lod.on.far, JSON.stringify(big.info.lod));
-    check('Zoomed in on a row: its own cases are drawn again', big.info.lod.zoomed && big.info.lod.zoomed.near >= 1, JSON.stringify(big.info.lod.zoomed));
-    check('No shelf holds more than 240 games', R.every(r => r.n <= 240), JSON.stringify(R.map(r => r.n)));
-    console.log('  wall:', JSON.stringify({ shelves: big.info.total, lights: big.info.lights })); check('Past ten shelves the room is lit by three lights that follow the row, not one per shelf', big.info.total > 10 && big.info.pooled === true && big.info.lights < big.info.total, JSON.stringify({ shelves: big.info.total, lights: big.info.lights, pooled: big.info.pooled }));
+    check('A console with 600 games makes no museum shelves: only the reading-corner ledges, no cases', R.length === 4 && R.every(r => r.id === 'media' && r.n === 0), JSON.stringify(R));
+    check('The room stays small however big the library (no lamp pool needed)', big.info.total === 4 && big.info.pooled === false, JSON.stringify({ rows: big.info.total, lights: big.info.lights, pooled: big.info.pooled }));
     const small = await visit(browser, 0), S = small.info.rows;
-    check('A small library keeps one shelf per console, named as before', S.length > 0 && S.every(r => !/ of \d+$/.test(r.name)) && new Set(S.map(r => r.id)).size === S.length && small.info.pooled === (S.length > 10), JSON.stringify({ rows: S.slice(0, 4), n: S.length, pooled: small.info.pooled }));
+    check('A small library gets the same reading corner', S.length === 4 && S.every(r => r.id === 'media' && r.n === 0), JSON.stringify(S));
     check('No script errors', !big.errors.length && !small.errors.length, [...big.errors, ...small.errors].slice(0, 3).join(' | '));
   } catch (e) { check('the test ran to the end', false, e && e.stack); }
   await browser.close(); server.close();
