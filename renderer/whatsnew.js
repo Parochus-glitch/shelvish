@@ -8,6 +8,24 @@
 //   sections: [{ h, items: [[headline, more]] }] }; newest first.
 window.BS_WHATSNEW = [
   {
+    version: '1.13.0.0', android: '1.13.0.0', date: '2026-12-15', title: "Shelvish all the way through: the rebrand, solid cases, and cartridge boxes in colour",
+    highlights: [
+      "The rebrand is complete: Shelvish name, shrug logo and icon everywhere, on Windows, Linux and Android",
+      "Cardboard cartridge boxes now show the dominant colour of the cover's right side on their right face, with no disc-case seam",
+      "Cases are fully solid — no see-through plastic — and spines sit at a proper angle with a gentle ease as you move between cases"
+    ],
+    platforms: [
+      "All platforms: Windows portable, Linux AppImage and Android builds. The Android build is a new app (io.github.shelvish): it installs beside the old one, so pick your folders again, then uninstall the old app."
+    ],
+    sections: [
+      { h: "Changed", items: [
+        ["Shelvish, end to end", "The app is Shelvish throughout: the name and shrug logo in the interface, the app icon, the Android app's identity, the data folder (an existing ~/TrustyShelf or ~/Boxshelf folder moves to ~/Shelvish on first run), launchers, log file and update links. Release downloads are Shelvish-* files now too."],
+        ["Cartridge boxes in their own colour", "Printed cardboard boxes (N64, SNES, NES, the Game Boy family and the like) take the dominant colour of the right side of the front cover for their right face — an orange cover gets an orange side, Super Mario 64 stays red. The moulded seam that belongs on a disc case is gone from cardboard boxes; the right face is plain solid colour."],
+        ["Solid cases, angled spines, gentle easing", "No transparency in case styles: Switch cases are solid light grey instead of clear plastic, and every case face is fully opaque (the glare and sheen highlights stay). The shelf's perspective is stronger, so a box's side reads as a plane at an angle rather than a flat strip, and moving between cases eases smoothly instead of snapping."]
+      ] }
+    ]
+  },
+  {
     version: '1.12.0.0', android: '1.12.0.0', date: '2026-12-15', title: "Shelvish's first release: spines on the left, a museum of magazines and TV, square GBA boxes",
     highlights: [
       "Spines only on the box's left side, as on a real retail box: the right side is solid, and cardboard boxes take the dominant colour of the front cover's right edge",
