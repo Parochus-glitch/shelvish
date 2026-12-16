@@ -46,7 +46,7 @@ const nw = () => JSON.parse(fs.readFileSync(path.join(OUT, 'new.json'), 'utf8'))
 const shas = () => nw().commits.map(c => c.sha).sort().join(','), want = (...s) => s.sort().join(',');
 try {
   run(...base);
-  check('First survey: what isn\'t in (T)rustyShelf (the fix b, the fork\'s fix e)', shas() === want(B, E), nw().commits.map(c => c.subject));
+  check('First survey: what isn\'t in Shelvish (the fix b, the fork\'s fix e)', shas() === want(B, E), nw().commits.map(c => c.subject));
   check('The cherry-picked feature counts as integrated (same patch)', integ()[C] && integ()[C].status === 'integrated' && /same patch/.test(integ()[C].how), integ()[C]);
   const ME_D = g(MINE, 'me', 'rev-parse', 'HEAD');
   check('The port by hand counts as integrated (Ported-from), with your commit', integ()[D] && integ()[D].how === 'Ported-from' && integ()[D].mine === ME_D && integ()[D].release === '', integ()[D]);
@@ -63,7 +63,7 @@ try {
   const F2 = commit(FORK, 'forker', 'f.txt', 'f\n', 'Fork feature f'); run(...base);
   check('A new commit in a fork: only it is listed', shas() === want(F2));
   run(...base, '--all');
-  check('--all: everything not in (T)rustyShelf, seen or not', shas() === want(B, E, F2));
+  check('--all: everything not in Shelvish, seen or not', shas() === want(B, E, F2));
   run('--root', MINE, '--out', OUT, '--mark', F2.slice(0, 9), 'later', 'after the next release'); run('--root', MINE, '--out', OUT, '--ack'); run(...base);
   check('"later" keeps showing after --ack', shas() === want(F2) && nw().commits[0].later === true);
   run('--root', MINE, '--out', OUT, '--mark', `https://github.com/forker/fork/commit/${F2}`, 'skip', 'not for us'); run(...base, '--all');

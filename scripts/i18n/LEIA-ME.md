@@ -1,6 +1,6 @@
 # Tradução para o português
 
-O Boxshelf continua com os textos em inglês no código. A tradução é aplicada enquanto a tela é desenhada:
+O Shelvish continua com os textos em inglês no código. A tradução é aplicada enquanto a tela é desenhada:
 
 - `renderer/i18n.js` troca os textos da interface (texto, dicas, campos, canvas e alertas) e também roda na
   página do celular (`renderer/companion/`).
@@ -15,7 +15,7 @@ O Boxshelf continua com os textos em inglês no código. A tradução é aplicad
    `[[${n===1?"":"s"}|jogo|jogos]]`.
 3. Rode `python scripts/i18n/build.py`.
 
-## Depois de atualizar o código do Boxshelf
+## Depois de atualizar o código do Shelvish
 
 `node scripts/i18n/extract.js . <arquivos .js>` lista os textos novos (precisa do pacote `acorn`).
 

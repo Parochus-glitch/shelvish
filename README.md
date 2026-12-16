@@ -21,9 +21,7 @@ everyone.
 
 > **This is Shelvish's source code** (Windows: Electron; Linux: an Electron AppImage; Android: Capacitor,
 > in `android-app\`), released under the [GNU GPL v3.0](LICENSE). Ready-made builds are on the
-> [releases page](https://github.com/Parochus-glitch/shelvish/releases). Note that the app itself and
-> the download files still carry the TrustyShelf name for now — only the project name and logo have
-> changed so far.
+> [releases page](https://github.com/Parochus-glitch/shelvish/releases).
 
 ## What's different in Shelvish
 
@@ -78,45 +76,47 @@ everyone.
 
 ## Installing a ready-made build
 
-Download the newest release from the [releases page](https://github.com/Parochus-glitch/shelvish/releases)
-(the files are still named `TrustyShelf-…` for now):
+Download the newest release from the [releases page](https://github.com/Parochus-glitch/shelvish/releases):
 
-- **Windows:** `TrustyShelf-<version>-windows-portable.exe`. Put it in a folder of its own (its `data`
+- **Windows:** `Shelvish-<version>-windows-portable.exe`. Put it in a folder of its own (its `data`
   folder goes beside it) and double-click it. Windows may warn that it's from an unknown publisher:
   More info → Run anyway.
 - **Linux (any distribution: CachyOS, Arch, Fedora, Ubuntu, SteamOS …):**
-  `TrustyShelf-<version>-linux.AppImage`. Make it runnable once
-  (`chmod +x TrustyShelf-*-linux.AppImage`, or Properties → Allow executing as a program) and start
+  `Shelvish-<version>-linux.AppImage`. Make it runnable once
+  (`chmod +x Shelvish-*-linux.AppImage`, or Properties → Allow executing as a program) and start
   it. If nothing happens, your system lacks FUSE 2, which AppImages use: install it (Arch / CachyOS:
   `sudo pacman -S fuse2`; Fedora: `sudo dnf install fuse fuse-libs`; Ubuntu:
   `sudo apt install libfuse2t64`) or start it with
-  `./TrustyShelf-*-linux.AppImage --appimage-extract-and-run`. Its settings go in `~/TrustyShelf`.
+  `./Shelvish-*-linux.AppImage --appimage-extract-and-run`. Its settings go in `~/Shelvish` (a `~/TrustyShelf` or `~/Boxshelf` folder from an earlier version is moved there on first run).
   On a Steam Deck, in Desktop Mode, it offers to add itself to Steam, for Game Mode.
-- **Android (AYN Thor and other handhelds):** `TrustyShelf-<version>-android.apk`. Open it on the
-  device and allow installing from this source when Android asks.
+- **Android (AYN Thor and other handhelds):** `Shelvish-<version>-android.apk`. Open it on the
+  device and allow installing from this source when Android asks. (Shelvish has its own app identity,
+  so it installs beside an older (T)rustyShelf rather than over it: pick your games folders again in
+  the new app — art and manuals already in `TrustyShelf Art` / `TrustyShelf Manuals` folders beside
+  your games are found and reused — then uninstall the old app.)
 
 ## First run (from the source)
 
 1. Install **Node.js LTS** from nodejs.org (one time).
-2. Double-click **Start TrustyShelf.bat**. The first start installs what it needs (about a minute).
+2. Double-click **Start Shelvish.bat**. The first start installs what it needs (about a minute).
 3. The setup wizard opens. Click **Find automatically**, check each system, then open the shelf.
 
-Use **Start TrustyShelf (window).bat** to run it in a window instead of fullscreen. `npm run dist`
-builds a portable `TrustyShelf.exe` in `dist\` if you'd rather not keep Node around; keep the exe in
+Use **Start Shelvish (window).bat** to run it in a window instead of fullscreen. `npm run dist`
+builds a portable `Shelvish.exe` in `dist\` if you'd rather not keep Node around; keep the exe in
 this folder.
 
-On Linux from the source: install Node.js, npm and `unzip`, then run `./start-trustyshelf.sh`
+On Linux from the source: install Node.js, npm and `unzip`, then run `./start-shelvish.sh`
 (`--windowed` for a window, `--check` to only get everything ready). Or `npm install` and `npm start`
 (`npm run windowed` for a window), or `npm run dist:linux` for
-`dist/TrustyShelf-<version>-linux.AppImage`. With no `data` folder beside the AppImage, settings are
-kept in `~/TrustyShelf`.
+`dist/Shelvish-<version>-linux.AppImage`. With no `data` folder beside the AppImage, settings are
+kept in `~/Shelvish`.
 
 ## Folder layout (portable)
 
 Emulators and games can live beside the app, and are found there automatically:
 
 ```
-TrustyShelf\
+Shelvish\
   Dolphin\       Dolphin.exe             GameCube + Wii
   Cemu\          Cemu.exe                Wii U
   Eden\          eden.exe                Switch
@@ -129,7 +129,7 @@ TrustyShelf\
   Azahar\        azahar.exe              3DS
   ROMS\Gamecube  ROMS\Wii  ROMS\Wii U  ROMS\Switch  ROMS\PSP  ROMS\PS2  ROMS\PS3  ROMS\PS4  ROMS\Xbox  ROMS\Xbox 360  ROMS\3DS
   themes\<system>\   logo.png · boot.mp4 · console.png | console.glb (+ console.json) · cart.glb | disc.glb | umd.glb
-  data\          config.json, trustyshelf.log, caches (art database index, icons, achievements)
+  data\          config.json, shelvish.log, caches (art database index, icons, achievements)
 ```
 
 Games in subfolders are found too; `DLC`, `Updates` and `Patches` folders are skipped. Cover art by
@@ -159,7 +159,7 @@ Screenshot, Power and Quit to shelf, through each emulator's own hotkeys.
 
 ## Building and tests
 
-`Build TrustyShelf.exe.bat` (or `npm run dist`) makes a portable `TrustyShelf.exe` in `dist\`;
+`Build Shelvish.exe.bat` (or `npm run dist`) makes a portable `Shelvish.exe` in `dist\`;
 `npm run dist:linux` makes the Linux AppImage. The exe isn't code-signed, so Windows may show a
 SmartScreen warning the first time; choose **More info → Run anyway**.
 
@@ -212,6 +212,6 @@ them apart (saying it's "based on Shelvish" is welcome).
 
 ## When something's off
 
-`data\trustyshelf.log` records launches, downloads, matches that failed and renderer errors.
+`data\shelvish.log` records launches, downloads, matches that failed and renderer errors.
 Settings → Startup & system → *Open app folder* gets you there. Try Settings → Display →
 *Visual effects → Smooth* if the shelf stutters on a large or high-refresh screen.

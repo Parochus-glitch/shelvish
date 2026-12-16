@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// (T)rustyShelf's community report: everything people around Boxshelf and (T)rustyShelf ask for, report, build and say,
+// Shelvish's community report: everything people around Boxshelf, (T)rustyShelf and Shelvish ask for, report, build and say,
 // gathered from GitHub into one report, and the list of what is waiting for an answer from you. No AI: it collects and
 // sorts (keyword rules); an AI (or you) reads to-answer.md and decides what to reply.
 //
 //   node scripts/community-report.js [--out community-report] [--since 2026-11-01] [--no-forks] [--no-search]
-//        [--no-notifications] [--repos owner/repo,owner/repo] [--mine GGStonks/t-rustyshelf] [--me GGStonks]
+//        [--no-notifications] [--repos owner/repo,owner/repo] [--mine Parochus-glitch/shelvish] [--me Parochus-glitch]
 //        [--depth 3] [--jobs 8] [--tone]
 //
 // What it reads (GitHub's API, with your `gh` sign-in or GITHUB_TOKEN):
@@ -43,7 +43,7 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto'), { 
 const argv = process.argv.slice(2), opt = (n, d) => { const i = argv.indexOf('--' + n); return i < 0 ? d : (argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : true); };
 const OUT = path.resolve(String(opt('out', 'community-report')));
 const REPOS = String(opt('repos', 'sassiestrhihno/boxshelf-beta,sassiestrhihno/boxshelf-source')).split(',').map(s => s.trim()).filter(Boolean);
-const MINE = String(opt('mine', 'GGStonks/t-rustyshelf'));
+const MINE = String(opt('mine', 'Parochus-glitch/shelvish'));
 const ME = String(opt('me', MINE.split('/')[0])), me = ME.toLowerCase();
 const SINCE = opt('since', '') ? new Date(String(opt('since'))) : null;
 const DEPTH = +opt('depth', 3) || 3, FORKS = !argv.includes('--no-forks'), SEARCH = !argv.includes('--no-search'), NOTIFY = !argv.includes('--no-notifications');
@@ -92,7 +92,7 @@ if (argv.includes('--done-notification')) {
   process.exit(0);
 }
 const TOKEN = token(); if (!TOKEN) { console.error('No GitHub sign-in: run `gh auth login` or set GITHUB_TOKEN.'); process.exit(2); }
-const H = { Authorization: `Bearer ${TOKEN}`, 'User-Agent': 'trustyshelf-community-report', Accept: 'application/vnd.github+json' };
+const H = { Authorization: `Bearer ${TOKEN}`, 'User-Agent': 'shelvish-community-report', Accept: 'application/vnd.github+json' };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // at most JOBS requests at the same time (only the requests themselves wait for a turn, so nothing can block itself)
 const slots = (() => { let active = 0; const q = []; const next = () => { if (active >= JOBS || !q.length) return; active++; const { fn, res, rej } = q.shift(); fn().then(res, rej).finally(() => { active--; next(); }); }; return fn => new Promise((res, rej) => { q.push({ fn, res, rej }); next(); }); })();
@@ -544,7 +544,7 @@ const kindsFor = r => [...(r.has_issues ? ['issues'] : []), 'pulls', ...(r.has_d
     notificationIds: it.notificationIds || [],
     markNotificationDone: (it.notificationIds && it.notificationIds.length) ? it.notificationIds.map(nid => `gh api -X DELETE /notifications/threads/${nid}`).join(' && ') : null,
     waiting: it.waiting.map(m => ({ author: m.author, at: m.at, url: m.url, type: m.type, text: plain(m.body), body: m.body, thanks: !!m.thanks, isNew: m.isNew })),
-    reply: howToReply(it, it.waiting[it.waiting.length - 1]), doneInTrustyShelf: it.done, conversation: it.messages.map(m => ({ author: m.author, at: m.at, type: m.type, url: m.url, text: plain(m.body) })) }));
+    reply: howToReply(it, it.waiting[it.waiting.length - 1]), doneInShelvish: it.done, conversation: it.messages.map(m => ({ author: m.author, at: m.at, type: m.type, url: m.url, text: plain(m.body) })) }));
   const promised = data.items.filter(it => it.promises.length);
   fs.writeFileSync(path.join(OUT, 'to-answer.json'), JSON.stringify({ at: data.at, me: ME, latestRelease: release, tone: 'tone.md', threads: answerJson, promised: promised.map(it => ({ key: it.key, where: where(it), title: it.title, promises: it.promises })),
     notTold: notToldItems.map(it => ({ key: it.key, where: where(it), title: it.title, lastMine: it.lastMine, done: it.notTold, reply: howToReply(it, null) })) }, null, 1));
@@ -582,7 +582,7 @@ const kindsFor = r => [...(r.has_issues ? ['issues'] : []), 'pulls', ...(r.has_d
 
   // ---- report.md ----
   const L = [], status = it => [it.status ? `**${it.status}**${it.note ? ` (${esc(it.note)})` : ''}` : '', it.mine === 'mentioned' ? 'named in (T)rustyShelf commits' : it.mine === 'maybe' ? 'maybe done (a commit names a discussion like it)' : ''].filter(Boolean).join(' · ') || 'open';
-  L.push(`# Boxshelf and (T)rustyShelf community report`, '', `Made ${when(data.at)} UTC by scripts/community-report.js in ${Math.round((Date.now() - t0) / 1000)} s (no AI: collected and sorted by keyword rules)${SINCE ? `, showing what changed since ${day(SINCE.toISOString())}` : ''}.`, '');
+  L.push(`# Boxshelf, (T)rustyShelf and Shelvish community report`, '', `Made ${when(data.at)} UTC by scripts/community-report.js in ${Math.round((Date.now() - t0) / 1000)} s (no AI: collected and sorted by keyword rules)${SINCE ? `, showing what changed since ${day(SINCE.toISOString())}` : ''}.`, '');
   L.push(`Read: ${data.repos.map(r => `${r.full}${r.own ? ' (yours)' : ''} (${r.stars}★, ${r.forks} forks)`).join(', ')}; ${data.forks.length} forks; ${data.items.length} conversations with ${data.items.reduce((a, it) => a + it.messages.length, 0)} messages; ${data.notifications.threads.length} notifications; ${calls} API calls.${toneNew ? ' tone.md rebuilt (new comments from you).' : ''}`, '');
   L.push(`## Waiting for your answer (${waitingItems.length})`, '', waitingItems.length ? 'Everything is in to-answer.md, with the whole conversations and how to reply.' : 'Nothing.', '');
   for (const it of waitingItems) { L.push(`- [${esc(it.title)}](${it.url}) · ${where(it)}${it.repo === MINE ? ' · **your repository**' : ''} · ${it.type}`);

@@ -1,6 +1,6 @@
 // From sassiestrhihno's 1.82.0-beta.12 (android-app/ci/fake-romm.js there).
 // (beta.12) A pretend RomM server (RomM 5.4-style API) for the tests: four platforms (NES, SNES, GameCube and one
-// (T)rustyShelf has no shelf for), 30 ROMs (one made of several files, sent as a zip), the device-flow pairing (approved
+// Shelvish has no shelf for), 30 ROMs (one made of several files, sent as a zip), the device-flow pairing (approved
 // after two polls, with one slow_down first), the 8-digit code exchange, covers (tiny PNGs), downloads with Range,
 // updated_after and rom_id_index, and switches to go offline, hang, or send corrupted bytes.
 // const fake = await require('./fake-romm').start(); ... fake.state.log, fake.state.touch(id), await fake.stop()
@@ -188,7 +188,7 @@ function start(opts = {}) {
         if (String(b.code) !== '12345678') return send(res, 400, { detail: 'Invalid or expired code' });
         const tok = 'rmm_' + crypto.randomBytes(16).toString('hex');
         state.tokens.add(tok);
-        return send(res, 200, { id: 7, name: 'TrustyShelf', raw_token: tok, scopes: ['roms.read'] });
+        return send(res, 200, { id: 7, name: 'Shelvish', raw_token: tok, scopes: ['roms.read'] });
       }
       let m;
       if ((m = /^\/assets\/romm\/resources\/roms\/(\d+)\/(\d+)\/cover\/(big|small)\.png$/.exec(p))) {

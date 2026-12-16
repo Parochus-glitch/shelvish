@@ -1,5 +1,5 @@
 # Gera os arquivos de tradução do app a partir de scripts/i18n/tr/*.txt.
-# Uso (na pasta do Boxshelf):  python scripts/i18n/build.py
+# Uso (na pasta do Shelvish):  python scripts/i18n/build.py
 import os, runpy
 here = os.path.dirname(os.path.abspath(__file__))
 root = os.path.dirname(os.path.dirname(here))

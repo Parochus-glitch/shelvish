@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // (T)rustyShelf's fork survey: every change in the original repositories (sassiestrhihno's boxshelf-source and boxshelf-beta),
 // in their forks, in the forks of those forks (and in the forks of your own repository) that isn't in (T)rustyShelf yet. No
-// AI: it collects; an AI (or you) reads new.md, compares with t-rustyshelf and decides what to bring in (/trustyshelf-integrate).
+// AI: it collects; an AI (or you) reads new.md, compares with Shelvish (branch t-rustyshelf) and decides what to bring in (/trustyshelf-integrate).
 //
-//   node scripts/fork-survey.js [--out fork-survey] [--repos owner/repo,owner/repo] [--mine GGStonks/t-rustyshelf]
+//   node scripts/fork-survey.js [--out fork-survey] [--repos owner/repo,owner/repo] [--mine Parochus-glitch/shelvish]
 //        [--branch t-rustyshelf] [--depth 10] [--jobs 4] [--all]
 //   node scripts/fork-survey.js --ack                       what new.json lists now counts as seen: the next run shows only newer
 //   node scripts/fork-survey.js --mark <commit link|sha> <integrated|skip|later|clear> [note]
@@ -41,7 +41,7 @@ const ROOT = path.resolve(String(opt('root', path.join(__dirname, '..'))));
 const OUT = path.resolve(ROOT, String(opt('out', 'fork-survey'))), MIRROR = path.join(OUT, 'mirror.git');
 const list = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean);
 const REPOS = list(opt('repos', 'sassiestrhihno/boxshelf-source,sassiestrhihno/boxshelf-beta')), EXTRA = list(opt('forks', ''));
-const MINE = String(opt('mine', 'GGStonks/t-rustyshelf')), ME = MINE.split('/')[0], BRANCH = String(opt('branch', 't-rustyshelf'));
+const MINE = String(opt('mine', 'Parochus-glitch/shelvish')), ME = MINE.split('/')[0], BRANCH = String(opt('branch', 't-rustyshelf'));
 const DEPTH = +opt('depth', 10) || 10, JOBS = Math.max(1, +opt('jobs', 4) || 4), ALL = argv.includes('--all');
 const OFFLINE = argv.includes('--offline'), URL_T = String(opt('url-template', 'https://github.com/{owner}/{repo}.git'));
 const STATUSES = ['integrated', 'skip', 'later', 'clear'];
@@ -251,7 +251,7 @@ if (argv.includes('--credits')) { // README.md: the people whose work came in, m
   const integrated = Object.entries(integ).filter(([, e]) => e.status === 'integrated'), later = Object.entries(integ).filter(([, e]) => e.status === 'later'), skip = Object.entries(integ).filter(([, e]) => e.status === 'skip');
   const L = ['# Changes in other forks that (T)rustyShelf doesn\'t have', '',
     `Made ${when(at)} UTC by scripts/fork-survey.js in ${Math.round((Date.now() - t0) / 1000)} s: ${repos.length} repositories (${toFetch.length} fetched), ${[...found.values()].filter(f => !f.same).length} changes not in ${BRANCH}, **${commits.length} listed here** (${ALL ? 'all of them: --all' : 'new since the last `--ack`, and those kept for later'}). Integrated so far: ${integrated.length} (integrated.md).`, '',
-    'For the AI (/trustyshelf-integrate): read each change (`show` gives the whole diff), check whether t-rustyshelf already does the same thing by other means, and sum up the bug fixes and features that are missing. Several commits can make one feature. After the user has chosen: `node scripts/fork-survey.js --ack`. A change ported by hand gets its credit lines (below, or `--credit <sha> …` for several commits): the original author stays the commit\'s author, and the trailers say where it comes from; then it shows up in integrated.md by itself on the next survey.', ''];
+    'For the AI (/trustyshelf-integrate): read each change (`show` gives the whole diff), check whether Shelvish already does the same thing by other means, and sum up the bug fixes and features that are missing. Several commits can make one feature. After the user has chosen: `node scripts/fork-survey.js --ack`. A change ported by hand gets its credit lines (below, or `--credit <sha> …` for several commits): the original author stays the commit\'s author, and the trailers say where it comes from; then it shows up in integrated.md by itself on the next survey.', ''];
   if (!commits.length) L.push('Nothing new.', '');
   let cur = '';
   for (const c of commits) {
