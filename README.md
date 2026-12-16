@@ -8,6 +8,8 @@
   </picture>
 </h1>
 
+Hi, real human here. This is a slopped together fork of a slopped fork of a slopped launcher that I really enjoyed... until it was seemingly abandoned as so many slopped apps are. This one will be too actually, once I tweak it to my satisfaction. That's all, caveat emptor and all that. Don't expect maintenance or lots of polish... well, hopefully a little polish, that was the point in forking it. Anyway, here's the copy my agent, Splorbt, put together for me: 
+
 A TV-style launcher for your emulators, Steam games and streaming apps: real box art on a 3D shelf,
 cases you can open and inspect, disc-loading animations, manuals, RetroAchievements, and one controller
 for everything.
