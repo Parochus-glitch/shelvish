@@ -1,11 +1,11 @@
 // From sassiestrhihno's 1.82.0-beta.12 source (https://github.com/sassiestrhihno/boxshelf-source, GPL-3.0), brought into
-// (T)rustyShelf.
+// Shelvish.
 'use strict';
 // (beta.12) RomM server client (Node, the main process: RomM's CORS rules block the page).
 // - Sign-in: QR pairing with the device flow (RomM 5.0+, /api/auth/device/*), or an 8-digit code (RomM 4.8-4.9,
 //   /api/client-tokens/exchange). The token only lives in memory here: the caller keeps it (encrypted) and hands it
 //   back with setToken() on the next start.
-// - Library: every platform RomM has that matches a (T)rustyShelf console. Incremental: only ROMs updated after the last
+// - Library: every platform RomM has that matches a Shelvish console. Incremental: only ROMs updated after the last
 //   sync are fetched (updated_after), deletions are found with a light id sweep, and a saved copy (romm-library.json
 //   in dataDir) answers when the server can't be reached.
 // - Covers: downloaded once into dataDir/romm-covers/<romId>.<ext> and never again.
@@ -177,7 +177,7 @@ async function pairStart(opts = {}) {
   try {
     r = await call('/api/auth/device/init', {
       method: 'POST', auth: false, json: {
-        client_device_identifier: await getDeviceId(), name: opts.name || '(T)rustyShelf', client: 'TrustyShelf',
+        client_device_identifier: await getDeviceId(), name: opts.name || 'Shelvish', client: 'Shelvish',
         platform: opts.platform || osName(), client_version: clientVersion(), requested_scopes: ['roms.read', 'platforms.read']
       }
     });
@@ -264,7 +264,7 @@ async function test() {
   } catch (e) { return { ok: false, version, error: e.code || 'offline' }; }
 }
 
-// ---------- RomM platform -> (T)rustyShelf console
+// ---------- RomM platform -> Shelvish console
 // RomM's own slugs (IGDB-style) and the usual folder names. Anything not here is matched against the consoles' ROM
 // folder names in systems.js; no match = skipped.
 const SLUGS = {
@@ -360,7 +360,7 @@ function toGame(it, p, consoleId) {
     title, file: it.fs_name, size: num(it.fs_size_bytes) || files.reduce((a, f) => a + (f.size || 0), 0) || null,
     files, multi, summary: it.summary || null,
     released: dateOf(md.first_release_date != null ? md.first_release_date : it.first_release_date),
-    // ((T)rustyShelf, sassiestrhihno/boxshelf-beta issue 42) one text, "Adventure;Puzzle", as every other game's genres: a list
+    // (Shelvish, sassiestrhihno/boxshelf-beta issue 42) one text, "Adventure;Puzzle", as every other game's genres: a list
     // here threw "genres.split is not a function" while the shelf was built
     genres: (Array.isArray(md.genres) ? md.genres : (Array.isArray(it.genres) ? it.genres : [])).map(String).filter(Boolean).join(';') || undefined,
     regions: Array.isArray(it.regions) ? it.regions : [],
