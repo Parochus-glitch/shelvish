@@ -1,4 +1,4 @@
-# (T)rustyShelf builds: Windows (portable exe), Linux (AppImage) and Android (APK), as the run's downloads. Called by
+# Shelvish builds: Windows (portable exe), Linux (AppImage) and Android (APK), as the run's downloads. Called by
 # build-release-check.yml (a "For build" commit) and by release.yml (a release). Nothing is published here.
 name: Build
 
@@ -32,7 +32,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Build Rust tools
         run: node scripts/build-rust.js
-      # ((T)rustyShelf issue 26) its own ScreenScraper developer login, from the repository's secrets (never in git or the
+      # (Shelvish issue 26) its own ScreenScraper developer login, from the repository's secrets (never in git or the
       # log): ScreenScraper only answers apps that have one. Skipped until the SS_DEV_ID and SS_DEV_PASS secrets exist
       - name: ScreenScraper developer login (from secrets)
         shell: bash
@@ -45,11 +45,11 @@ jobs:
           npx electron-builder --linux AppImage --publish never
           -c.extraMetadata.version=${{ inputs.semver }}
           -c.buildVersion=${{ inputs.version }}
-          -c.linux.artifactName=TrustyShelf-${{ inputs.version }}-linux.AppImage
+          -c.linux.artifactName=Shelvish-${{ inputs.version }}-linux.AppImage
       - uses: actions/upload-artifact@v4
         with:
           name: linux
-          path: dist/TrustyShelf-${{ inputs.version }}-linux.AppImage
+          path: dist/Shelvish-${{ inputs.version }}-linux.AppImage
           if-no-files-found: error
           retention-days: 14
 
@@ -67,7 +67,7 @@ jobs:
       - name: Build Rust tools
         shell: bash
         run: node scripts/build-rust.js
-      # ((T)rustyShelf issue 26) its own ScreenScraper developer login, from the repository's secrets (never in git or the
+      # (Shelvish issue 26) its own ScreenScraper developer login, from the repository's secrets (never in git or the
       # log): ScreenScraper only answers apps that have one. Skipped until the SS_DEV_ID and SS_DEV_PASS secrets exist
       - name: ScreenScraper developer login (from secrets)
         shell: bash
@@ -81,11 +81,11 @@ jobs:
           npx electron-builder --win portable --publish never
           -c.extraMetadata.version=${{ inputs.semver }}
           -c.buildVersion=${{ inputs.version }}
-          -c.win.artifactName=TrustyShelf-${{ inputs.version }}-windows-portable.exe
+          -c.win.artifactName=Shelvish-${{ inputs.version }}-windows-portable.exe
       - uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: dist/TrustyShelf-${{ inputs.version }}-windows-portable.exe
+          path: dist/Shelvish-${{ inputs.version }}-windows-portable.exe
           if-no-files-found: error
           retention-days: 14
 
@@ -116,7 +116,7 @@ jobs:
       - name: Copy the shared UI into the Android app
         working-directory: android-app
         run: npm run sync
-      # ((T)rustyShelf issue 26) its own ScreenScraper developer login, from the repository's secrets (never in git or the
+      # (Shelvish issue 26) its own ScreenScraper developer login, from the repository's secrets (never in git or the
       # log): ScreenScraper only answers apps that have one. Skipped until the SS_DEV_ID and SS_DEV_PASS secrets exist
       - name: ScreenScraper developer login (from secrets)
         shell: bash
@@ -127,14 +127,14 @@ jobs:
       - name: Build the APK
         working-directory: android-app/android
         env:
-          TRUSTYSHELF_VERSION_CODE: ${{ inputs.code }}
+          SHELVISH_VERSION_CODE: ${{ inputs.code }}
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon --stacktrace
-          mv app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/TrustyShelf-${{ inputs.version }}-android.apk"
+          mv app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/Shelvish-${{ inputs.version }}-android.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: android
-          path: TrustyShelf-${{ inputs.version }}-android.apk
+          path: Shelvish-${{ inputs.version }}-android.apk
           if-no-files-found: error
           retention-days: 14
