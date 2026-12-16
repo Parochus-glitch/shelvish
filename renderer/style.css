@@ -1,5 +1,5 @@
 /* Based on Boxshelf by sassiestrhihno (https://github.com/sassiestrhihno/boxshelf-source, GPL-3.0): most of this file is Boxshelf's
-   renderer/style.css; modified for (T)rustyShelf (see the git history). */
+   renderer/style.css; modified for Shelvish (see the git history). */
 /* Layout: full-screen TV shelf — 3D coverflow centered at 42% height, title strip under it, hint bar pinned bottom. Single dark look by design. */
 :root{
   --ink:#f3f5fb;
@@ -103,7 +103,7 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radi
 .f-left,.f-right{top:0;height:100%;width:var(--bd);left:calc(50% - var(--bd)/2)}
 /* a spine is the printed sheet (--paper) inside the case's border (the padding), as on the 3D case it turns into */
 .slot{--spine-bg:linear-gradient(var(--paper,var(--case)),var(--paper,var(--case))) content-box,var(--case)}
-.f-left{transform:rotateY(-90deg) translateZ(calc(var(--bw)/2));background:var(--spine-bg);display:flex;flex-direction:column;align-items:center;overflow:hidden;padding-top:var(--edge);padding-bottom:var(--edge);box-sizing:border-box} /* ((T)rustyShelf issue 27) the frame caps sit inside the spine: as padding on top of height:100% they made every spine taller than its box */
+.f-left{transform:rotateY(-90deg) translateZ(calc(var(--bw)/2));background:var(--spine-bg);display:flex;flex-direction:column;align-items:center;overflow:hidden;padding-top:var(--edge);padding-bottom:var(--edge);box-sizing:border-box} /* (Shelvish issue 27) the frame caps sit inside the spine: as padding on top of height:100% they made every spine taller than its box */
 .f-right{transform:rotateY(90deg) translateZ(calc(var(--bw)/2));background:var(--case-side)}
 .spine-band{width:100%;height:9%;flex:none;display:grid;place-items:center;font-size:calc(var(--bd)*.3);font-weight:700;letter-spacing:.02em}
 .spine-title{flex:1;writing-mode:vertical-rl;font-size:calc(var(--bd)*.46);font-weight:600;color:var(--spine-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:calc(8px*var(--os,1)) 0;max-height:88%}
@@ -680,7 +680,7 @@ body.theme-aurora .theme-fx{display:none}
 .slot.rside .f-front{border-radius:var(--rc) 0 0 var(--rc)}
 .slot.rside .f-back{border-radius:0 var(--rc) var(--rc) 0}
 
-/* ---- start-up: the (T)rustyShelf logo while the shelf loads, then the shelf ripples in (Settings → Display → Startup) ---- */
+/* ---- start-up: the Shelvish logo while the shelf loads, then the shelf ripples in (Settings → Display → Startup) ---- */
 #splash{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;pointer-events:none;
   background:radial-gradient(ellipse at 50% 46%,#151829 0%,#07070c 72%);transition:opacity .6s ease,transform .8s cubic-bezier(.2,.8,.2,1)}
 html.no-splash #splash{display:none}
@@ -859,7 +859,7 @@ html.reduce-motion .note-card{transition:none}
 .ac-hint .g svg{width:14px;height:14px}
 html.reduce-motion .art-card,html.reduce-motion .ac-bar i{transition:none}
 
-/* ((T)rustyShelf, manual sorting) the box being moved to a new place */
+/* (Shelvish, manual sorting) the box being moved to a new place */
 .slot.picked{opacity:.55}
 /* (upstream beta.12) a RomM game not on this device yet: a small cloud in the cover's top-left corner (the favourite's heart is
    top-right); Play downloads it first */
