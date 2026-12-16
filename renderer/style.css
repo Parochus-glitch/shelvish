@@ -84,7 +84,7 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radi
 .f-front{transform:translateZ(calc(var(--bd)/2))}
 .f-back{transform:rotateY(180deg) translateZ(calc(var(--bd)/2))}
 .f-front img,.f-back img{width:100%;height:100%;display:block;object-fit:cover;max-width:none}
-/* clear plastic over the cover: a soft top-edge rim and a faint fresnel darkening at the far edges (static, so
+/* highlight over the solid case: a soft top-edge rim and a faint fresnel darkening at the far edges (static, so
    never repainted), plus .glare — the specular band — which is its own composited layer moved by transform.
    The band layer is 1.2 faces wide (it was 3): every new case has to draw it, and the band never reaches further than
    ±0.5 face from its centre, so the rest was ~60% of all the drawing done per move for nothing. The stops are the same
