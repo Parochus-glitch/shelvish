@@ -1,4 +1,4 @@
-// (T)rustyShelf discussion 33: tag shelves across consoles. Windows 1280x720 on the demo page: Settings → Shelf →
+// Shelvish discussion 33: tag shelves across consoles. Windows 1280x720 on the demo page: Settings → Shelf →
 // Collections lists "Add a tag shelf" with the library's genres and their game counts; adding Racing makes a Racing shelf
 // with every Racing game from every console (and nothing else); adding it again doesn't make a second one; the tag is kept
 // in the settings; a game added to it by hand stays on it too.
@@ -32,7 +32,7 @@ server.listen(0, async () => {
     const add = () => page.evaluate(async () => { const r = [...document.querySelectorAll('#bss .bss-row')].find(e => /^Racing/.test(e.textContent.trim())); if (!r) return 'no row'; r.click(); await new Promise(z => setTimeout(z, 500)); return 'ok'; });
     check('Add Racing', await add() === 'ok');
     await add(); // (again: no second shelf)
-    const cfgCols = await page.evaluate(async () => { await new Promise(r => setTimeout(r, 900)); if (window.Settings && Settings.close) await Settings.close(); await new Promise(r => setTimeout(r, 1200)); return (await window.trustyshelf.getConfig()).config.ui.collections || []; });
+    const cfgCols = await page.evaluate(async () => { await new Promise(r => setTimeout(r, 900)); if (window.Settings && Settings.close) await Settings.close(); await new Promise(r => setTimeout(r, 1200)); return (await window.shelvish.getConfig()).config.ui.collections || []; });
     const racing = cfgCols.filter(c => c.tag === 'Racing');
     check('one Racing tag shelf, kept in the settings with its tag', racing.length === 1 && racing[0].name === 'Racing', JSON.stringify(cfgCols));
     const sh = await page.evaluate(() => { const L = Shelf._lib.shelves(), s = L.find(x => x.col && x.name === 'Racing'), all = window.Shelf._mus.games(); if (!s) return null;

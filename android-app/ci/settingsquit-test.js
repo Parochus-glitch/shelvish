@@ -1,4 +1,4 @@
-// (T)rustyShelf discussion 30: Settings can always be left, whatever the main process is doing. With main held up (a
+// Shelvish discussion 30: Settings can always be left, whatever the main process is doing. With main held up (a
 // library scan on a slow network drive), the settings save never answered: Settings stayed on screen and every later Esc
 // or Back did nothing. Windows 1280x720 on the demo page: a save that hangs, Esc still closes Settings (within ~3 s) and
 // the save finishes behind; a rescan that hangs after closing doesn't stop Settings being opened and closed again.
@@ -23,7 +23,7 @@ server.listen(0, async () => {
     const open = () => page.evaluate(async () => { Setup.open(); for (let i = 0; i < 25 && !(window.Settings && Settings.isOpen && Settings.isOpen()); i++) await new Promise(r => setTimeout(r, 200)); await new Promise(r => setTimeout(r, 400)); return Settings.isOpen(); });
     const isOpen = () => page.evaluate(() => !!(window.Settings && Settings.isOpen && Settings.isOpen()));
     // a save that hangs (main held up): change a setting so there is something to save
-    await page.evaluate(() => { const api = window.trustyshelf, real = api.saveConfig; window.__saveDone = false; api.saveConfig = c => new Promise(res => { window.__releaseSave = () => { window.__saveDone = true; res(real(c)); }; }); });
+    await page.evaluate(() => { const api = window.shelvish, real = api.saveConfig; window.__saveDone = false; api.saveConfig = c => new Promise(res => { window.__releaseSave = () => { window.__saveDone = true; res(real(c)); }; }); });
     check('Settings opens', await open());
     await page.evaluate(() => { const nav = [...document.querySelectorAll('#bss .bss-nav')].find(e => /^Display/.test(e.textContent.trim())); if (nav) nav.click(); });
     await page.waitForTimeout(400);
