@@ -72,9 +72,9 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radi
 #track.fresh .slot,#track.fresh .box,#track.fresh .glare{transition:none!important}
 .slot{--bw:var(--cw);--bh:var(--ch);--bd:var(--cd);--edge:var(--ce);--edge-in:var(--cei,var(--ce));
   position:absolute;left:calc(var(--bw)/-2);top:calc(var(--bh)/-2);transform-style:preserve-3d;
-  transition:transform .55s cubic-bezier(.22,.9,.25,1),opacity .4s;will-change:transform;cursor:pointer}
+  transition:transform .45s cubic-bezier(.25,.75,.2,1),opacity .35s;will-change:transform;cursor:pointer /* eased slide between cases: gentle start, soft landing, retargets cleanly on rapid steps */}
 .slot.far{opacity:0;pointer-events:none}
-.box{position:relative;width:var(--bw);height:var(--bh);transform-style:preserve-3d;transition:transform .75s cubic-bezier(.3,.95,.25,1)}
+.box{position:relative;width:var(--bw);height:var(--bh);transform-style:preserve-3d;transition:transform .5s cubic-bezier(.25,.75,.2,1)}
 .box.free{transition:none}
 .face{position:absolute;backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .f-front,.f-back{inset:0;background:var(--case);padding:var(--edge);overflow:hidden}
@@ -777,6 +777,7 @@ body.safe-area .toast:not(.on){visibility:hidden;transition:transform .45s cubic
 /* Reduce motion: no drifting backdrop layers, short fades instead of the big slides and zooms */
 body.reduce-motion .theme-fx i,body.reduce-motion .sel-halo{animation:none!important}
 body.reduce-motion #scene,body.reduce-motion .details,body.reduce-motion .settings,body.reduce-motion .info{transition-duration:.2s!important}
+body.reduce-motion .slot,body.reduce-motion .box{transition-duration:.12s!important}
 body.reduce-motion #app.launching #scene{transform:none}
 body.reduce-motion #app.intro-fade #scene{transition:opacity .45s ease}
 body.reduce-motion .bs-fx{display:none}

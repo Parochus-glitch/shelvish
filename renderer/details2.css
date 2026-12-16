@@ -24,7 +24,7 @@
 #app.dv2.details-open .slot:not(.sel){pointer-events:none}
 #app.dv2 .slot:not(.sel)>.box>.face{transition:opacity .4s ease}
 #app.dv2.details-open .slot:not(.sel)>.box>.face{opacity:0}
-#app.dv2 .slot.sel>.box:not(.free){transition:transform .75s cubic-bezier(.3,.95,.25,1),rotate .6s cubic-bezier(.22,.9,.25,1)}
+#app.dv2 .slot.sel>.box:not(.free){transition:transform .5s cubic-bezier(.25,.75,.2,1),rotate .45s cubic-bezier(.25,.75,.2,1)}
 #app.dv2.details-open .slot.sel>.box{rotate:y 9deg}
 #app.dv2.details-open .floor,#app.dv2.details-open .sel-halo{opacity:0}
 #app.dv2.details-open .hud-top .tabs,#app.dv2.details-open .hud-top .right{opacity:0!important;pointer-events:none!important}
