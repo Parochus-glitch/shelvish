@@ -1,5 +1,5 @@
 // Based on Boxshelf by sassiestrhihno (https://github.com/sassiestrhihno/boxshelf-source, GPL-3.0): this file is the same as Boxshelf's
-// main/archive.js apart from the app's name ((T)rustyShelf).
+// main/archive.js apart from the app's name (Shelvish).
 // "Find magazines & guides": search the Internet Archive (archive.org) for scanned magazines and strategy guides and
 // download the ones it offers freely into your Magazines\ or Guides\ folder. Lending-library (borrow-only) items are
 // left out of the results and refused on download.
@@ -123,7 +123,7 @@ const pickFile = files => { const p = plan({ files }); return p && (p.type === '
 // Downloads go through Chromium's network stack (redirects to the archive's storage servers, proxies, HTTP/2), streamed
 // to <dest>.part and renamed when complete. Resolves { ok, status }.
 let fetchImpl = null, netImpl = null; // tests swap these
-const UA = `TrustyShelf/${(() => { try { return require('../package.json').version; } catch { return '0'; } })()}`;
+const UA = `Shelvish/${(() => { try { return require('../package.json').version; } catch { return '0'; } })()}`;
 let SLOW_BPS = 1.5 * 1048576, SLOW_MS = 8000; const SLOW_LEFT = 8 * 1048576; // (tests change the first two)
 async function fetchFile(url, dest, onBytes, expect, resume, signal, slowOk) {
   if (signal && signal.aborted) return { ok: false, status: 'cancelled' };
@@ -214,7 +214,7 @@ const why = st => st === 'cancelled' ? 'Cancelled.' : st === 'write' ? 'The file
 const PAGE_PAR = 6; // page images fetched at once
 const MAX_BYTES = 2 * 1024 ** 3, MAX_BUNDLE = 6 * 1024 ** 3;
 const safeName = s => clean(s).replace(/['&]/g, '').slice(0, 90).trim() || 'Untitled';
-const MARK = '.trustyshelf-archive.json'; // in a folder a download made: which item it is
+const MARK = '.shelvish-archive.json'; // in a folder a download made: which item it is
 const dl = (id, name) => `https://archive.org/download/${encodeURIComponent(id)}/${name.split('/').map(encodeURIComponent).join('/')}`;
 
 // ---------- what you already have: id → the file it became (kept beside the cover cache) ----------
@@ -268,7 +268,7 @@ async function downloadOne(id, kind, opts, onProgress, signal) {
   if (meta.is_dark || String(meta.metadata['access-restricted-item']) === 'true') throw new Error('This one is borrow-only on the Internet Archive, so it can\'t be downloaded.');
   const had = ownedPath(id); if (had && !opts.again) return { file: had, existed: true };
   const p = plan(meta);
-  if (!p) throw new Error('This item has no PDF or page scans (T)rustyShelf can use. Press View to see what it has.');
+  if (!p) throw new Error('This item has no PDF or page scans Shelvish can use. Press View to see what it has.');
   const title = opts.title || (Array.isArray(meta.metadata.title) ? meta.metadata.title[0] : meta.metadata.title) || id;
   const dir = path.join(library.folder(kind), opts.series ? safeName(opts.series) : '');
   fs.mkdirSync(dir, { recursive: true });
@@ -299,7 +299,7 @@ async function take(id, p, title, dir, onProgress, signal) {
   // failed first page removes the folder only when this download made it.
   // a folder of that name holding another item (two issues with one title, or your own folder) is never written into: its
   // pages would be overwritten (0001.jpg…) or mixed in. This item's own folder (an earlier try) carries on.
-  const mine = f => { try { return JSON.parse(fs.readFileSync(path.join(f, MARK), 'utf8')).id === id; } catch { return false; } };
+  const mine = f => { for (const m of [MARK, '.trustyshelf-archive.json']) { try { return JSON.parse(fs.readFileSync(path.join(f, m), 'utf8')).id === id; } catch {} } return false; }; // (the old marker name too)
   let folder = path.join(dir, safeName(title)); if (fs.existsSync(folder) && !mine(folder)) folder = path.join(dir, `${safeName(title)} (${id})`);
   const fresh = !fs.existsSync(folder); fs.mkdirSync(folder, { recursive: true });
   if (fresh) { try { fs.writeFileSync(path.join(folder, MARK), JSON.stringify({ id })); } catch {} } // (a dot file: the reading corner doesn't list it)
