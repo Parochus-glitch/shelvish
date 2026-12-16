@@ -574,9 +574,11 @@ function layout(instant){
 function place(s,i,win,inv){
   const d=i-sel,ad=Math.abs(d),sg=Math.sign(d);
   // Selected game sits forward with clear space on each side; the rest recede in a tight angled stack.
-  // The selected box turns slightly so you see its spine and thickness; side boxes turn 60° so their spines read like a shelf.
-  let x=0,z=bw*1.05,ry=22;
-  if(d!==0){x=sg*(bw*1.22+(ad-1)*(bw*.22+bd*.9));z=-bw*.7-ad*6;ry=-sg*60}
+  // The selected box turns slightly so you see its spine and thickness; side boxes turn 54° so their spines read like a shelf.
+  // z depths are scaled for the scene's 1000px perspective (style.css): same on-screen size, but a side face's
+  // near/far edges now differ enough in depth to converge like a real angled plane instead of a flat strip.
+  let x=0,z=bw*.58,ry=24;
+  if(d!==0){x=sg*(bw*1.22+(ad-1)*(bw*.22+bd*.9));z=-bw*.39-ad*3.3;ry=-sg*54}
   // (Android) a case already out of sight (.far, its fade-out over, or built there) that stays out of sight takes its new
   // place at once (.gone: no transform transition). Chromium runs an animation of something invisible on the main thread,
   // not the compositor, so that one hidden case made the page restyle and draw a frame every vsync for the whole slide
@@ -604,7 +606,7 @@ function shelfTidy(){
 // only changes when the case changes side (never while it just slides along the stack), so those faces aren't redrawn.
 function glareAndroid(s,ad,sg,x,ry){
   if(ad<=1){s.glareSide=0;s.glare.style.transform=`translateX(${((-ry/110-x/(bw*7))*83.25).toFixed(1)}%)`;return}
-  if(s.glareSide===sg)return;s.glareSide=sg;const x2=sg*(bw*1.22+bw*.22+bd*.9);s.glare.style.transform=`translateX(${((sg*60/110-x2/(bw*7))*83.25).toFixed(1)}%)`;
+  if(s.glareSide===sg)return;s.glareSide=sg;const x2=sg*(bw*1.22+bw*.22+bd*.9);s.glare.style.transform=`translateX(${((sg*54/110-x2/(bw*7))*83.25).toFixed(1)}%)`;
 }
 // Real covers load asynchronously; generated covers are drawn a few per frame so moving never stutters.
 let coverQ=[],coverQRunning=false;

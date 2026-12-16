@@ -60,7 +60,7 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radi
 .mini{font-size:11px;color:var(--ink-dim);display:flex;gap:6px;align-items:center;padding:4px 8px;border-radius:999px;border:1px solid var(--line)}
 
 /* 3D scene */
-#scene{position:absolute;inset:0;perspective:1800px;perspective-origin:50% 42%;transition:transform .6s cubic-bezier(.22,.9,.25,1),opacity .35s}
+#scene{position:absolute;inset:0;perspective:1000px;perspective-origin:50% 42%; /* strong enough that a spine reads as a plane at an angle, its top/bottom edges converging, not a flat strip (place() scales its z depths to match, so cases keep their size) */transition:transform .6s cubic-bezier(.22,.9,.25,1),opacity .35s}
 #app.details-open #scene,#app.settings-open #scene{transform:translateX(-17vw) scale(.92)}
 #app.launching #scene{opacity:0;transform:scale(1.4)}
 #track{position:absolute;left:50%;top:42%;width:0;height:0;transform-style:preserve-3d;transition:transform .3s}
