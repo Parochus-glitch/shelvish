@@ -1,5 +1,5 @@
 // Based on Boxshelf by sassiestrhihno (https://github.com/sassiestrhihno/boxshelf-source, GPL-3.0): this file is the same as Boxshelf's
-// renderer/inspect3d.js apart from the app's name ((T)rustyShelf).
+// renderer/inspect3d.js apart from the app's name (Shelvish).
 /* Inspect in real 3D: a lit, reflective game case you can turn in your hands, open, and take the disc
    (or cartridge / UMD) out of. Built with three.js; falls back to the CSS version if WebGL isn't there.
    Optional models: themes\<system>\cart.glb (Switch) or disc.glb / umd.glb replace the built-in media. */
@@ -23,7 +23,7 @@ window.Inspect3D = (() => {
   const CASE_SCALE = 1 / CASE_GLB.height;
   const SHEET = Object.freeze({ W: 2048, H: 1024, back: .47, spine: .06 }); // the cover canvas and where its parts sit (fractions of W)
   const PC_SHELVES = new Set(['pc', 'custom']); // a plain black box, as the PC case on the shelf
-  // ((T)rustyShelf, Boxshelf beta issue 32) the case each console's games really came in. case.glb is a keep case (the
+  // (Shelvish, Boxshelf beta issue 32) the case each console's games really came in. case.glb is a keep case (the
   // Switch's), right for the DVD / Blu-ray style consoles only: since 1.6.0 every console used it, so a PS1 game opened into a
   // DVD case and a DS game held a Switch card. Jewel: a CD jewel case (clear, a black tray with its hub); box: a printed
   // cardboard box whose top flap opens, the cartridge inside; hinged: the moulded plastic case built here (the DS and 3DS
@@ -448,7 +448,7 @@ window.Inspect3D = (() => {
       const disc = o.kind !== 'cart';
       universalCase.traverse(n => { if (!n.isMesh) return; const names = matNames(n), m = caseMaterial(n, o, coverTex); if (m) n.material = m;
         if (disc && names.includes('PP Cloudy')) { n.visible = false; n.userData.cartOnly = true; }
-        // ((T)rustyShelf issue 27) its booklet lies on the tray side, beside a cartridge: under a disc it showed through and round
+        // (Shelvish issue 27) its booklet lies on the tray side, beside a cartridge: under a disc it showed through and round
         // it (the disc floating over the manual's art, the card case's clips over both). A disc case holds the disc alone there
         if (disc && names.includes('Booklet')) { n.visible = false; n.userData.cartOnly = true; }
         if (disc && !isClearCase(o) && names.includes('Cover Inside')) n.material = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(o.caseSide || o.caseColor || 0x222222), roughness: .42, metalness: .02, clearcoat: .35 }); });
@@ -592,7 +592,7 @@ window.Inspect3D = (() => {
     const man = new THREE.Mesh(new THREE.PlaneGeometry(w * .8, h * .86), new THREE.MeshStandardMaterial({ map: o.manual ? loadTex(o.manual) : null, color: o.manual ? 0xffffff : 0xe8e4dc, roughness: .75 }));
     man.position.set(-w / 2, 0, .002); lidPivot.add(man); manualPlane = man;
     if (o.manual) { const mt = man.material.map; let n = 0; const chk = () => { if (manualPlane !== man) return; const img = mt.image; if (!img || !(img.naturalWidth || img.width)) { if (n++ < 100) setTimeout(chk, 100); return; } fitCover(man, coverRect(img, false), w * .8, h * .86); }; chk(); }
-    // ((T)rustyShelf issue 27) clear plastic, as on the real cases (in the case's solid colour they were white or coloured blocks over the booklet's art)
+    // (Shelvish issue 27) clear plastic, as on the real cases (in the case's solid colour they were white or coloured blocks over the booklet's art)
     { const clear = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .15, metalness: 0, transparent: true, opacity: .28, clearcoat: .6, depthWrite: false });
       [[-.36, .34], [-.36, -.34]].forEach(([x, y]) => { const clip = new THREE.Mesh(new THREE.BoxGeometry(w * .08, h * .09, .006), clear); clip.renderOrder = 2; clip.position.set(-w / 2 + x * w * .5, y * h, .005); lidPivot.add(clip); }); }
 
@@ -601,7 +601,7 @@ window.Inspect3D = (() => {
     st.lid = st.lidT = 0; st.out = st.outT = 0; st.spin = 0;
     applyState(true);
   }
-  // ((T)rustyShelf, Boxshelf beta issue 32) a console's own modelled case (CASE_MODELS): loaded once, then its Lid, Spine
+  // (Shelvish, Boxshelf beta issue 32) a console's own modelled case (CASE_MODELS): loaded once, then its Lid, Spine
   // and Back take the built case's place on the same hinge pivots, its printed parts take the game's art, and the disc
   // and booklet move to where the model seats them
   const caseModels = new Map();
@@ -637,7 +637,7 @@ window.Inspect3D = (() => {
         else if (name === 'CoverSpine') r = sleeve(o.spine ? loadTex(o.spine) : spineTexture(o.title, o.caseColor, o.spineInk));
         else r = new THREE.MeshPhysicalMaterial({ color: mt && mt.color ? mt.color.clone() : new THREE.Color(0x222222), roughness: name === 'Logo' ? .62 : .42, metalness: .02, clearcoat: name === 'Shell' ? .3 : .15, clearcoatRoughness: .4 });
         return (mats[name] = r); };
-      // ((T)rustyShelf issue 27) the booklet and insert clips are clear plastic on the real cases: drawn in the case's own solid
+      // (Shelvish issue 27) the booklet and insert clips are clear plastic on the real cases: drawn in the case's own solid
       // colour they sat over the booklet's art as white (Wii) or coloured blocks
       const clear = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .15, metalness: 0, transparent: true, opacity: .28, clearcoat: .6, depthWrite: false });
       m.traverse(n => { if (!n.isMesh) return; if (/Clip/.test(n.name || '')) { n.material = clear; n.renderOrder = 2; return; } n.material = Array.isArray(n.material) ? n.material.map(matFor) : matFor(n.material); });
@@ -648,7 +648,7 @@ window.Inspect3D = (() => {
       if (book && manualPlane) manualPlane.position.set(book.position.x + L.position.x, book.position.y + L.position.y, book.position.z + L.position.z);
     } catch (e) { console.warn('case model', e); }
   }
-  // ((T)rustyShelf, Boxshelf beta issue 32) a cartridge game's printed cardboard box: front, back, the spine on its left
+  // (Shelvish, Boxshelf beta issue 32) a cartridge game's printed cardboard box: front, back, the spine on its left
   // and right sides, a tuck flap on top hinged at the back, bare cardboard inside, and the cartridge standing in it.
   // Front +z and spine -x, as the shelf box (and the PC box above); opening lifts the flap (frame()).
   let boxFlap = null;
@@ -1012,7 +1012,7 @@ window.Inspect3D = (() => {
   function bump() { st.bump = .12; }
   function setPaused(p) { paused = !!p; if (!paused && active && !raf && renderer) { lastT = 0; raf = requestAnimationFrame(frame); } }
   addEventListener('resize', () => { if (renderer && active) resize(); });
-  // the lid's manual, when it arrives late ((T)rustyShelf's own booklet is drawn after the case opens)
+  // the lid's manual, when it arrives late (Shelvish's own booklet is drawn after the case opens)
   function setManual(url) { if (!manualPlane || !url || (cur && cur.manual)) return; const m = manualPlane.material, t = loadTex(url); m.map = t; m.color.set(0xffffff); m.needsUpdate = true; if (cur) cur.manual = url; }
   // the booklet inside the open case under the pointer (client px): a click there opens the manual
   let picker = null;
