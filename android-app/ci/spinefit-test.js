@@ -40,9 +40,73 @@ server.listen(0, async () => {
       const strip = spec => { const d = []; for (const [rgb, n] of spec) for (let i = 0; i < n; i++) d.push(...rgb, 255); return new Uint8ClampedArray(d); };
       return { mario: E.dominantColor(strip([[[220, 30, 35], 70], [[245, 245, 245], 15], [[40, 80, 200], 10]])),
         card: ['n64', 'snes', 'nes', 'gb', 'gba'].map(id => E.isCardId(id)),
-        plastic: ['switch', 'nds', 'psvita', 'megadrive', 'psx'].map(id => E.isCardId(id)) }; });
+        plastic: ['sw', 'nds', 'psvita', 'megadrive', 'psx'].map(id => E.isCardId(id)) }; });
     check('cardboard right side samples the front edge colour (Mario 64 red)', edge && edge.mario === 'rgb(220,30,35)', JSON.stringify(edge));
     check('only printed cardboard boxes sample; plastic/jewel cases keep case colour', edge && edge.card.every(Boolean) && edge.plastic.every(x => !x), JSON.stringify(edge));
+    // the sampled colour must be the visible right face, with no seam layer over it: a cardboard box
+    // has no moulded closing seam (that's a disc case's edge), so .cardbox drops .f-right::before
+    // entirely (it used to paint an opaque base over the face, hiding the sampled colour)
+    const painted = await page.evaluate(async () => { const E = Shelf._edge, sl = document.querySelector('.slot'); if (!E || !E.paint || !sl) return null;
+      const c = document.createElement('canvas'); c.width = 200; c.height = 140; const x = c.getContext('2d');
+      x.fillStyle = '#2450c8'; x.fillRect(0, 0, 200, 140); x.fillStyle = 'rgb(220,30,35)'; x.fillRect(170, 0, 30, 140); // red right edge, Mario-style
+      E.paint(sl, c.toDataURL('image/png'));
+      await new Promise(r => setTimeout(r, 900));
+      const r = sl.querySelector('.f-right');
+      const disc = document.createElement('div'); disc.className = 'slot'; disc.innerHTML = '<div class="face f-right"></div>'; document.body.appendChild(disc);
+      const discBefore = getComputedStyle(disc.querySelector('.f-right'), '::before'); disc.remove();
+      return { prop: sl.style.getPropertyValue('--edge-color'), face: getComputedStyle(r).backgroundColor,
+        cardbox: sl.classList.contains('cardbox'), beforeContent: getComputedStyle(r, '::before').content,
+        afterContent: getComputedStyle(r, '::after').content,
+        bev: getComputedStyle(sl.querySelector('.bev-fr')).display,
+        discContent: discBefore.content }; });
+    check('sampled edge colour is the plain solid right face, no seam/shading line on cardboard (disc keeps its seam)',
+      painted && painted.prop === 'rgb(220,30,35)' && painted.face === 'rgb(220, 30, 35)' && painted.cardbox &&
+      painted.beforeContent === 'none' && painted.afterContent === 'none' && painted.bev === 'none' &&
+      painted.discContent !== 'none', JSON.stringify(painted));
+    // the colour is the dominant colour of the right side of the front as a human reads it (the right
+    // ~40%, weighted to the edge), not the last sliver: an orange cover with a red block in its
+    // bottom-right corner is orange; and a reused slot never keeps the previous game's colour
+    const varied = await page.evaluate(async () => { const E = Shelf._edge, sl = document.querySelector('.slot'); if (!E || !E.paint || !sl) return null;
+      const cover = draw => { const c = document.createElement('canvas'); c.width = 200; c.height = 140; draw(c.getContext('2d')); return c.toDataURL('image/png'); };
+      const covers = {
+        moon: cover(x => { const g = x.createLinearGradient(0, 0, 200, 140); g.addColorStop(0, '#c96a2e'); g.addColorStop(1, '#8a4a1c');
+          x.fillStyle = g; x.fillRect(0, 0, 200, 140); x.fillStyle = '#111'; x.fillRect(0, 0, 200, 17); // black top band
+          x.fillStyle = '#3a6ac8'; x.fillRect(144, 42, 42, 26); x.fillRect(144, 77, 42, 26); x.fillRect(144, 108, 42, 26); // blue blocks, right column
+          x.fillStyle = 'rgb(220,30,35)'; x.fillRect(160, 98, 40, 42); }), // red block, bottom-right corner
+        blue: cover(x => { x.fillStyle = '#1d4fa3'; x.fillRect(0, 0, 200, 140); x.fillStyle = '#2b6fd4'; x.fillRect(120, 0, 80, 140); }),
+        whiteEdge: cover(x => { x.fillStyle = '#2450c8'; x.fillRect(0, 0, 200, 140); x.fillStyle = '#f5f5f5'; x.fillRect(170, 0, 30, 140); }),
+      };
+      const out = {};
+      for (const [name, url] of Object.entries(covers)) {
+        E.paint(sl, url);
+        out[name + 'Cleared'] = sl.style.getPropertyValue('--edge-color'); // previous colour gone at once, before sampling
+        await new Promise(r => setTimeout(r, 900));
+        out[name] = sl.style.getPropertyValue('--edge-color');
+      }
+      return out; });
+    const rgb = v => { const m = /rgb\((\d+),(\d+),(\d+)\)/.exec(v || ''); return m ? [+m[1], +m[2], +m[3]] : null; };
+    const moon = varied && rgb(varied.moon), blue = varied && rgb(varied.blue), white = varied && rgb(varied.whiteEdge);
+    check('right-face colour reads as the cover\'s dominant right-side colour (orange Moon-like, blue, white edge); reused slot clears the old colour',
+      varied && varied.moonCleared === '' && varied.blueCleared === '' && varied.whiteEdgeCleared === '' &&
+      moon && moon[0] > moon[1] && moon[1] > moon[2] && moon[1] / moon[0] > 0.35 && // orange-ish, not red
+      blue && blue[2] > blue[0] && blue[2] > blue[1] &&
+      white && white.every(v => v > 220), JSON.stringify(varied));
+    // no transparency in case styles: Switch (the old clear case) is solid; the glare/fresnel/sheen
+    // highlights stay, as light over a solid base
+    const solid = await page.evaluate(() => { const sl = document.querySelector('.slot'); if (!sl) return null;
+      const alpha = c => { const m = /rgba\([^)]*,\s*([0-9.]+)\)/.exec(c || ''); return m ? parseFloat(m[1]) : 1; };
+      return { sw: Shelf._boxStyle ? Shelf._boxStyle('sw') : null,
+        faces: ['.f-front', '.f-back', '.f-left', '.f-right'].map(q => alpha(getComputedStyle(sl.querySelector(q)).backgroundColor)),
+        glare: getComputedStyle(sl.querySelector('.glare')).display, sheen: getComputedStyle(sl.querySelector('.sheen')).display,
+        fresnel: getComputedStyle(sl.querySelector('.f-front'), '::after').content }; });
+    check('cases are fully solid (Switch included), glare/fresnel/sheen highlights present',
+      solid && solid.sw && !/rgba|transparent/.test(solid.sw.case + solid.sw.side) && solid.faces.every(a => a === 1) &&
+      solid.glare !== 'none' && solid.sheen !== 'none' && solid.fresnel !== 'none',
+      JSON.stringify(solid));
+    const ease = await page.evaluate(() => { const sl = document.querySelector('.slot'); if (!sl) return null;
+      const cs = getComputedStyle(sl); return { prop: cs.transitionProperty, dur: cs.transitionDuration, fn: cs.transitionTimingFunction }; });
+    check('switching cases eases (transform transition with a gentle curve)',
+      ease && /transform/.test(ease.prop) && parseFloat(ease.dur) >= 0.3 && /cubic-bezier\(0\.25, 0\.75, 0\.2, 1\)/.test(ease.fn), JSON.stringify(ease));
     const src = fs.readFileSync(path.join(WWW, 'inspect3d.js'), 'utf8');
     check('Inspect: the modelled cases\' booklet clips are clear plastic, not solid blocks over the booklet', /\/Clip\/\.test\(n\.name \|\| ''\)\) \{ n\.material = clear;/.test(src) && /opacity: \.28/.test(src));
     check('Inspect: a disc game in the card case doesn\'t show that case\'s booklet under its disc', /if \(disc && names\.includes\('Booklet'\)\) \{ n\.visible = false;/.test(src));

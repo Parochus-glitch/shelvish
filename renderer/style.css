@@ -104,7 +104,7 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radi
 /* a spine is the printed sheet (--paper) inside the case's border (the padding), as on the 3D case it turns into */
 .slot{--spine-bg:linear-gradient(var(--paper,var(--case)),var(--paper,var(--case))) content-box,var(--case)}
 .f-left{transform:rotateY(-90deg) translateZ(calc(var(--bw)/2));background:var(--spine-bg);display:flex;flex-direction:column;align-items:center;overflow:hidden;padding-top:var(--edge);padding-bottom:var(--edge);box-sizing:border-box} /* (Shelvish issue 27) the frame caps sit inside the spine: as padding on top of height:100% they made every spine taller than its box */
-.f-right{transform:rotateY(90deg) translateZ(calc(var(--bw)/2));background:var(--case-side)}
+.f-right{transform:rotateY(90deg) translateZ(calc(var(--bw)/2));background:var(--edge-color,var(--case-side))} /* --edge-color: a cardboard box's sampled front-edge colour (paintEdge) */
 .spine-band{width:100%;height:9%;flex:none;display:grid;place-items:center;font-size:calc(var(--bd)*.3);font-weight:700;letter-spacing:.02em}
 .spine-title{flex:1;writing-mode:vertical-rl;font-size:calc(var(--bd)*.46);font-weight:600;color:var(--spine-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:calc(8px*var(--os,1)) 0;max-height:88%}
 .slot.sel .f-front,.slot.sel .f-back{box-shadow:0 0 0 2px rgba(255,255,255,.7),0 0 26px 2px var(--glow),0 0 70px 6px var(--glow),0 40px 80px -20px rgba(0,0,0,.6)}
@@ -462,7 +462,11 @@ body.pad-input,body.pad-input *{cursor:none!important}
     linear-gradient(to right,rgba(255,255,255,.22) 0 1px,transparent 1px calc(100% - 1px),rgba(0,0,0,.4) calc(100% - 1px)), /* moulded edges */
     linear-gradient(to right,transparent 44%,rgba(0,0,0,.38) 47%,rgba(0,0,0,.5) 50%,rgba(255,255,255,.14) 52%,transparent 56%), /* seam where the halves close */
     linear-gradient(to bottom,rgba(255,255,255,.1),transparent 18%,transparent 82%,rgba(0,0,0,.18)), /* soft top/bottom falloff */
-    var(--case-side)}
+    var(--case-side)} /* the solid base under the seam shading */
+/* a printed cardboard box has no closing seam (that's a disc case's moulded edge): no seam layer at
+   all, and none of the curved-case shading either (the .f-right::after gradient's pale centre read
+   as a faint white line down the face) — just the plain solid right face in the sampled colour */
+.slot.cardbox .f-right::before,.slot.cardbox .f-right::after{content:none}
 
 /* ---- loading screen (v1.8.3): the game's art washed in its console's colour, the cover floating, the console's
    wordmark, the title and a slim glowing line. Fades to black as the game's window takes over. ---- */

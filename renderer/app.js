@@ -373,15 +373,22 @@ function sampleHueHere(url,cb){
    front is red down its right side, so its right face is solid red). CD/DVD/jewel and plastic cartridge
    cases (Switch, DS/3DS, Vita, Genesis clamshells) keep their solid case colour. */
 const isCardBox=os=>!!os&&(os.pack?os.pack==="box":(os.rc||.03)<=.012&&(os.depth||0)>=.1);
-const edgeCache=new Map(),edgeWait=new Map();
+const edgeCache=new Map(),edgeWait=new Map();let edgeSeq=0;
 // the dominant colour of RGBA pixels: the most populous coarse colour bin, averaged within the bin
-// (a plain average of busy art muddies to brown/grey; the mode keeps Mario red red)
-function dominantColor(d){
+// (a plain average of busy art muddies to brown/grey; the mode keeps Mario red red). The bins are
+// wide (64 a channel) so a gradient background votes as one colour instead of splitting across bins.
+// With w (the image width) only the right ~40% of the front counts, weighted towards the edge
+// itself: a human reads the right side of a box as that whole region, not the last sliver — an
+// orange cover with a red block in its bottom-right corner is an orange box, while a cover that is
+// red down its right edge (Mario 64) still comes out red.
+function dominantColor(d,w){
   const bins=new Map();let best=null,bestN=0;
   for(let i=0;i<d.length;i+=4){if(d[i+3]<128)continue;
-    const k=((d[i]>>5)<<6)|((d[i+1]>>5)<<3)|(d[i+2]>>5);
+    let wt=1;
+    if(w){const x=(i/4)%w;if(x<w*.6)continue;const t=(x-w*.6)/(w*.4);wt=.2+t*t}
+    const k=((d[i]>>6)<<4)|((d[i+1]>>6)<<2)|(d[i+2]>>6);
     let b=bins.get(k);if(!b){b={n:0,r:0,g:0,b:0};bins.set(k,b)}
-    b.n++;b.r+=d[i];b.g+=d[i+1];b.b+=d[i+2];
+    b.n+=wt;b.r+=d[i]*wt;b.g+=d[i+1]*wt;b.b+=d[i+2]*wt;
     if(b.n>bestN){bestN=b.n;best=b}}
   return best?`rgb(${Math.round(best.r/best.n)},${Math.round(best.g/best.n)},${Math.round(best.b/best.n)})`:null;
 }
@@ -391,23 +398,37 @@ function sampleEdge(g,cb){
   if(edgeWait.has(url)){edgeWait.get(url).push(cb);return}
   edgeWait.set(url,[cb]);
   const done=c=>{capSet(edgeCache,url,c,400);const ws=edgeWait.get(url)||[];edgeWait.delete(url);if(c)ws.forEach(f=>f(c))};
-  const read=(src,w,h)=>{const c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d",{willReadFrequently:true});
-    x.drawImage(src,0,0,w,h); // the rightmost ~12% of the front, full height
-    return dominantColor(x.getImageData(Math.floor(w*.88),0,w-Math.floor(w*.88),h).data)};
-  if(tinyOk(url)){tinyBits(url,48,48).then(bm=>{const c=read(bm,48,48);bm.close&&bm.close();return c}).then(done,()=>sampleEdgeHere(url,read,done));return}
+  const read=src=>{const sw=src.naturalWidth||src.width||72,sh=src.naturalHeight||src.height||72;
+    const w=72,h=Math.max(24,Math.min(96,Math.round(w*sh/sw))); // the cover's own aspect, not a square squash
+    const c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d",{willReadFrequently:true});
+    x.imageSmoothingEnabled=false; // nearest pixels: smoothing invents blended colours at art boundaries
+    x.drawImage(src,0,0,w,h);
+    return dominantColor(x.getImageData(0,0,w,h).data,w)};
+  if(tinyOk(url)){tinyBits(url,72,72).then(bm=>{const c=read(bm);bm.close&&bm.close();return c}).then(done,()=>sampleEdgeHere(url,read,done));return}
   sampleEdgeHere(url,read,done);
 }
 function sampleEdgeHere(url,read,done){
   const img=new Image();img.crossOrigin="anonymous";
-  img.onload=()=>{const go=()=>{try{done(read(img,48,48))}catch(e){done(null)}};img.decode?img.decode().then(go,go):go()};
+  img.onload=()=>{const go=()=>{try{done(read(img))}catch(e){done(null)}};img.decode?img.decode().then(go,go):go()};
   img.onerror=()=>done(null);
   img.src=url;
 }
 // paint a cardboard box's right face from its front cover (async; the case colour shows until sampled,
 // and stays if there is no front art or sampling fails). elOf guards against a slot taken down meanwhile.
 function paintEdge(el,g,os){
-  if(!el||!isCardBox(os)||!(g.art&&g.art.front))return;
-  sampleEdge(g,c=>{if(!el.isConnected)return;const f=el.querySelector(".f-right");if(f)f.style.background=c});
+  if(!el)return;
+  // a cardboard box has no moulded seam (that's a disc case's closing edge): .cardbox drops the
+  // .f-right seam/shading layers entirely, leaving the plain solid right face. Set on every call so a
+  // recycled slot is always classified for the game it now shows, art or no art.
+  el.classList.toggle("cardbox",isCardBox(os));
+  // never let a previous game's colour linger on a reused slot (or while the new sample is in
+  // flight, or if it fails): clear first, the case colour shows until this game's colour lands
+  el.style.removeProperty("--edge-color");delete el.dataset.edgeFor;
+  if(!isCardBox(os)||!(g.art&&g.art.front))return;
+  const token=String(g.id)+":"+ ++edgeSeq;el.dataset.edgeFor=token;
+  // the colour goes in a custom property the face reads: setting the face's background directly was
+  // hidden under the seam layer's own opaque base, so every cardboard box showed the plain case colour.
+  sampleEdge(g,c=>{if(!el.isConnected||el.dataset.edgeFor!==token)return;el.style.setProperty("--edge-color",c)});
 }
 
 /* ---------- build & layout ---------- */
@@ -2895,7 +2916,7 @@ function reveal(tile,tileG,pk,on){
   tile.el.querySelectorAll(".spine-band").forEach(b=>{b.style.background=style.spineBand.bg;b.style.color=style.spineBand.fg;b.textContent=style.spineBand.label});
   tile.el.querySelectorAll(".spine-img").forEach(x=>x.remove());
   if(on&&g.art&&g.art.spine)tile.el.querySelectorAll(".f-left").forEach(face=>{const sp=new Image();sp.className="spine-img";sp.alt="";sp.draggable=false;sp.src=g.art.spine;sp.onerror=()=>sp.remove();face.appendChild(sp)});
-  {const f=tile.el.querySelector(".f-right");if(f)f.style.background="";if(on)paintEdge(tile.el,g,style)}
+  {tile.el.style.removeProperty("--edge-color");delete tile.el.dataset.edgeFor;tile.el.classList.remove("cardbox");if(on)paintEdge(tile.el,g,style)}
   tile.back.innerHTML="";tile.backDrawn=false;if(rawItem()===tileG)ensureBack(); // draw the back right away so a flip is never blank
   updateInfo();
 }
@@ -4888,7 +4909,7 @@ window.Shelf={
   // a PC game in a console box: the case colours the shelf gives it (android-app/ci/boxcolor-test.js)
   _boxStyle:plat=>{const b=stOf({kind:"steam",artFrom:"console",boxPlat:plat});return {case:b.caseColor,side:b.caseSide}},
   _caseOf:id=>{const os=STYLE[id];return os?{ratio:os.ratio,h:os.h||1,...boxShape(os,id)}:null}, // (tests: a console's box proportions as the shelf draws them)
-  _edge:{dominantColor,isCardBox,isCardId:id=>isCardBox(STYLE[id])}, // (tests: the cardboard right-side colour sampler)
+  _edge:{dominantColor,isCardBox,isCardId:id=>isCardBox(STYLE[id]),paint:(el,url)=>paintEdge(el,{id:"edge-test",art:{front:url}},STYLE.n64)}, // (tests: the cardboard right-side colour sampler)
   // manual sorting test hooks (android-app/ci/sortdrag-test.js)
   _sort:{state:()=>({sel,sort:sortBy,cfg:cfgInfo&&cfgInfo.config.ui.sort,custom:JSON.stringify((cfgInfo&&cfgInfo.config.ui.customSort)||{}),order:cur()?cur().items.map(g=>g.id).join(","):"",drag:!!drag}),
     box:k=>{const s=slots[sel+k];if(!s||!s.el)return null;const r=s.el.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}},pick:v=>pickSort(0,v),
