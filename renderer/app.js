@@ -643,7 +643,7 @@ function queueCover(s,g,dist){
   // (hitch pass) a real cover far from the selection joins the decode-first queue below (one attach per frame,
   // never mid-slide) instead of decoding in the step that mounted its case; the near cases still load at once.
   // Desktop had the Android queue but only used it for arriving art, so a held scroll decoded a cover per step.
-  if(g.art&&g.art.front){if(dist>2)artSwapQueue(s);else setFront(s,g,g.art.front);return}
+  if(g.art&&g.art.front){if(dist>3)artSwapQueue(s);else setFront(s,g,g.art.front);return}
   if(dist===0){setFront(s,g,Covers.frontAsync(stOf(g),g));return}
   coverQ.push({s,g,dist});coverQ.sort((a,b)=>a.dist-b.dist);
   if(!coverQRunning){coverQRunning=true;requestAnimationFrame(drainCovers)}
@@ -660,21 +660,21 @@ function drainCovers(){
 // attached while the shelf is sliding. Swapping ten covers in one frame was ten decodes, ten face redraws and ten texture
 // uploads at once on the Thor: the "lag when the box art loads in".
 let launchCloud=false; /* (upstream beta.12) a RomM game downloading before it starts */
-const artQ=[];let artBusy=false;
+const artQ=[];let artBusy=0; // decodes in flight (up to 3: one at a time left far cases blank while the queue drained after a scroll)
 function artSwapQueue(s){if(!artQ.includes(s))artQ.push(s);artSwapNext()}
 function artSwapNext(){
-  if(artBusy||!artQ.length)return;
-  if(window.BS_BUSY&&BS_BUSY()){artBusy=true;setTimeout(()=>{artBusy=false;artSwapNext()},300);return}
+  if(artBusy>=3||!artQ.length)return;
+  if(window.BS_BUSY&&BS_BUSY()){if(!artSwapNext.waiting){artSwapNext.waiting=true;setTimeout(()=>{artSwapNext.waiting=false;artSwapNext()},300)}return}
   artQ.sort((a,b)=>Math.abs(a.i-sel)-Math.abs(b.i-sel));const s=artQ.shift(),g=s.g,img=s.img;
   if(!s.el||!img||!g||!g.art||!g.art.front){artSwapNext();return}
-  artBusy=true;const pre=new Image();pre.decoding="async";pre.src=thumb(g.art.front,bh*OS);
+  artBusy++;const pre=new Image();pre.decoding="async";pre.src=thumb(g.art.front,bh*OS);
   const attach=()=>{if(window.BS_BUSY&&BS_BUSY()){setTimeout(attach,300);return}
-    requestAnimationFrame(()=>{if(s.img===img&&s.g===g&&s.el)setFront(s,g,g.art.front);artBusy=false;artSwapNext()})};
+    requestAnimationFrame(()=>{if(s.img===img&&s.g===g&&s.el)setFront(s,g,g.art.front);artBusy--;artSwapNext()})};
   // (0.4.0) decode() settles as a frame is made: on an idle page (no frame asked for: the test meter's loop used to keep
   // frames coming) it could wait for ever and hold the whole queue. One frame is asked for (not a loop), and after 1.5 s
   // the swap goes ahead anyway
   requestAnimationFrame(()=>{});
-  Promise.race([pre.decode?pre.decode():Promise.resolve(),new Promise(r=>setTimeout(r,1500))]).then(attach,attach); // a picture that won't decode: setFront's own fallback (the generated cover) takes over
+  Promise.race([pre.decode?pre.decode():Promise.resolve(),new Promise(r=>setTimeout(r,1500))]).then(attach,attach);artSwapNext(); // fill the other decode slots // a picture that won't decode: setFront's own fallback (the generated cover) takes over
 }
 // The back of the box is only needed once you settle on a game.
 function ensureBack(onlyReal){

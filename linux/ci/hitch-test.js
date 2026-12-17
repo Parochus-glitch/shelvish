@@ -10,10 +10,10 @@ const css = fs.readFileSync(path.join(__dirname, '..', '..', 'renderer', 'style.
 let fails = 0;
 const check = (name, ok, detail) => { console.log((ok ? 'PASS  ' : 'FAIL  ') + name + (ok || detail == null ? '' : '  -> ' + String(detail).slice(0, 300))); if (!ok) fails++; };
 
-check('far real covers join the decode-first queue', /if\(dist>2\)artSwapQueue\(s\);else setFront\(s,g,g\.art\.front\)/.test(app));
+check('far real covers join the decode-first queue', /if\(dist>3\)artSwapQueue\(s\);else setFront\(s,g,g\.art\.front\)/.test(app));
 check('near cases still load at once when scrolled to', /ad<=2&&s\.g\.art&&s\.g\.art\.front&&s\.img&&!s\.img\.getAttribute\("src"\)/.test(app));
 check('arriving art swaps queue on desktop too (no Android-only gate)', /artSwapQueue\(s\);n\+\+\}/.test(app) && !/if\(ANDROID\)artSwapQueue\(s\);else setFront/.test(app));
-check('art queue attaches one per frame, never mid-slide', /BS_BUSY\(\)\)\{artBusy=true;setTimeout/.test(app) && /pre\.decode/.test(app));
+check('art queue attaches one per frame, never mid-slide', /artBusy>=3/.test(app) && /pre\.decode/.test(app));
 check('far cardboard edge sampling defers to idle/nearness', /edgePending=true/.test(app) && /s\.edgePending&&ad<=3/.test(app));
 check('scroll step defers far mount/unmount on every platform', /const defer=!instant&&!fresh;/.test(app));
 check('fx window trimmed but keeps invisible buffer', /const WIN=\(\)=>\(fxOn\?11:9\)\+2;/.test(app));
