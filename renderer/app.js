@@ -477,7 +477,7 @@ const paperOf=os=>window.Inspect3D?Inspect3D.paperOf({sys:os.id,caseColor:os.cas
 // drift past WIN+4 are taken down again, so a 500-game shelf costs the same as a 30-game one.
 const WIN=()=>(fxOn?11:9)+2; // (hitch pass) fx 13->11: at 1080p about 8 cases a side are on screen, so 11 still keeps 3 invisible cases of buffer a side; 4 fewer mounted cases (layers, decodes) than 13, nothing visible changes
 function build(){
-  track.innerHTML="";slots=[];coverQ=[];artQ.length=0; /* queued cover swaps belong to the old shelf's cases (detached now): dropped, as coverQ is; a swap already decoding finishes and finds nothing queued */
+  track.innerHTML="";slots=[];coverQ=[];artQ.length=0;artAttachQ=[]; /* queued cover swaps belong to the old shelf's cases (detached now): dropped, as coverQ is; a swap already decoding finishes and finds nothing queued */
   shelves.forEach(sh=>sh.items.forEach(g=>{if(g.kind==="random"&&(g.revealed||g.pick)){g.revealed=false;g.pick=null;clearTimeout(g.revealT)}}));
   const has=shelves.length>0;$("empty").hidden=has;$("info").hidden=!has;$("hints").hidden=!has;
   if(!has){renderTabs();return}
@@ -485,7 +485,7 @@ function build(){
   slots=cur().items.map((g,i)=>({i,g,el:null,box:null,img:null,glare:null,back:null,drawn:false,backDrawn:false}));
   if(sel>=slots.length)sel=0;
   // no transitions on the brand-new slots for their first two frames: they must appear already in place, not slide in from the middle
-  track.classList.add("fresh");renderTabs();layout(true);requestAnimationFrame(()=>requestAnimationFrame(()=>track.classList.remove("fresh")));
+  track.classList.add("fresh");renderTabs();layout(true);prefetchCovers(0);requestAnimationFrame(()=>requestAnimationFrame(()=>track.classList.remove("fresh")));
   qsPrebuild();
 }
 // The quick menu is built once, in a quiet moment after the shelf first shows, so its first open is as quick as every later
@@ -622,7 +622,7 @@ function place(s,i,win,inv){
   if(s.spinePending&&ad<=3){s.spinePending=false;attachSpine(s.el,s.g)}
   if(s.edgePending&&ad<=3){s.edgePending=false;paintEdge(s.el,s.g,stOf(s.g))} // near now: the deferred edge colour lands before the box is looked at
   if(!s.drawn){s.drawn=true;queueCover(s,s.g,ad)}
-  else if(ad<=2&&s.g.art&&s.g.art.front&&s.img&&!s.img.getAttribute("src"))setFront(s,s.g,s.g.art.front); // scrolled to a case whose queued cover hasn't landed: load it now, not after the queue
+  else if(ad<=3&&s.g.art&&s.g.art.front&&s.img&&!s.img.getAttribute("src"))setFront(s,s.g,s.g.art.front); // scrolled to a case whose queued cover hasn't landed: load it now, not after the queue
   if(d!==0)s.box.style.transform="";
 }
 // Build the missing invisible cases at the ends of the window, and take down the ones left far behind, one case
@@ -646,10 +646,11 @@ function glareAndroid(s,ad,sg,x,ry){
 let coverQ=[],coverQRunning=false;
 function setFront(s,g,url,made){if(url&&url.then){const img=s.img;s.coverP=url;url.then(u=>{if(s.img===img&&s.coverP===url&&u)setFront(s,g,u,made)});return}s.coverP=null;url=made?url:thumb(url,bh*OS);s.img.crossOrigin="anonymous";s.img.decoding="async";s.img.onerror=made?null:()=>{s.img.onerror=null;setFront(s,g,ANDROID&&Covers.frontAsync?Covers.frontAsync(stOf(g),g):Covers.front(stOf(g),g),true)};s.img.src=url} /* (a picture that won't load: the made-up cover is encoded in the worker, not on this thread mid-slide; made: never retried) */
 function queueCover(s,g,dist){
-  // (hitch pass) a real cover far from the selection joins the decode-first queue below (one attach per frame,
-  // never mid-slide) instead of decoding in the step that mounted its case; the near cases still load at once.
+  // (hitch pass) a real cover far from the selection joins the decode-first queue below instead of decoding
+  // in the step that mounted its case; the near cases still load at once, and so does a far case whose cover
+  // was already decoded by the scroll-ahead prefetch (attaching a decoded picture is the cheap part).
   // Desktop had the Android queue but only used it for arriving art, so a held scroll decoded a cover per step.
-  if(g.art&&g.art.front){if(dist>3)artSwapQueue(s);else setFront(s,g,g.art.front);return}
+  if(g.art&&g.art.front){if(dist>3&&!coverReady.has(thumb(g.art.front,bh*OS)))artSwapQueue(s);else setFront(s,g,g.art.front);return}
   if(dist===0){setFront(s,g,Covers.frontAsync(stOf(g),g));return}
   coverQ.push({s,g,dist});coverQ.sort((a,b)=>a.dist-b.dist);
   if(!coverQRunning){coverQRunning=true;requestAnimationFrame(drainCovers)}
@@ -660,27 +661,56 @@ function drainCovers(){
   while(coverQ.length&&performance.now()-t0<4){const {s,g}=coverQ.shift();if(s.el&&s.el.isConnected){setFront(s,g,Covers.frontAsync(stOf(g),g));break}}
   if(coverQ.length)requestAnimationFrame(drainCovers);else coverQRunning=false;
 }
-// Android: covers arriving from the background box art fetch go onto the cases one at a time, nearest the selection first.
-// Each picture is decoded off the main thread before it's attached (so the face is drawn once, with the picture, instead
-// of blank and then again; and never decoded in the middle of a frame), each attach gets a frame of its own, and nothing is
-// attached while the shelf is sliding. Swapping ten covers in one frame was ten decodes, ten face redraws and ten texture
-// uploads at once on the Thor: the "lag when the box art loads in".
+// Covers for far cases (and art arriving from a scan) go onto the cases through this queue: each picture is
+// decoded off the main thread first (so the face is drawn once, with the picture), visible cases before the
+// invisible buffer, the side you're scrolling towards first, and attaches are serialised one per frame so a
+// burst of finished decodes never redraws ten faces at once. It used to also pause for BS_BUSY (1.5 s after
+// any move), which left the right-hand cases blank long after a scroll stopped; the placeholder front now
+// covers the wait, and one pre-decoded attach per frame is cheap enough to run through a slide.
 let launchCloud=false; /* (upstream beta.12) a RomM game downloading before it starts */
-const artQ=[];let artBusy=0; // decodes in flight (up to 3: one at a time left far cases blank while the queue drained after a scroll)
+const artQ=[];let artBusy=0,scrollDir=0; // decodes in flight (up to 6: decoding is off-thread; attaches stay 1/frame)
+const coverReady=new Set(); // thumb URLs already decoded (queue or prefetch): their cases attach at once
+function coverDecoded(u){coverReady.add(u);if(coverReady.size>400)coverReady.delete(coverReady.values().next().value)}
+// visible far cases first (about 8 a side on screen), then the buffer; a half-step towards the scroll direction
+const artPrio=s=>{const d=s.i-sel,ad=Math.abs(d);return (ad>8?100:0)+ad-(scrollDir&&Math.sign(d)===scrollDir?.5:0)};
 function artSwapQueue(s){if(!artQ.includes(s))artQ.push(s);artSwapNext()}
+let artAttachQ=[],artAttachRunning=false;
+function artAttach(s,g,img){artAttachQ.push({s,g,img});
+  if(artAttachRunning)return;artAttachRunning=true;
+  const step=()=>{const a=artAttachQ.shift();if(!a){artAttachRunning=false;return}
+    if(a.s.img===a.img&&a.s.g===a.g&&a.s.el)setFront(a.s,a.g,a.g.art.front);
+    requestAnimationFrame(step)}; // one attach per frame, however many decodes finished together
+  requestAnimationFrame(step)}
 function artSwapNext(){
-  if(artBusy>=3||!artQ.length)return;
-  if(window.BS_BUSY&&BS_BUSY()){if(!artSwapNext.waiting){artSwapNext.waiting=true;setTimeout(()=>{artSwapNext.waiting=false;artSwapNext()},300)}return}
-  artQ.sort((a,b)=>Math.abs(a.i-sel)-Math.abs(b.i-sel));const s=artQ.shift(),g=s.g,img=s.img;
-  if(!s.el||!img||!g||!g.art||!g.art.front){artSwapNext();return}
-  artBusy++;const pre=new Image();pre.decoding="async";pre.src=thumb(g.art.front,bh*OS);
-  const attach=()=>{if(window.BS_BUSY&&BS_BUSY()){setTimeout(attach,300);return}
-    requestAnimationFrame(()=>{if(s.img===img&&s.g===g&&s.el)setFront(s,g,g.art.front);artBusy--;artSwapNext()})};
+  if(artBusy>=6||!artQ.length)return;
+  artQ.sort((a,b)=>artPrio(a)-artPrio(b));const s=artQ.shift(),g=s.g,img=s.img;
+  if(!s.el||!img||!g||!g.art||!g.art.front||Math.abs(s.i-sel)>WIN()+4){artSwapNext();return} // scrolled far past: its placeholder was enough, don't spend a decode
+  artBusy++;const pre=new Image();pre.decoding="async";const u=thumb(g.art.front,bh*OS);pre.src=u;
+  const attach=()=>{coverDecoded(u);artBusy--;artAttach(s,g,img);artSwapNext()};
   // (0.4.0) decode() settles as a frame is made: on an idle page (no frame asked for: the test meter's loop used to keep
   // frames coming) it could wait for ever and hold the whole queue. One frame is asked for (not a loop), and after 1.5 s
   // the swap goes ahead anyway
   requestAnimationFrame(()=>{});
   Promise.race([pre.decode?pre.decode():Promise.resolve(),new Promise(r=>setTimeout(r,1500))]).then(attach,attach);artSwapNext(); // fill the other decode slots // a picture that won't decode: setFront's own fallback (the generated cover) takes over
+}
+// Scroll-ahead prefetch: while you move, decode the covers just past the window in the direction of travel
+// (and both sides when a shelf is built), so cases mount with their picture already decoded and attach at
+// once instead of queueing. Same decode pool discipline: a few in flight, deduped by URL, off the main thread.
+const prefetchQ=[],prefetchSeen=new Set();let prefetchBusy=0;
+function prefetchCovers(dir){
+  const win=WIN(),from=dir>0?4:dir<0?-win-4:-win-2,to=dir>0?win+4:dir<0?-4:win+2;
+  for(let k=from;k<=to;k++){const s=slots[sel+k],g=s&&s.g;if(!g||!g.art||!g.art.front)continue;
+    const u=thumb(g.art.front,bh*OS);if(coverReady.has(u)||prefetchSeen.has(u))continue;
+    prefetchSeen.add(u);if(prefetchSeen.size>600)prefetchSeen.delete(prefetchSeen.values().next().value);
+    prefetchQ.push(u)}
+  prefetchNext();
+}
+function prefetchNext(){
+  while(prefetchBusy<4&&prefetchQ.length){const u=prefetchQ.shift();prefetchBusy++;
+    const im=new Image();im.decoding="async";im.src=u;
+    const done=ok=>{prefetchBusy--;if(ok)coverDecoded(u);prefetchNext()};
+    requestAnimationFrame(()=>{});
+    Promise.race([im.decode?im.decode():Promise.resolve(),new Promise(r=>setTimeout(r,1500))]).then(()=>done(true),()=>done(false))}
 }
 // The back of the box is only needed once you settle on a game.
 function ensureBack(onlyReal){
@@ -990,7 +1020,7 @@ function renderTabs(){
 // moving along the shelf: idle-time jobs (perf.js) hold off until everything has settled (the slide is .55 s, the
 // backdrop's cross-fade ends ~.9 s after the last move) and you've paused a moment
 let shelfMovedAt=-1e9;window.BS_BUSY=()=>performance.now()-shelfMovedAt<1500;window.BS_SLIDING=()=>performance.now()-shelfMovedAt<650; // (upstream beta.12) just the slide itself and a frame or two (Find a game waits it out)
-function go(i){const n=slots.length;i=Math.max(0,Math.min(n-1,i));if(i===sel)return false;shelfMovedAt=performance.now();const dir=i>sel?1:-1;const prev=slots[sel];if(prev)prev.box.classList.remove("free");sel=i;flipped=false;spin=0;spinT=0;cancelAnimationFrame(spinRaf);spinRaf=0;layout();sfx.tick(dir);clearTimeout(go.saveT);go.saveT=setTimeout(save,700);return true} /* the place is written once you stop, not on every step of a held stick (Android first; desktop's localStorage write per step was the same waste) */
+function go(i){const n=slots.length;i=Math.max(0,Math.min(n-1,i));if(i===sel)return false;shelfMovedAt=performance.now();const dir=i>sel?1:-1;const prev=slots[sel];if(prev)prev.box.classList.remove("free");sel=i;flipped=false;spin=0;spinT=0;cancelAnimationFrame(spinRaf);spinRaf=0;scrollDir=dir;layout();prefetchCovers(dir);sfx.tick(dir);clearTimeout(go.saveT);go.saveT=setTimeout(save,700);return true} /* the place is written once you stop, not on every step of a held stick (Android first; desktop's localStorage write per step was the same waste) */
 addEventListener("visibilitychange",()=>{if(document.hidden&&go.saveT){clearTimeout(go.saveT);go.saveT=0;save()}}); // a game launched straight after a step: written as Shelvish goes to the back
 addEventListener("pagehide",()=>{if(go.saveT){clearTimeout(go.saveT);go.saveT=0;save()}});
 const move=d=>{if(mode!=="browse"&&mode!=="details")return;if(!go(sel+d)&&d)bump(d)};
