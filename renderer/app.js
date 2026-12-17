@@ -475,7 +475,7 @@ const paperOf=os=>window.Inspect3D?Inspect3D.paperOf({sys:os.id,caseColor:os.cas
 // Only the cases near the selection exist in the DOM (like the windowed carousels in ES-DE / Big Box): slots[] holds a
 // light record per game and mount() builds a case's elements when it comes within WIN of the selection; cases that
 // drift past WIN+4 are taken down again, so a 500-game shelf costs the same as a 30-game one.
-const WIN=()=>(fxOn?13:9)+2;
+const WIN=()=>(fxOn?11:9)+2; // (hitch pass) fx 13->11: at 1080p about 8 cases a side are on screen, so 11 still keeps 3 invisible cases of buffer a side; 4 fewer mounted cases (layers, decodes) than 13, nothing visible changes
 function build(){
   track.innerHTML="";slots=[];coverQ=[];artQ.length=0; /* queued cover swaps belong to the old shelf's cases (detached now): dropped, as coverQ is; a swap already decoding finishes and finds nothing queued */
   shelves.forEach(sh=>sh.items.forEach(g=>{if(g.kind==="random"&&(g.revealed||g.pick)){g.revealed=false;g.pick=null;clearTimeout(g.revealT)}}));
@@ -575,10 +575,11 @@ function unmount(s){if(!s.el)return;s.img.removeAttribute("src");s.el.remove();O
 const mounted=()=>slots.filter(s=>s.el);
 function layout(instant){
   const fresh=track.classList.contains("fresh"),win=WIN(),inv=(1/OS).toFixed(4);let reflow=false,later=false;
-  // Android: a step along the shelf builds and takes down no cases itself. The two cases just past the visible end (still
+  // A step along the shelf builds and takes down no cases itself. The two cases just past the visible end (still
   // invisible, .far) are built a moment later, one per task after the frame that starts the slide (shelfTidy), so the
   // step's own frame is only class and transform changes. A case that is already in view (a jump, a new shelf) is still built here.
-  const defer=ANDROID&&!instant&&!fresh;
+  // (Android first; hitch pass: desktop mounted/unmounted synchronously in every scroll step, the same hitch on a big library)
+  const defer=!instant&&!fresh;
   slots.forEach((s,i)=>{
     const ad=Math.abs(i-sel);
     if(ad>win+4){if(s.el){if(defer)later=true;else unmount(s)}return}
@@ -615,7 +616,7 @@ function place(s,i,win,inv){
   else if(ad<=2&&s.g.art&&s.g.art.front&&s.img&&!s.img.getAttribute("src"))setFront(s,s.g,s.g.art.front); // scrolled to a case whose queued cover hasn't landed: load it now, not after the queue
   if(d!==0)s.box.style.transform="";
 }
-// Android: build the missing invisible cases at the ends of the window, and take down the ones left far behind, one case
+// Build the missing invisible cases at the ends of the window, and take down the ones left far behind, one case
 // per task, nearest first, each after a frame has been drawn (rAF, then a task): never inside the step that moved the shelf
 function shelfTidySoon(){if(shelfTidy.t)return;shelfTidy.t=requestAnimationFrame(()=>{shelfTidy.t=setTimeout(shelfTidy,0)})}
 function shelfTidy(){
