@@ -61,9 +61,10 @@ try {
   const q4g = path.join(tmp, 'Quiver4g'), apps4g = path.join(tmp, 'QuiverApps4g');
   put(path.join(q4g, 'apps-folder.json'), JSON.stringify({ path: apps4g }));
   put(path.join(q4g, 'installs.json'), JSON.stringify({ 'github:Zelda64Recomp/Zelda64Recomp': { folder: 'Zelda64Recomp', group: 'Ports/N64', executables: ['Zelda64Recompiled.exe'] } }));
-  put(path.join(q4g, 'library.json'), JSON.stringify([{ id: 'github:Zelda64Recomp/Zelda64Recomp' }]));
-  put(path.join(q4g, 'catalog.json'), JSON.stringify({ 'github:Zelda64Recomp/Zelda64Recomp': { id: 'github:Zelda64Recomp/Zelda64Recomp', slug: 'zelda-64-recompiled', name: 'Zelda 64: Recompiled', libraryArt: { capsule: 'https://example.com/z64.jpg' }, tags: ['recomp'] },
-    'github:HarbourMasters/Starship': { id: 'github:HarbourMasters/Starship', slug: 'starship', name: 'Star Fox 64 (Starship)', tags: [] } }));
+  put(path.join(q4g, 'library.json'), JSON.stringify([{ id: 'github:Zelda64Recomp/Zelda64Recomp' }, { id: 'github:Someone/LibraryOnly' }])); // (added to the library, never downloaded: no installs.json entry)
+  put(path.join(q4g, 'catalog.json'), JSON.stringify({ 'github:Zelda64Recomp/Zelda64Recomp': { id: 'github:Zelda64Recomp/Zelda64Recomp', slug: 'zelda-64-recompiled', name: 'Zelda 64: Recompiled', projectType: 'port', games: [{ id: 'mm', slug: 'majoras-mask', title: "The Legend of Zelda: Majora's Mask" }], consoles: ['n64'], libraryArt: { capsule: 'https://example.com/z64.jpg' }, tags: ['recomp'] },
+    'github:HarbourMasters/Starship': { id: 'github:HarbourMasters/Starship', slug: 'starship', name: 'Star Fox 64 (Starship)', projectType: 'port', games: [{ id: 'sf64', slug: 'star-fox-64', title: 'Star Fox 64' }], basedOn: { console: 'n64' }, tags: [] },
+    'github:Someone/LibraryOnly': { id: 'github:Someone/LibraryOnly', slug: 'library-only', name: 'Library Only Game', projectType: 'port', games: [{ id: 'lo', slug: 'lo', title: 'Library Only' }], consoles: ['snes'], tags: [] } }));
   exe(path.join(apps4g, 'Ports', 'N64', 'Zelda64Recomp', 'Zelda64Recompiled.exe'));
   exe(path.join(apps4g, 'Ports', 'N64', 'Starship', 'Starship.exe')); // (installed after installs.json was last read)
   exe(path.join(apps4g, 'Emulators', 'ares', 'ares.exe'));
@@ -86,6 +87,49 @@ try {
   const gm = pc.quiverGames(q3m).filter(x => x.exe.includes(apps3m)), tm = gm.map(x => x.title).sort();
   check('Quiver 3 moved to Quiver 4, Settings on the old folder: the Quiver 4 app has Quiver 4\'s name, not its folder\'s; the Quiver 3 one keeps its own; nothing twice',
     JSON.stringify(tm) === JSON.stringify(['Mario Kart 64 (SpaghettiKart)', 'Ship of Harkinian']), JSON.stringify(gm.map(x => [x.id, x.title])));
+  // (Shelvish, Ports) the catalog names the original game/console for the cover; a library-only game stays off;
+  // emulators stay on Custom, ports go to Ports
+  const z64 = g4g.find(x => x.title === 'Zelda 64: Recompiled'), sf = g4g.find(x => x.title === 'Star Fox 64 (Starship)'), ares = g4g.find(x => x.title === 'ares');
+  check('Ports: a Quiver port carries its original game and console for the cover, and sits on Ports',
+    z64 && z64.artTitle === "The Legend of Zelda: Majora's Mask" && z64.plat === 'n64' && z64.shelf === 'ports' && z64.coverUrl === 'https://example.com/z64.jpg' &&
+    sf && sf.artTitle === 'Star Fox 64' && sf.plat === 'n64' && sf.shelf === 'ports', JSON.stringify(g4g));
+  check('Ports: a game only added to Quiver\'s library (not downloaded) is not on the shelf; an emulator stays off Ports',
+    !t4g.includes('Library Only Game') && ares && ares.shelf !== 'ports', JSON.stringify(g4g.map(x => [x.title, x.shelf])));
+  // (Shelvish) a portable Quiver 4: state in data\ beside the program, Settings pointing at the program folder
+  const qp = path.join(tmp, 'QuiverPortable');
+  put(path.join(qp, 'QuiverLauncher.exe'), 'x'); put(path.join(qp, 'portable.txt'), '');
+  put(path.join(qp, 'data', 'installs.json'), JSON.stringify({ 'github:HarbourMasters/Shipwright': { folder: 'Shipwright', group: 'Ports/N64', executables: ['soh.exe'], version: 'v9.0.0' } }));
+  put(path.join(qp, 'data', 'library.json'), JSON.stringify([{ id: 'github:HarbourMasters/Shipwright' }]));
+  put(path.join(qp, 'data', 'catalog.json'), JSON.stringify({ 'github:HarbourMasters/Shipwright': { id: 'github:HarbourMasters/Shipwright', slug: 'ship-of-harkinian', name: 'Ship of Harkinian', projectType: 'port', games: [{ id: 'oot', slug: 'ocarina', title: 'The Legend of Zelda: Ocarina of Time' }], consoles: ['n64'], tags: [] } }));
+  exe(path.join(qp, 'data', 'apps', 'Ports', 'N64', 'Shipwright', 'soh.exe'));
+  const gp = pc.quiverGames(qp).filter(x => x.exe.includes(qp));
+  check('Ports: a portable Quiver 4 (data\\ beside the program) is found from its program folder',
+    gp.length === 1 && gp[0].title === 'Ship of Harkinian' && gp[0].artTitle === 'The Legend of Zelda: Ocarina of Time' && gp[0].shelf === 'ports', JSON.stringify(gp));
+  // (Shelvish) Settings -> Find: a portable Quiver on an external drive - at a drive root, and nested a
+  // couple of folders down (Games/Launchers/...); the live copy (newest installs.json) wins over a stale one
+  const drvF = path.join(tmp, 'F'), drvG = path.join(tmp, 'G'), drvH = path.join(tmp, 'H');
+  const qRoot = path.join(drvF, 'QuiverLauncher');
+  put(path.join(qRoot, 'QuiverLauncher.exe'), 'x'); put(path.join(qRoot, 'portable.txt'), '');
+  put(path.join(qRoot, 'data', 'installs.json'), '{}'); put(path.join(qRoot, 'data', 'library.json'), '[]');
+  const qNest = path.join(drvG, 'Games', 'Launchers', 'QuiverLauncher-win-Portable');
+  put(path.join(qNest, 'QuiverLauncher.exe'), 'x'); put(path.join(qNest, 'portable.txt'), '');
+  put(path.join(qNest, 'data', 'installs.json'), JSON.stringify({ 'github:HarbourMasters/Shipwright': { folder: 'Shipwright', group: 'Ports/N64', executables: ['soh.exe'] } }));
+  put(path.join(qNest, 'data', 'library.json'), JSON.stringify([{ id: 'github:HarbourMasters/Shipwright' }, { id: 'github:Someone/LibraryOnly' }]));
+  put(path.join(qNest, 'data', 'catalog.json'), JSON.stringify({ 'github:HarbourMasters/Shipwright': { id: 'github:HarbourMasters/Shipwright', name: 'Ship of Harkinian', projectType: 'port', games: [{ title: 'The Legend of Zelda: Ocarina of Time' }], consoles: ['n64'], tags: [] } }));
+  exe(path.join(qNest, 'data', 'apps', 'Ports', 'N64', 'Shipwright', 'soh.exe'));
+  const old = new Date(Date.now() - 864e5 * 30); fs.utimesSync(path.join(qRoot, 'data', 'installs.json'), old, old); // the stale copy
+  fs.mkdirSync(path.join(drvH, 'Games', 'NotQuiver'), { recursive: true }); put(path.join(drvH, 'Games', 'NotQuiver', 'readme.txt'), 'x');
+  const roots = [drvF, drvG, drvH].map(dir => ({ dir, depth: 3 }));
+  check('Find Quiver: a portable copy on an external drive is found, nested or at the root; the live one wins',
+    pc.quiverFind({ roots }) === qNest, pc.quiverFind({ roots }));
+  check('Find Quiver: the found folder reads as before (installed only, library-only stays off)',
+    pc.quiverGames(pc.quiverFind({ roots })).filter(x => x.exe.includes(qNest)).map(x => x.title).join() === 'Ship of Harkinian');
+  check('Find Quiver: no copy anywhere is a clean not-found', pc.quiverFind({ roots: [{ dir: drvH, depth: 3 }] }) === null);
+  // the same search for RecompLauncher, recognised by its installed map in a recomp-named folder
+  const rNest = path.join(drvG, 'Launchers', 'RecompLauncher');
+  put(path.join(rNest, 'library.json'), JSON.stringify({ installed: {} }));
+  check('Find RecompLauncher: a copy on an external drive is found; none is a clean not-found',
+    pc.recompFind({ roots }) === rNest && pc.recompFind({ roots: [{ dir: drvH, depth: 3 }] }) === null, pc.recompFind({ roots }));
 } catch (e) { check('ran without an error', false, e.stack); }
 finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 console.log(fails ? `\n${fails} check(s) failed` : '\nAll checks passed');

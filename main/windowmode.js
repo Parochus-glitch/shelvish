@@ -16,7 +16,7 @@ const { spawn } = require('child_process');
 
 const MODES = ['', 'borderless', 'windowed'];
 const modeOf = (cfg, id) => { const m = cfg && cfg.games && cfg.games[id] && cfg.games[id].window; return MODES.includes(m) ? m : ''; };
-const SOURCES = ['custom', 'quiver', 'gog', 'hoyoplay', 'folder']; // the PC games the shelf starts itself
+const SOURCES = ['custom', 'quiver', 'recomp', 'gog', 'hoyoplay', 'folder']; // the PC games the shelf starts itself
 
 const CSHARP = [
   'using System; using System.Collections.Generic; using System.Diagnostics; using System.Runtime.InteropServices; using System.Threading;',

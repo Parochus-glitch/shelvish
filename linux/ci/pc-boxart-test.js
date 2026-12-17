@@ -18,12 +18,12 @@ const rebrandSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'crates', 'i
 check('PC STYLE has edge: 0 (colored frame completely removed)', /pc:\s*\{[^}]*edge:\s*0\b/.test(appSrc));
 check('Custom PC STYLE has edge: 0', /custom:\s*\{[^}]*edge:\s*0\b/.test(appSrc));
 check('Switch STYLE has wrap: 1', /sw:\s*\{[^}]*wrap:\s*1\b/.test(appSrc));
-check('Switch STYLE has transparent caseColor', /sw:\s*\{[^}]*caseColor:\s*"rgba\(/.test(appSrc));
+check('Switch STYLE has a solid caseColor (no transparency in case styles)', /sw:\s*\{[^}]*caseColor:\s*"#[0-9a-f]{6}"/i.test(appSrc) && !/sw:\s*\{[^}]*caseColor:\s*"rgba\(/.test(appSrc));
 check('Switch 2 STYLE has wrap: 1 and retains red caseColor', /sw2:\s*\{[^}]*wrap:\s*1\b[^}]*caseColor:\s*"#e60012"/.test(appSrc));
 
 // 2. Check stOf logic for PC games
 check('stOf enforces edge: 0 for PC games regardless of boxPlat', /isPcGame\s*=/.test(appSrc) && /edge:\s*0/.test(appSrc));
-check('stOf enforces spineBand PC for PC games regardless of boxPlat', /spineBand:\s*STYLE\.pc\.spineBand/.test(appSrc));
+check('stOf enforces spineBand PC for PC games, PORTS on the Ports shelf, regardless of boxPlat', /spineBand:sh\.id==="ports"\?STYLE\.ports\.spineBand:STYLE\.pc\.spineBand/.test(appSrc));
 
 // 3. Check 3D inspectability for PC games
 check('Details menu allows inspect for isGame (including PC games), as openInspect does', /\$\("dInspect"\)\.hidden\s*=\s*!canInspect\(rawItem\(\)\)/.test(appSrc) && /const canInspect=item=>[^\n]*isGame\(item\)/.test(appSrc));
@@ -41,10 +41,10 @@ check('pccovers.js preserves clean front cover without rebranding', /const\s+fin
 // 6. Check crates/img-tools/src/rebrand.rs writes "PC"
 check('img-tools rebrand renders "PC" text', /render_text_vertical\([^)]*"PC"/.test(rebrandSrc));
 
-// 7. Check Switch transparency and spine frame on shelf
+// 7. Check Switch solid case side and spine frame on shelf
 const styleCss = fs.readFileSync(path.join(__dirname, '..', '..', 'renderer', 'style.css'), 'utf8');
 const setupCss = fs.readFileSync(path.join(__dirname, '..', '..', 'renderer', 'setup.css'), 'utf8');
-check('Switch STYLE has transparent caseSide', /sw:\s*\{[^}]*caseSide:\s*"rgba\(/.test(appSrc));
+check('Switch STYLE has a solid caseSide (no transparency in case styles)', /sw:\s*\{[^}]*caseSide:\s*"#[0-9a-f]{6}"/i.test(appSrc) && !/sw:\s*\{[^}]*caseSide:\s*"rgba\(/.test(appSrc));
 check('Shelf f-left has edge padding for top/bottom spine frame', /\.f-left\{[^}]*padding-top:\s*var\(--edge\)[^}]*padding-bottom:\s*var\(--edge\)/.test(styleCss));
 check('Shelf spine-img respects top and bottom edge inset', /\.f-left\s+\.spine-img[^\{]*\{[^}]*top:\s*var\(--edge\)[^}]*bottom:\s*var\(--edge\)/.test(setupCss));
 

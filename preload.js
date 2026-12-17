@@ -58,6 +58,7 @@ const api = {
   launchSteam: appid => call('launch:steam', { appid }),
   launchPc: id => call('launch:pc', { id }), // (beta.4) Epic, Quiver and hand-added games, by id
   findQuiver: () => call('pc:findQuiver'),
+  findRecomp: () => call('pc:findRecomp'),
   pcStatus: () => call('pc:status'),
   // (Linux) Settings → PC games: Wine / Proton and the Epic account (main/linuxpc.js); games named by Epic's app name only
   pcLinux: () => call('pc:linux'),
