@@ -512,6 +512,18 @@ function consoleBoxes(title, region) {
 function consoleBox(title, region) {
   return consoleBoxes(title, region)[0] || null;
 }
+// (Shelvish, Ports) a port/recomp's cover is its original game's box, on its original console: the front scan
+// LaunchBox has for that title on that platform (from the index already built, never a download of the index)
+function originalBox(title, plat, region) {
+  const idx = readyIndex(), platform = LAUNCHBOX[plat];
+  if (!idx || !title || !platform) return null;
+  const list = idx.games[platform]; if (!list || !list.length) return null;
+  const fronts = g => ((idx.images && idx.images[g.id]) || []).filter(i => i.type === 'Box - Front');
+  const hit = matchName(list, title, g => fronts(g).length); if (!hit) return null;
+  const f = pickImages(fronts(hit), 'Box - Front', region)[0]; if (!f) return null;
+  const all = (idx.images && idx.images[hit.id]) || [], one = type => { const x = pickImages(all, type, region)[0]; return x ? LB_IMG + encodeURI(x.file) : ''; };
+  return { plat, platform, name: hit.name, url: LB_IMG + encodeURI(f.file), back: one('Box - Back'), spine: one('Box - Spine') };
+}
 function pickImages(imgs, type, region) {
   const c = (imgs || []).filter(i => i.type === type && i.file);
   const pref = /Back/.test(type) ? BACK_PREF : REGION_PREF;
@@ -904,6 +916,6 @@ function hasInfo() { return idxStamp() > 0; } // cheap: never parses the index j
 
 // the index, built (downloaded) if it has to be: Art Studio's "build the LaunchBox index" button
 async function buildIndex(progress) { if (lbOverride) return true; await launchboxIndex(progress || (() => {})); return true; }
-module.exports = { _setIndex: x => { lbOverride = x; }, _fetchInto: (...a) => fetchInto(...a), _fullDrives: () => [...fullDrives], LAUNCHBOX, PC_BOX_PLATS, consoleBox, consoleBoxes, setArtName, artGame, artMatches, init, matchTitle, matchName, lookupNames, sgMatch, setSpineCutter, setCartMaker, makeCart, CART_SYS, discId, downloadCovers, coverage, cancel, pause, isPaused, isImageBuf, HD_MIN, gameInfo, flushInfoCache, hasInfo, invalidateInfo, norm, launchboxMatch, libretroMatch, pickImages,
+module.exports = { _setIndex: x => { lbOverride = x; }, _fetchInto: (...a) => fetchInto(...a), _fullDrives: () => [...fullDrives], LAUNCHBOX, PC_BOX_PLATS, consoleBox, consoleBoxes, originalBox, setArtName, artGame, artMatches, init, matchTitle, matchName, lookupNames, sgMatch, setSpineCutter, setCartMaker, makeCart, CART_SYS, discId, downloadCovers, coverage, cancel, pause, isPaused, isImageBuf, HD_MIN, gameInfo, flushInfoCache, hasInfo, invalidateInfo, norm, launchboxMatch, libretroMatch, pickImages,
   // Art Studio (main/artstudio.js) reuses these rather than keeping its own copies
   candidates, libretroAll, libretroIndex, readyIndex, indexState, buildIndex, refreshIndex, cancelRefresh, indexInfo, edition, lbRegion, lrRegion, tdbRegion, download, downloadEx, sizeOf, artFile, isLow, placeArt, setOnPlaced, replacedFor, cutSpine, cutBack, canCut: () => !!spineCutter, pool, KINDS, ART_EXT, REPLACED };

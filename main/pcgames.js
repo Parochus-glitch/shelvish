@@ -1,13 +1,19 @@
 // Based on Boxshelf by sassiestrhihno (https://github.com/sassiestrhihno/boxshelf-source, GPL-3.0): most of this file is Boxshelf's
 // main/pcgames.js; modified for Shelvish (see the git history).
-// PC games beyond Steam (beta.4): the Epic Games Launcher's installs (on the PC shelf), and on the Custom shelf the apps
-// Quiver Launcher installed (recomps, ports; Quiver 3, portable or installed, and Quiver 4) plus any program added by hand
-// in Settings → Custom games. Each game is { id, source, title, exe | uri, icon?, appid? }: the screen only ever names a
+// PC games beyond Steam (beta.4): the Epic Games Launcher's installs (on the PC shelf), on the Ports shelf the games
+// Quiver Launcher and RecompLauncher installed (recomps, ports; Quiver 3, portable or installed, and Quiver 4), and on
+// the Custom shelf any program added by hand in Settings → Custom games (Shelvish: Ports is its own shelf, Larry). Each game is { id, source, title, exe | uri, icon?, appid? }: the screen only ever names a
 // game by id, and main starts it from this list (never a path the screen sends).
 //   - Epic: its manifests (ProgramData\Epic\EpicGamesLauncher\Data\Manifests\*.item); started through the launcher's own
 //     link, so its sign-in, cloud saves and overlay work as usual.
 //   - Quiver 3 keeps apps.json + settings.json beside its program (portable) and the games in Apps\<folder>; Quiver 4
-//     keeps library.json / installs.json / apps-folder.json in %APPDATA%\com.quiverlauncher.app. Read only, never written.
+//     keeps library.json (added to the library) / installs.json (actually downloaded) / catalog.json (its cached
+//     catalog: the original game and console each port is of) / apps-folder.json in %APPDATA%\com.quiverlauncher.app,
+//     or in a data\ folder beside a portable QuiverLauncher.exe (portable.txt), or where QUIVER_DATA points.
+//   - RecompLauncher keeps library.json in %APPDATA%\com.recomplauncher.app: its installed map is both the library
+//     and the installed list (no added-but-not-downloaded state), each record naming its folder and program; the
+//     cached catalog (cache\pc-catalog.json) names the original game (apps[].game) and console (apps[].origin).
+//     Read only, never written. (Formats from the launchers' public source, checked 2026-12-16.)
 //   - Covers: an Epic game's title is matched once to a Steam app (the store's search) and Steam's own art is used
 //     (steamart.js); only while box art downloads are on. Quiver's and hand-added games aren't matched (a recomp often
 //     shares its name with an unrelated Steam game) and keep Shelvish's made-up case, as does a title with no match.
@@ -20,6 +26,9 @@ let log = () => {}, dataDir = '';
 const isFile = p => { try { return fs.statSync(p).isFile(); } catch { return false; } };
 const isDir = p => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
 const readJson = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, '')); } catch { return null; } };
+// an original console's name as a launcher's catalog gives it -> Shelvish's shelf id for it (for the original box art)
+const PLAT = { n64: 'n64', snes: 'snes', nes: 'nes', gb: 'gb', gbc: 'gbc', gba: 'gba', nds: 'nds', ds: 'nds', '3ds': 'n3ds', n3ds: 'n3ds', gc: 'gc', gamecube: 'gc', wii: 'wii', wiiu: 'wiiu', switch: 'sw', sw: 'sw', ps1: 'psx', psx: 'psx', ps2: 'ps2', ps3: 'ps3', ps4: 'ps4', ps5: 'ps5', psp: 'psp', psvita: 'psvita', vita: 'psvita', dc: 'dreamcast', dreamcast: 'dreamcast', saturn: 'saturn', genesis: 'megadrive', megadrive: 'megadrive', mastersystem: 'mastersystem', gamegear: 'gamegear', segacd: 'segacd', '32x': 'sega32x', sega32x: 'sega32x', xbox: 'xbox', x360: 'x360', arcade: 'arcade', pcengine: 'pcengine', neogeo: 'neogeo' };
+const platOf = v => PLAT[String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '')] || '';
 const slug = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'game';
 
 function init(dir, logger) { dataDir = dir; if (logger) log = logger; }
@@ -269,25 +278,54 @@ function mainExe(dir, depth = 2) {
 // chosen in Settings (a portable copy can be anywhere)
 function quiverStd() {
   const A = process.env.APPDATA || '', L = process.env.LOCALAPPDATA || '';
-  return [path.join(A, 'com.quiverlauncher.app'), path.join(L, 'com.quiverlauncher.app'), path.join(A, 'QuiverLauncher'), path.join(L, 'QuiverLauncher'), path.join(L, 'QuiverLauncher', 'current')].filter(Boolean);
+  return [process.env.QUIVER_DATA || '', path.join(A, 'com.quiverlauncher.app'), path.join(L, 'com.quiverlauncher.app'), path.join(A, 'QuiverLauncher'), path.join(L, 'QuiverLauncher'), path.join(L, 'QuiverLauncher', 'current')].filter(Boolean);
 }
 const isQuiver = d => isFile(path.join(d, 'apps.json')) || isFile(path.join(d, 'installs.json'));
-function quiverRoots(chosen) { const r = []; if (chosen) { r.push(chosen); r.push(path.dirname(chosen)); } for (const d of quiverStd()) r.push(d); return [...new Set(r.map(p => path.resolve(p)))].filter(isQuiver); }
-// Settings → Find Quiver: a portable copy unzipped into Downloads, the Desktop, Documents or a games folder (four
-// folders deep at most; folders that can't hold it are skipped)
-function quiverFind() {
+// (Shelvish) a portable Quiver 4 keeps its state in data\ beside the program: the chosen folder, its data\
+// folder, and its parent (Settings may point at either) are all tried
+function quiverRoots(chosen) { const r = []; if (chosen) { r.push(chosen); r.push(path.join(chosen, 'data')); r.push(path.dirname(chosen)); r.push(path.join(path.dirname(chosen), 'data')); } for (const d of quiverStd()) r.push(d); return [...new Set(r.map(p => path.resolve(p)))].filter(isQuiver); }
+// Settings → Find (Shelvish): a portable copy unzipped anywhere — Downloads/Desktop/Documents, a games
+// folder, or an external drive (Larry's Quiver lives on one, same layout, any drive letter). Breadth-first
+// so a shallow copy wins over a deep one: home folders four deep, every drive root (C:–Z: that exists,
+// removable included) three deep — F:\Games\Launchers\QuiverLauncher is found, a full-disk crawl never
+// happens. Bounded by folders looked in and by time; folders that can't hold it are skipped, likely names
+// (quiver/recomp/launcher/games/…) are looked in first. Several copies: the one whose state file was
+// touched most recently (the live install, not a stale unzip) is the one returned.
+const FIND_SKIP = /^(node_modules|\$recycle\.bin|windows|appdata|system volume information|steamapps|\.git|cache|temp|program files( \(x86\))?|programdata|recovery)$/i;
+const FIND_FIRST = /quiver|recomp|launcher|games?|apps|portable|emulat|ports?|decomp/i;
+function findStarts() {
   const H = process.env.USERPROFILE || '', L = process.env.LOCALAPPDATA || '';
-  const starts = [path.join(H, 'Downloads'), path.join(H, 'Desktop'), path.join(H, 'Documents'), path.join(H, 'OneDrive', 'Desktop'), path.join(H, 'OneDrive', 'Documents'), path.join(L, 'Programs'), 'C:\\Games', 'D:\\Games', 'D:\\', 'E:\\'];
-  const SKIP = /^(node_modules|\$recycle\.bin|windows|appdata|system volume information|steamapps|\.git|cache|temp)$/i;
-  let found = null, seen = 0;
-  const walk = (d, left) => {
-    if (found || ++seen > 20000) return;
-    let ents = []; try { ents = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
-    if (ents.some(e => e.isFile() && /^quiverlauncher(\.desktop)?\.exe$/i.test(e.name)) && isQuiver(d)) { found = d; return; }
-    if (left > 0) for (const e of ents) if (e.isDirectory() && !SKIP.test(e.name)) walk(path.join(d, e.name), left - 1);
-  };
-  for (const s of starts) { if (found) break; if (isDir(s)) walk(s, 4); }
-  return found;
+  const starts = [path.join(H, 'Downloads'), path.join(H, 'Desktop'), path.join(H, 'Documents'), path.join(H, 'OneDrive', 'Desktop'), path.join(H, 'OneDrive', 'Documents'), path.join(L, 'Programs')].filter(s => s && isDir(s)).map(dir => ({ dir, depth: 4 }));
+  if (process.platform === 'win32') for (let c = 67; c <= 90; c++) { const r = String.fromCharCode(c) + ':\\'; if (isDir(r)) starts.push({ dir: r, depth: 3 }); }
+  return starts;
+}
+// isIt(dir, fileNames) -> state-file path if dir is the launcher's folder, else ''; opts: { roots, maxMs, maxDirs } (tests)
+function findLauncher(isIt, opts = {}) {
+  const deadline = Date.now() + (opts.maxMs || 15000), maxDirs = opts.maxDirs || 30000;
+  const queue = (opts.roots || findStarts()).map(r => typeof r === 'string' ? { dir: r, depth: 3 } : r).filter(r => r.dir && isDir(r.dir));
+  const seenDirs = new Set(), found = [];
+  let seen = 0;
+  while (queue.length && seen < maxDirs && Date.now() < deadline) {
+    const { dir: d, depth: left } = queue.shift();
+    const key = path.resolve(d).toLowerCase(); if (seenDirs.has(key)) continue; seenDirs.add(key); seen++;
+    let ents = []; try { ents = fs.readdirSync(d, { withFileTypes: true }); } catch { continue; }
+    const state = isIt(d, ents.filter(e => e.isFile()).map(e => e.name));
+    if (state) { let mt = 0; try { mt = fs.statSync(state).mtimeMs; } catch {} found.push({ dir: d, mt }); continue; } // never descend into the launcher's own games
+    if (left > 0) {
+      const kids = ents.filter(e => e.isDirectory() && !FIND_SKIP.test(e.name));
+      kids.sort((a, b) => (FIND_FIRST.test(b.name) ? 1 : 0) - (FIND_FIRST.test(a.name) ? 1 : 0));
+      for (const e of kids) queue.push({ dir: path.join(d, e.name), depth: left - 1 });
+    }
+  }
+  found.sort((a, b) => b.mt - a.mt);
+  return found.length ? found[0].dir : null;
+}
+function quiverFind(opts) {
+  return findLauncher((d, files) => {
+    if (!files.some(f => /^quiverlauncher(\.desktop)?\.exe$/i.test(f))) return '';
+    for (const r of [path.join(d, 'data'), d]) for (const f of ['installs.json', 'apps.json']) if (isFile(path.join(r, f))) return path.join(r, f);
+    return '';
+  }, opts);
 }
 function quiver3(root) {
   const j = readJson(path.join(root, 'apps.json')), s = readJson(path.join(root, 'settings.json')) || {};
@@ -302,7 +340,7 @@ function quiver3(root) {
     if (!dir || !isDir(dir)) continue; // listed but not installed
     const exe = mainExe(dir); if (!exe) continue;
     const own = names[a.repository] || names[folder] || names[a.name];
-    out.push({ key: a.repository || folder, title: String(own || a.name || a.project || folder).trim(), exe, icon: typeof a.appIconUrl === 'string' && /^https:\/\//.test(a.appIconUrl) ? a.appIconUrl : '', tags: Array.isArray(a.tags) ? a.tags.map(String) : [] });
+    out.push({ key: a.repository || folder, title: String(own || a.name || a.project || folder).trim(), exe, icon: typeof a.appIconUrl === 'string' && /^https:\/\//.test(a.appIconUrl) ? a.appIconUrl : '', tags: Array.isArray(a.tags) ? a.tags.map(String) : [], shelf: 'ports', artTitle: String(a.name || '').trim() });
   }
   return out;
 }
@@ -314,6 +352,11 @@ function quiverCatalog(root) {
   for (const e of L.slice(0, 20000)) if (e && typeof e === 'object' && typeof e.id === 'string' && typeof e.name === 'string' && e.name.trim()) out[e.id] = e;
   return out;
 }
+// (Shelvish) a catalog entry's original game: games[].title and its console (consoles / basedOn), for the
+// Ports shelf's cover (the original game's box). Emulators and tools aren't ports: they stay on Custom
+const catOrig = e => { const g = e && Array.isArray(e.games) ? e.games.find(x => x && typeof x.title === 'string' && x.title.trim()) : null;
+  const plat = platOf(e && e.basedOn && e.basedOn.console) || platOf(e && Array.isArray(e.consoles) ? e.consoles[0] : '') || platOf(g && Array.isArray(g.originalSystems) ? g.originalSystems[0] : '');
+  return { artTitle: g ? g.title.trim() : '', plat, shelf: e && (e.projectType === 'emulator' || e.projectType === 'tool') ? '' : 'ports' }; };
 const catIcon = e => { const a = e && e.libraryArt && typeof e.libraryArt === 'object' ? e.libraryArt : {}; const u = a.capsule || e.artwork || ''; return typeof u === 'string' && /^https:\/\//.test(u) ? u : ''; };
 function quiver4(root) {
   const inst = readJson(path.join(root, 'installs.json')), lib = readJson(path.join(root, 'library.json'));
@@ -334,7 +377,7 @@ function quiver4(root) {
     if (!exe || !/\.exe$/i.test(exe)) continue;
     const it = byId.get(String(id)) || {}, ov = it.overrides || {}, ce = cat[String(id)] || {}; // (issue 16: the catalog's name, as Quiver shows it)
     const title = String(ov.name || (it.custom && it.custom.name) || (it.local && it.local.name) || ce.name || it.slug || ce.slug || i.folder || path.basename(path.dirname(exe))).trim();
-    out.push({ key: String(id), title, exe, icon: typeof ov.cover === 'string' && /^https:\/\//.test(ov.cover) ? ov.cover : catIcon(ce), tags: Array.isArray(ce.tags) ? ce.tags.map(String).slice(0, 20) : [] });
+    const orig = catOrig(ce); out.push({ key: String(id), title, exe, icon: typeof ov.cover === 'string' && /^https:\/\//.test(ov.cover) ? ov.cover : catIcon(ce), coverUrl: catIcon(ce), tags: Array.isArray(ce.tags) ? ce.tags.map(String).slice(0, 20) : [], ...orig, shelf: /^(emulators|tools)$/i.test(grp[0] || '') ? '' : orig.shelf });
   }
   return out;
 }
@@ -365,7 +408,7 @@ function quiverNames(root) {
     for (const k of [a.folderName, a.project, repo.split('/').pop(), a.name]) put(k, v);
   }
   // (issue 16) Quiver 4's catalog: by its slug, its name and the id's last part ("github:owner/repo" → repo)
-  for (const e of Object.values(quiverCatalog(root))) { const v = { title: e.name.trim(), icon: catIcon(e), tags: Array.isArray(e.tags) ? e.tags.map(String).slice(0, 20) : [] }; for (const k of [e.slug, e.id.split(/[:/]/).pop(), e.name]) put(k, v); }
+  for (const e of Object.values(quiverCatalog(root))) { const v = { title: e.name.trim(), icon: catIcon(e), coverUrl: catIcon(e), tags: Array.isArray(e.tags) ? e.tags.map(String).slice(0, 20) : [], ...catOrig(e) }; for (const k of [e.slug, e.id.split(/[:/]/).pop(), e.name]) put(k, v); }
   const lib = readJson(path.join(root, 'library.json')), items = Array.isArray(lib) ? lib : lib && Array.isArray(lib.items) ? lib.items : lib && typeof lib === 'object' ? Object.values(lib) : [];
   for (const it of items.slice(0, 5000)) {
     if (!it || typeof it !== 'object') continue; const ov = it.overrides || {};
@@ -383,21 +426,21 @@ function quiverAppDirs(appsDir, grouped) {
   const out = [];
   for (const d of kids(appsDir).slice(0, 2000)) {
     const n = path.basename(d);
-    if (grouped && Q_PORTS.test(n)) { for (const c of kids(d).slice(0, 200)) out.push(...kids(c).slice(0, 2000)); }
-    else if (grouped && Q_GROUP.test(n)) out.push(...kids(d).slice(0, 2000));
-    else out.push(d);
+    if (grouped && Q_PORTS.test(n)) { for (const c of kids(d).slice(0, 200)) for (const a of kids(c).slice(0, 2000)) out.push({ dir: a, group: path.basename(c) }); }
+    else if (grouped && Q_GROUP.test(n)) for (const a of kids(d).slice(0, 2000)) out.push({ dir: a, group: n });
+    else out.push({ dir: d, group: '' });
   }
   return out.slice(0, 5000);
 }
 function quiverLoose(appsDir, listed, names, grouped) {
   const inside = listed.map(e => path.resolve(e).toLowerCase()), out = [];
-  for (const d of quiverAppDirs(appsDir, grouped)) {
+  for (const { dir: d, group } of quiverAppDirs(appsDir, grouped)) {
     const e = { name: path.basename(d) };
     const dir = path.resolve(d), pre = dir.toLowerCase() + path.sep;
     if (inside.some(x => x.startsWith(pre))) continue;
     const exe = mainExe(dir); if (!exe) continue;
     const hit = names && (names.get(qKey(e.name)) || names.get(qBare(e.name))); // (the id stays the folder's: a game already on the shelf keeps its settings)
-    out.push({ key: e.name, title: hit ? hit.title : e.name.replace(/[_.]+/g, ' ').replace(/\s+/g, ' ').trim() || titleFromExe(exe), exe, icon: hit ? hit.icon : '', tags: hit ? hit.tags : [] });
+    out.push({ key: e.name, title: hit ? hit.title : e.name.replace(/[_.]+/g, ' ').replace(/\s+/g, ' ').trim() || titleFromExe(exe), exe, icon: hit ? hit.icon : '', coverUrl: hit ? hit.coverUrl || '' : '', tags: hit ? hit.tags : [], artTitle: hit ? hit.artTitle || '' : '', plat: (hit && hit.plat) || platOf(group), shelf: /^(emulators|tools)$/i.test(group) ? '' : (hit && hit.shelf) || 'ports' });
   }
   return out;
 }
@@ -422,6 +465,55 @@ function quiverGames(chosen) {
       if (loose.length) log('Quiver: ' + loose.length + ' app(s) in its apps folder that its list doesn\'t show'); loose.forEach(add); } catch (e) { log('Quiver apps folder', e.message); }
   }
   return out;
+}
+
+
+// ---------- RecompLauncher (Shelvish) ----------
+// library.json in %APPDATA%\com.recomplauncher.app (its Tauri id; a chosen folder, or its data\ folder, too):
+// the installed map is the library and the installed list in one (no added-but-not-downloaded state), each record
+// naming its folder (path, usually under C:\Recomp Library) and its program (exe, relative to path). The cached
+// catalog (cache\pc-catalog.json) names the original game (apps[].game) and console (apps[].origin) for the cover.
+function recompStd() {
+  const A = process.env.APPDATA || '', L = process.env.LOCALAPPDATA || '';
+  return [path.join(A, 'com.recomplauncher.app'), path.join(L, 'com.recomplauncher.app')].filter(Boolean);
+}
+const isRecomp = d => { const j = readJson(path.join(d, 'library.json')); return !!(j && typeof j === 'object' && j.installed && typeof j.installed === 'object'); };
+function recompRoots(chosen) { const r = []; if (chosen) { r.push(chosen); r.push(path.join(chosen, 'data')); r.push(path.dirname(chosen)); } for (const d of recompStd()) r.push(d); return [...new Set(r.map(p => path.resolve(p)))].filter(isRecomp); }
+// Settings → Find RecompLauncher: the same search as Quiver's (a portable/external copy), recognised by a
+// library.json with an installed map in a recomp-named folder (or beside a recomp-named program)
+function recompFind(opts) {
+  return findLauncher((d, files) => {
+    if (!/recomp/i.test(path.basename(d)) && !files.some(f => /recomp.*\.exe$/i.test(f))) return '';
+    for (const r of [d, path.join(d, 'data')]) if (isRecomp(r)) return path.join(r, 'library.json');
+    return '';
+  }, opts);
+}
+function recompCatalog(root) {
+  const c = readJson(path.join(root, 'cache', 'pc-catalog.json')) || readJson(path.join(root, 'pc-catalog.json')) || {};
+  const apps = new Map(), titles = new Map();
+  for (const a of (Array.isArray(c.apps) ? c.apps : []).slice(0, 20000)) if (a && a.id) apps.set(String(a.id), a);
+  for (const t of (Array.isArray(c.titles) ? c.titles : []).slice(0, 20000)) if (t && t.id) titles.set(String(t.id), t);
+  return { apps, titles };
+}
+function recompGames(chosen) {
+  const out = [], seen = new Set();
+  for (const root of recompRoots(chosen)) {
+    const lib = readJson(path.join(root, 'library.json')) || {}, cat = recompCatalog(root);
+    for (const [id, i] of Object.entries(lib.installed || {}).slice(0, 2000)) {
+      if (!i || typeof i !== 'object') continue;
+      const dir = typeof i.path === 'string' ? i.path : '';
+      let exe = typeof i.exe === 'string' && i.exe ? (path.isAbsolute(i.exe) ? i.exe : path.join(dir, i.exe)) : '';
+      if ((!exe || !isFile(exe)) && dir && isDir(dir)) exe = mainExe(dir) || '';
+      if (!exe || !/\.exe$/i.test(exe) || !isFile(exe)) continue; // listed but its program isn't there: not downloaded (or moved)
+      const a = cat.apps.get(String(id)) || {}, t = a.title ? cat.titles.get(String(a.title)) : null;
+      const title = String(i.name || a.name || id).trim();
+      const artTitle = String(a.game || (t && t.name) || i.game || '').trim();
+      const gid = 'recomp-' + slug(id); if (seen.has(gid) || seen.has(exe.toLowerCase())) continue; seen.add(gid); seen.add(exe.toLowerCase());
+      const cover = [a.cover, a.hero, a.icon].find(u => typeof u === 'string' && /^https:\/\//.test(u)) || '';
+      out.push({ id: gid, source: 'recomp', key: String(id), title, exe, dir, icon: cover, coverUrl: cover, tags: Array.isArray(a.tags) ? a.tags.map(String).slice(0, 20) : [], artTitle, plat: platOf(a.origin), shelf: 'ports' });
+    }
+  }
+  return out.sort((a, b) => a.title.localeCompare(b.title));
 }
 
 // ---------- games added by hand (cfg.pc.custom: [{ id, title, exe, args }]) ----------
@@ -499,5 +591,5 @@ async function steamSearch(term, exact) {
   const want = norm(t); return items.filter(x => norm(x.name) === want).slice(0, 3);
 }
 
-module.exports = { init, epicGames, quiverGames, quiverFind, quiverRoots, customGames, titleFromExe, mainExe, remember, byId, all, steamIdOf, matchSteam, steamSearch, EPIC_DIR,
+module.exports = { init, epicGames, quiverGames, quiverFind, quiverRoots, recompGames, recompFind, recompRoots, customGames, titleFromExe, mainExe, remember, byId, all, steamIdOf, matchSteam, steamSearch, EPIC_DIR,
   storeGames, storeApps, isShellApp, gogGames, ubisoftGames, eaGames, xboxGames, hoyoGames, hoyoFromTree, HOYO, parseReg, xboxRoots, eaFromDirs, xboxScan, publisherId, _xboxIo: xboxIo, _xboxReset: () => { xboxFam = null; } };
