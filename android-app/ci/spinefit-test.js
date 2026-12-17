@@ -118,6 +118,11 @@ server.listen(0, async () => {
       shapes.jpN64.ratio > 0.65 && shapes.jpN64.ratio < 0.8 && shapes.jpN64.hRel > 1.3 &&
       shapes.jpN64List.ratio === shapes.jpN64.ratio && shapes.usN64.ratio > 1.3 && shapes.usN64.hRel === 1,
       JSON.stringify(shapes));
+    // Shelvish: PS1/Dreamcast jewel fronts are square (the 120x120mm insert), so square cover art
+    // isn't cropped top and bottom the way the whole-case 1.136 ratio cropped it
+    const jewel = await page.evaluate(() => ({ psx: Shelf._caseOf('psx'), dc: Shelf._caseOf('dreamcast'), sat: Shelf._caseOf('saturn') }));
+    check('PS1 and Dreamcast jewel fronts are square, matching their cover inserts (no crop); Saturn longbox unchanged',
+      jewel.psx.ratio === 1 && jewel.dc.ratio === 1 && jewel.sat.ratio < 0.8, JSON.stringify(jewel));
     const src = fs.readFileSync(path.join(WWW, 'inspect3d.js'), 'utf8');
     check('Inspect: the modelled cases\' booklet clips are clear plastic, not solid blocks over the booklet', /\/Clip\/\.test\(n\.name \|\| ''\)\) \{ n\.material = clear;/.test(src) && /opacity: \.28/.test(src));
     check('Inspect: a disc game in the card case doesn\'t show that case\'s booklet under its disc', /if \(disc && names\.includes\('Booklet'\)\) \{ n\.visible = false;/.test(src));
