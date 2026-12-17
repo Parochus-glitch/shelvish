@@ -510,8 +510,9 @@ function mount(s){
   if(g.romm&&g.romm.cloud)slot.classList.add("cloud"); /* (upstream beta.12) a RomM game not on this device yet: Play downloads it */
   slot.querySelectorAll(".spine-band").forEach(band=>{band.style.background=os.spineBand.bg;band.style.color=os.spineBand.fg;band.textContent=g.kind==="emulator"?"EMU":g.kind==="setup"?"ADD":os.spineBand.label});
   slot.querySelectorAll(".spine-title").forEach(t=>t.textContent=g.title);
-  // (beta.10) Android: the spine's small copy sized like the front's (thumb), not the 1024 px display copy, on every case made
-  if(g.art&&g.art.spine){const su=ANDROID?thumb(g.art.spine,bh*OS):g.art.spine;slot.querySelectorAll(".f-left").forEach(face=>{const sp=new Image();sp.className="spine-img";sp.alt="";sp.draggable=false;sp.decoding="async";sp.src=su;sp.onerror=()=>sp.remove();face.appendChild(sp)})}
+  // the spine's small copy sized like the front's (thumb), not the full-size picture, on every case made
+  // (Android first; desktop too — a shelf of full-size spines was decoding far more than the strip shows)
+  if(g.art&&g.art.spine){const su=thumb(g.art.spine,bh*OS);slot.querySelectorAll(".f-left").forEach(face=>{const sp=new Image();sp.className="spine-img";sp.alt="";sp.draggable=false;sp.decoding="async";sp.src=su;sp.onerror=()=>sp.remove();face.appendChild(sp)})}
   paintEdge(slot,g,os); // cardboard boxes: the right side wears the front cover's right-edge colour
   slot.style.setProperty("--glow",hsl(g.hue,90,62));
   if(isGame(g)){
@@ -669,7 +670,8 @@ function ensureBack(onlyReal){
   const g=curGame(),img=new Image();img.alt="";img.draggable=false;img.decoding="async";img.onerror=()=>{img.onerror=null;img.src=Covers.back(stOf(g),g,infoRows(g).slice(0,5),g.info&&g.info.overview)};
   // (beta.9) a made-up back not ready yet: its JPEG is encoded in the worker and the picture goes in a moment later
   // (the flip never waits for it; prepBack usually made it while you were resting on the game)
-  if((g.art&&g.art.back)||!Covers.backAsync||Covers.hasBack(stOf(g),g))img.src=backUrl(g);
+  if(g.art&&g.art.back)img.src=thumb(g.art.back,bh*OS); /* the back at the size it's drawn, like the front (Inspect still asks full-size) */
+  else if(!Covers.backAsync||Covers.hasBack(stOf(g),g))img.src=backUrl(g);
   else Covers.backAsync(stOf(g),g,infoRows(g).slice(0,5),g.info&&g.info.overview).then(u=>{if(u&&!img.src)img.src=u}).catch(()=>{img.src=backUrl(g)});
   s.back.appendChild(img);
 }
@@ -967,8 +969,9 @@ function renderTabs(){
 // moving along the shelf: idle-time jobs (perf.js) hold off until everything has settled (the slide is .55 s, the
 // backdrop's cross-fade ends ~.9 s after the last move) and you've paused a moment
 let shelfMovedAt=-1e9;window.BS_BUSY=()=>performance.now()-shelfMovedAt<1500;window.BS_SLIDING=()=>performance.now()-shelfMovedAt<650; // (upstream beta.12) just the slide itself and a frame or two (Find a game waits it out)
-function go(i){const n=slots.length;i=Math.max(0,Math.min(n-1,i));if(i===sel)return false;shelfMovedAt=performance.now();const dir=i>sel?1:-1;const prev=slots[sel];if(prev)prev.box.classList.remove("free");sel=i;flipped=false;spin=0;spinT=0;cancelAnimationFrame(spinRaf);spinRaf=0;layout();sfx.tick(dir);if(ANDROID){clearTimeout(go.saveT);go.saveT=setTimeout(save,700)}else save();return true} /* Android: the place is written once you stop, not on every step of a held stick */
-if(ANDROID)addEventListener("visibilitychange",()=>{if(document.hidden&&go.saveT){clearTimeout(go.saveT);go.saveT=0;save()}}); // a game launched straight after a step: written as Shelvish goes to the back
+function go(i){const n=slots.length;i=Math.max(0,Math.min(n-1,i));if(i===sel)return false;shelfMovedAt=performance.now();const dir=i>sel?1:-1;const prev=slots[sel];if(prev)prev.box.classList.remove("free");sel=i;flipped=false;spin=0;spinT=0;cancelAnimationFrame(spinRaf);spinRaf=0;layout();sfx.tick(dir);clearTimeout(go.saveT);go.saveT=setTimeout(save,700);return true} /* the place is written once you stop, not on every step of a held stick (Android first; desktop's localStorage write per step was the same waste) */
+addEventListener("visibilitychange",()=>{if(document.hidden&&go.saveT){clearTimeout(go.saveT);go.saveT=0;save()}}); // a game launched straight after a step: written as Shelvish goes to the back
+addEventListener("pagehide",()=>{if(go.saveT){clearTimeout(go.saveT);go.saveT=0;save()}});
 const move=d=>{if(mode!=="browse"&&mode!=="details")return;if(!go(sel+d)&&d)bump(d)};
 function bump(d){const s=slots[sel];if(!s)return;s.box.style.transform=`translateX(${d*10}px) rotateY(${(flipped?180:0)+spin}deg)`;setTimeout(applyRotation,120)} /* +spin: a box turned to its spine stays turned during the nudge */
 const skip=d=>{if(mode==="browse")go(sel+d*5)};
@@ -2934,7 +2937,7 @@ function reveal(tile,tileG,pk,on){
   tile.el.querySelectorAll(".spine-title").forEach(t=>t.textContent=g.title);
   tile.el.querySelectorAll(".spine-band").forEach(b=>{b.style.background=style.spineBand.bg;b.style.color=style.spineBand.fg;b.textContent=style.spineBand.label});
   tile.el.querySelectorAll(".spine-img").forEach(x=>x.remove());
-  if(on&&g.art&&g.art.spine)tile.el.querySelectorAll(".f-left").forEach(face=>{const sp=new Image();sp.className="spine-img";sp.alt="";sp.draggable=false;sp.src=g.art.spine;sp.onerror=()=>sp.remove();face.appendChild(sp)});
+  if(on&&g.art&&g.art.spine)tile.el.querySelectorAll(".f-left").forEach(face=>{const sp=new Image();sp.className="spine-img";sp.alt="";sp.draggable=false;sp.src=thumb(g.art.spine,bh*OS);sp.onerror=()=>sp.remove();face.appendChild(sp)});
   {tile.el.style.removeProperty("--edge-color");delete tile.el.dataset.edgeFor;tile.el.classList.remove("cardbox");if(on)paintEdge(tile.el,g,style)}
   tile.back.innerHTML="";tile.backDrawn=false;if(rawItem()===tileG)ensureBack(); // draw the back right away so a flip is never blank
   updateInfo();
@@ -4976,7 +4979,7 @@ window.Shelf={
   // the cases in view swap their cover in place, nothing is rebuilt; cases not built yet pick it up when they are
   artUpdated:ids=>{const want=new Set((ids||[]).map(String));let n=0;for(const s of slots){if(!s.el||!s.g||!want.has(String(s.g.id)))continue;const g=s.g;
     // a spine that arrived after the case was made (Android's full box art, or one picked in Art Studio): onto its left side as mount() puts it
-    if(g.art&&g.art.spine){const su=ANDROID?thumb(g.art.spine,bh*OS):g.art.spine,have=s.el.querySelectorAll(".spine-img");if(have.length)have.forEach(sp=>{if(sp.getAttribute("src")!==su)sp.src=su});
+    if(g.art&&g.art.spine){const su=thumb(g.art.spine,bh*OS),have=s.el.querySelectorAll(".spine-img");if(have.length)have.forEach(sp=>{if(sp.getAttribute("src")!==su)sp.src=su});
       else s.el.querySelectorAll(".f-left").forEach(face=>{const sp=new Image();sp.className="spine-img";sp.alt="";sp.draggable=false;sp.decoding="async";sp.src=su;sp.onerror=()=>sp.remove();face.appendChild(sp)})}
     if(!s.img||!(g.art&&g.art.front))continue;paintEdge(s.el,g,stOf(g));if(ANDROID)artSwapQueue(s);else setFront(s,g,g.art.front);n++} /* Android: decoded first, one swap per frame, never mid-slide */
     // a case still waiting for its generated cover would otherwise paint that over the real picture a moment later
