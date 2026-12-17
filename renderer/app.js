@@ -58,13 +58,22 @@ const HEX6=/^#[0-9a-f]{6}$/i,darker=(h,k)=>"#"+[1,3,5].map(i=>Math.round(parseIn
 function boxTint(g,base){const pc=cfgInfo&&cfgInfo.config&&cfgInfo.config.pc;if(!pc||!g||g.artFrom!=="console"||!g.boxPlat)return base;
   const per=pc.boxColors&&pc.boxColors[g.boxPlat==="xboxone"?"xone":g.boxPlat],c=HEX6.test(per||"")?per:HEX6.test(pc.boxColor||"")?pc.boxColor:"";
   return c?{...base,caseColor:c,caseSide:darker(c,.72)}:base}
+// (Shelvish) a Japan cartridge's box can stand the other way up: a Super Famicom box is a tall
+// portrait box (~10.5 x 19 x 3 cm, ratio .55, about 1.5x as tall as the US landscape box), and a
+// Japanese N64 box is upright too (~13.5 x 19 x 3.5 cm, ratio .71, about 1.4x taller than wide where
+// the US box is 1.4x wider than tall), not the sideways US one. The filename says so ("(Japan)", or
+// a region list starting "(Japan, …)"), so that game's box takes the portrait shape on the same
+// shelf. hRel: its height against the shelf's box height; depth is thickness/width as everywhere,
+// so the spine stays about as thick as its neighbours'.
+const JP_PORTRAIT={snes:{ratio:.55,hRel:1.52,depth:.44},n64:{ratio:.71,hRel:1.45,depth:.39}};
+const regionBox=(g,base,sysId)=>{const o=JP_PORTRAIT[sysId];return o&&g&&/\(japan(?:\s*,|\))/i.test(String(g.file||""))?{...base,...o}:base};
 const stOf=g=>{
   const sh=shelfFor(g)||{};
   const base=(g&&g.artFrom==='console'&&g.boxPlat&&STYLE[g.boxPlat])||STYLE[sh.id]||STYLE.media;
   if(isPcGame(g)){
     return boxTint(g,{...base,edge:0,spineBand:STYLE.pc.spineBand});
   }
-  return base;
+  return regionBox(g,base,(g&&g.boxPlat)||sh.id);
 };
 let allShelves=[];
 // Android (the Thor's small screen): the console bar only lists shelves that have games (plus Home and Apps), with short
@@ -483,9 +492,9 @@ function mount(s){
       <div class="face f-left"><div class="spine-band"></div><div class="spine-title"></div></div><div class="face f-right"></div> <!-- the opening side: solid case colour, no spine (the spine is only on the left, as on a retail box) --><div class="face bev bev-fl"></div><div class="face bev bev-fr"></div><div class="face bev bev-bl"></div><div class="face bev bev-br"></div></div>`;
   const os=stOf(g);
   const gScale=(cfgInfo&&cfgInfo.config&&cfgInfo.config.ui&&cfgInfo.config.ui.gameScale&&cfgInfo.config.ui.gameScale[g.id])||1;
-  if(os!==sh||gScale!==1){
-    const b=boxShape(os,(shelfFor(g)||{}).id),size=f=>`calc(var(--ch) * ${f*gScale})`;
-    [["--bw",os.ratio],["--bh",1],["--bd",b.depth],["--edge",b.edge],["--edge-in",b.edgeIn],["--rc",b.rc],["--re",b.re]].forEach(([k,f])=>slot.style.setProperty(k,size(f)));
+  if(os!==sh||gScale!==1||os.hRel){
+    const b=boxShape(os,(shelfFor(g)||{}).id),size=f=>`calc(var(--ch) * ${f*gScale})`,hRel=os.hRel||1; // hRel: a taller box than the shelf's (a Japan SNES box among US ones)
+    [["--bw",os.ratio*hRel],["--bh",hRel],["--bd",b.depth],["--edge",b.edge],["--edge-in",b.edgeIn],["--rc",b.rc],["--re",b.re]].forEach(([k,f])=>slot.style.setProperty(k,size(f)));
     if(os!==sh){
       slot.style.setProperty("--case",os.caseColor);slot.style.setProperty("--case-side",os.caseSide);slot.style.setProperty("--spine-ink",os.spineInk);slot.style.setProperty("--paper",paperOf(os));
     }
@@ -4911,6 +4920,7 @@ window.Shelf={
   // a PC game in a console box: the case colours the shelf gives it (android-app/ci/boxcolor-test.js)
   _boxStyle:plat=>{const b=stOf({kind:"steam",artFrom:"console",boxPlat:plat});return {case:b.caseColor,side:b.caseSide}},
   _caseOf:id=>{const os=STYLE[id];return os?{ratio:os.ratio,h:os.h||1,...boxShape(os,id)}:null}, // (tests: a console's box proportions as the shelf draws them)
+  _regionBox:(sysId,file)=>{const os=regionBox({file},STYLE[sysId],sysId);return os?{ratio:os.ratio,hRel:os.hRel||1,depth:os.depth}:null}, // (tests: a Japan cartridge's portrait box)
   _edge:{dominantColor,isCardBox,isCardId:id=>isCardBox(STYLE[id]),paint:(el,url)=>paintEdge(el,{id:"edge-test",art:{front:url}},STYLE.n64)}, // (tests: the cardboard right-side colour sampler)
   // manual sorting test hooks (android-app/ci/sortdrag-test.js)
   _sort:{state:()=>({sel,sort:sortBy,cfg:cfgInfo&&cfgInfo.config.ui.sort,custom:JSON.stringify((cfgInfo&&cfgInfo.config.ui.customSort)||{}),order:cur()?cur().items.map(g=>g.id).join(","):"",drag:!!drag}),

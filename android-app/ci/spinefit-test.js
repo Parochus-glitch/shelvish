@@ -107,6 +107,17 @@ server.listen(0, async () => {
       const cs = getComputedStyle(sl); return { prop: cs.transitionProperty, dur: cs.transitionDuration, fn: cs.transitionTimingFunction }; });
     check('switching cases eases (transform transition with a gentle curve)',
       ease && /transform/.test(ease.prop) && parseFloat(ease.dur) >= 0.3 && /cubic-bezier\(0\.25, 0\.75, 0\.2, 1\)/.test(ease.fn), JSON.stringify(ease));
+    // Shelvish: a Japan SNES/N64 cartridge's box stands portrait (Super Famicom / Japanese N64), a US one landscape
+    const shapes = await page.evaluate(() => ({ jp: Shelf._regionBox('snes', 'Chrono Trigger (Japan).sfc'),
+      jpList: Shelf._regionBox('snes', 'Game (Japan, USA).sfc'), us: Shelf._regionBox('snes', 'Chrono Trigger (USA).sfc'),
+      jpN64: Shelf._regionBox('n64', 'Game (Japan).z64'), jpN64List: Shelf._regionBox('n64', 'Game (Japan, USA).z64'),
+      usN64: Shelf._regionBox('n64', 'Game (USA).z64') }));
+    check('Japan SNES and N64 boxes are portrait and taller; US boxes landscape',
+      shapes.jp.ratio < 0.6 && shapes.jp.hRel > 1.4 && shapes.jpList.ratio === shapes.jp.ratio &&
+      shapes.us.ratio > 1.3 && shapes.us.hRel === 1 &&
+      shapes.jpN64.ratio > 0.65 && shapes.jpN64.ratio < 0.8 && shapes.jpN64.hRel > 1.3 &&
+      shapes.jpN64List.ratio === shapes.jpN64.ratio && shapes.usN64.ratio > 1.3 && shapes.usN64.hRel === 1,
+      JSON.stringify(shapes));
     const src = fs.readFileSync(path.join(WWW, 'inspect3d.js'), 'utf8');
     check('Inspect: the modelled cases\' booklet clips are clear plastic, not solid blocks over the booklet', /\/Clip\/\.test\(n\.name \|\| ''\)\) \{ n\.material = clear;/.test(src) && /opacity: \.28/.test(src));
     check('Inspect: a disc game in the card case doesn\'t show that case\'s booklet under its disc', /if \(disc && names\.includes\('Booklet'\)\) \{ n\.visible = false;/.test(src));
