@@ -495,7 +495,7 @@ function qsPrebuild(){if(qsPrebuild.done||!window.requestIdleCallback)return;qsP
 function attachSpine(slot,g){const su=thumb(g.art.spine,bh*OS);slot.querySelectorAll(".f-left").forEach(face=>{const sp=new Image();sp.className="spine-img";sp.alt="";sp.draggable=false;sp.decoding="async";sp.src=su;sp.onerror=()=>sp.remove();face.appendChild(sp)})}
 function mount(s){
   const g=s.g,i=s.i,sh=st();const slot=document.createElement("div");slot.className="slot";
-  slot.innerHTML=`<div class="box"><div class="face f-front"><img alt="" draggable="false" decoding="async" crossorigin="anonymous"><div class="dim"></div><div class="glare"></div><div class="sheen"></div></div><div class="face f-back"></div>
+  slot.innerHTML=`<div class="box"><div class="face f-front"><div class="cover-ph" aria-hidden="true"><span class="cover-ph-sys"></span><span class="cover-ph-title"></span></div><img alt="" draggable="false" decoding="async" crossorigin="anonymous"><div class="dim"></div><div class="glare"></div><div class="sheen"></div></div><div class="face f-back"></div>
       <div class="face f-left"><div class="spine-band"></div><div class="spine-title"></div></div><div class="face f-right"></div> <!-- the opening side: solid case colour, no spine (the spine is only on the left, as on a retail box) --><div class="face bev bev-fl"></div><div class="face bev bev-fr"></div><div class="face bev bev-bl"></div><div class="face bev bev-br"></div></div>`;
   const os=stOf(g);
   const gScale=(cfgInfo&&cfgInfo.config&&cfgInfo.config.ui&&cfgInfo.config.ui.gameScale&&cfgInfo.config.ui.gameScale[g.id])||1;
@@ -511,6 +511,12 @@ function mount(s){
   if(g.romm&&g.romm.cloud)slot.classList.add("cloud"); /* (upstream beta.12) a RomM game not on this device yet: Play downloads it */
   slot.querySelectorAll(".spine-band").forEach(band=>{band.style.background=os.spineBand.bg;band.style.color=os.spineBand.fg;band.textContent=g.kind==="emulator"?"EMU":g.kind==="setup"?"ADD":os.spineBand.label});
   slot.querySelectorAll(".spine-title").forEach(t=>t.textContent=g.title);
+  // the filled front under the cover picture (style.css .cover-ph): the game's hue, system and title, so a
+  // case whose cover is still queued/decoding never sits blank; .filled drops it once the picture loads
+  {const ph=slot.querySelector(".cover-ph");ph.style.setProperty("--ph-hue",String(g.hue==null?220:g.hue));
+   ph.querySelector(".cover-ph-sys").textContent=(os.band&&os.band.label)||os.spineBand.label||"";
+   ph.querySelector(".cover-ph-title").textContent=g.title||"";
+   slot.querySelector(".f-front img").addEventListener("load",()=>slot.classList.add("filled"))}
   // the spine's small copy sized like the front's (thumb), not the full-size picture, on every case made
   // (Android first; desktop too — a shelf of full-size spines was decoding far more than the strip shows)
   // (hitch pass) a far case's spine picture waits until it nears (place()): one less decode per mounted case
