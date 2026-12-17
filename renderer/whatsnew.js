@@ -8,6 +8,28 @@
 //   sections: [{ h, items: [[headline, more]] }] }; newest first.
 window.BS_WHATSNEW = [
   {
+    version: '1.14.1.0', android: '1.14.1.0', date: '2026-12-17', title: "Japan boxes refined, Ports names cleaned up, menus decluttered, less hitching",
+    highlights: [
+      "Japan portrait and jewel-case shapes now apply only to sole-(Japan) releases; (Japan, USA) keeps the US box",
+      "Quiver and RecompLauncher games with machine-formatted names read properly on the Ports shelf, with the right box art",
+      "Menus decluttered, scanning faster, and the shelf hitches less while covers arrive"
+    ],
+    platforms: [
+      "All platforms: Windows portable, Linux AppImage and Android builds. Ports detection is a Windows feature (Quiver and RecompLauncher are Windows launchers)."
+    ],
+    sections: [
+      { h: "Changed", items: [
+        ["Japan shapes only for sole-(Japan)", "SNES and N64 portrait boxes now apply only when (Japan) is the sole region in the filename; a (Japan, USA) release keeps the landscape US box. Japanese Saturn and Sega CD (Mega CD) releases with sole (Japan) now sit in square jewel cases like PlayStation and Dreamcast, instead of the tall US longbox and clamshell; multi-region releases keep those."],
+        ["Ports names read like games", "Quiver and RecompLauncher entries with machine-formatted names (BreathOfTheWild-BotWRecompiledWindows and the like) are cleaned up for display \u2014 Breath of the Wild \u2014 and matched to their catalog entry and original box art. Names already written for people are left exactly as they are."],
+        ["Menus decluttered", "The quick menu opens on the game's actions instead of Volume, is regrouped, and gains a Rescan games row. Custom and Ports wording in Settings now says what actually goes where, Display settings are ordered with Theme, size, scale and Clock first, and dead buttons are gone. No feature was removed."]
+      ] },
+      { h: "Fixed", items: [
+        ["Faster, steadier scanning", "Quiver's catalog is parsed once and cached, so rescans are much quicker, and changing an unrelated setting no longer throws away the scanner cache. Art downloads have size caps and timeouts, and if the drive holding Quiver or RecompLauncher is missing at startup, Shelvish retries every minute so the Ports shelf fills in when the drive appears."],
+        ["Less hitching on the shelf", "Far covers, spines and edge-colour sampling now load through a decode-first queue instead of all landing in the scroll step, arriving art no longer swaps every cover in a single frame, and far cases mount and unmount after the slide rather than during it. Nothing looks different at rest."]
+      ] }
+    ]
+  },
+  {
     version: '1.14.0.0', android: '1.14.0.0', date: '2026-12-16', title: "A Ports shelf for Quiver and RecompLauncher, Japan boxes stand tall, square PS1 covers",
     highlights: [
       "New Ports shelf: Quiver Launcher and RecompLauncher games you've actually downloaded, wearing their original game's box art",
