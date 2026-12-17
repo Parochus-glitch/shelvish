@@ -25,8 +25,8 @@ const STYLE={
   psp:{id:"psp",rc:0.055,re:0.24,hue:235,ratio:0.589,depth:0.14,edge:.03,caseColor:"#101014",caseSide:"#07070a",spineInk:"#e8e8f0",band:{bg:"#0a0a0d",fg:"#ffffff",label:"PSP"},spineBand:{bg:"#0a0a0d",fg:"#ffffff",label:"PSP"},tint:["#4a4f63","#0b0c12"],glow:"#cfd6ff"},
   n3ds:{id:"n3ds",rc:0.05,re:0.24,hue:352,ratio:1.127,depth:0.1,h:.64,edge:.03,caseColor:"#f4f4f6",caseSide:"#dcdde2",spineInk:"#3a3d45",band:{bg:"#ffffff",fg:"#d40f2a",label:"NINTENDO 3DS"},spineBand:{bg:"#ffffff",fg:"#d40f2a",label:"3DS"},tint:["#c0182e","#3a0710"],glow:"#ff7a8a"},
   pc:{id:"pc",rc:0.02,re:0.16,hue:207,ratio:.667,depth:.07,edge:0,caseColor:"#1b1f27",caseSide:"#11141a",spineInk:"#dfe8f3",band:null,spineBand:{bg:"#11141a",fg:"#8fb4d9",label:"PC"},tint:["#1d4a6e","#0a121c"],glow:"#8fc3ff"},
-  // (beta.4) Custom: PC ports, recomps and games added by hand (Quiver's too); the PC case in a warm tint
-  custom:{id:"custom",rc:0.02,re:0.16,hue:28,ratio:.667,depth:.07,edge:0,caseColor:"#211b17",caseSide:"#15110e",spineInk:"#f3e6da",band:null,spineBand:{bg:"#15110e",fg:"#e0a878",label:"PC"},tint:["#6e3f1d","#1c120a"],glow:"#ffbf8a"},
+  // (beta.4) Custom: games added by hand (Quiver/RecompLauncher games live on Ports); the PC case in a warm tint
+  custom:{id:"custom",rc:0.02,re:0.16,hue:28,ratio:.667,depth:.07,edge:0,caseColor:"#211b17",caseSide:"#15110e",spineInk:"#f3e6da",band:null,spineBand:{bg:"#15110e",fg:"#e0a878",label:"CUSTOM"},tint:["#6e3f1d","#1c120a"],glow:"#ffbf8a"},
   // (Shelvish) Ports: Quiver Launcher / RecompLauncher recomps and PC ports, in their original game's box where
   // that was found (boxPlat), else this teal PC case with a PORTS spine
   ports:{id:"ports",rc:0.02,re:0.16,hue:174,ratio:.667,depth:.07,edge:0,caseColor:"#14201e",caseSide:"#0c1514",spineInk:"#dff3ee",band:null,spineBand:{bg:"#0c1514",fg:"#5fd8c4",label:"PORTS"},tint:["#14524a","#061512"],glow:"#5fd8c4"},
@@ -55,7 +55,7 @@ const cur=()=>shelves[sysIdx];
 const st=()=>STYLE[(cur()||{}).id]||STYLE.media; // no shelves yet (empty library): the neutral look, never a TypeError
 const isPcGame=g=>!!(g&&(g.kind==="steam"||(shelfFor(g)&&(shelfFor(g).id==="pc"||shelfFor(g).id==="custom"||shelfFor(g).id==="ports"))));
 const shelfFor=g=>(g&&g._shelf!=null&&allShelves[g._shelf])||cur();
-// (Shelvish, discussion 15) Settings → PC games → Console box color: a PC game in its console box takes the colour
+// (Shelvish, discussion 15) Settings → PC games → Console box colour: a PC game in its console box takes the colour
 // chosen for that console, else the one for every PC game, else the console's own; the case's sides a shade darker
 const HEX6=/^#[0-9a-f]{6}$/i,darker=(h,k)=>"#"+[1,3,5].map(i=>Math.round(parseInt(h.slice(i,i+2),16)*k).toString(16).padStart(2,"0")).join("");
 function boxTint(g,base){const pc=cfgInfo&&cfgInfo.config&&cfgInfo.config.pc;if(!pc||!g||g.artFrom!=="console"||!g.boxPlat)return base;
@@ -155,7 +155,7 @@ function isFav(g){if(!g)return false;const src=cfgInfo&&cfgInfo.config.ui.favori
    games that pass the filter, in the chosen order. groupOf() names the section a game sits in, for L1/R1 jumps, the
    jump flash and the museum's brass divider tabs. */
 const SORTS=[["az","A–Z"],["year","Release year"],["recent","Last played"],["most","Most played"],["rating","Rating"],["genre","Genre"],["custom","Custom"]];
-const FILTERS=[["all","All games"],["fav","Favorites"],["played","Played"],["unplayed","Not played yet"]];
+const FILTERS=[["all","All games"],["fav","Favourites"],["played","Played"],["unplayed","Not played yet"]];
 const SORT_WORD={az:"",year:"by year",recent:"by last played",most:"by play time",rating:"by rating",genre:"by genre",custom:"custom order"};
 let sortBy="az",filterBy="all";
 const yearOf=g=>{const i=g.info||{};const y=String(i.release||i.year||"").slice(0,4);return /^\d{4}$/.test(y)?+y:null};
@@ -254,7 +254,6 @@ function sortStep(d){const list=spRow===0?SORTS:filterList(),curV=spRow===0?sort
 function openSort(){if(sysBusy()||(mode!=="browse"&&mode!=="details"))return;closeDetails(true);mode="sort";spRow=0;renderSort();$("sortPanel").classList.add("on");$("sortPanel").setAttribute("aria-hidden","false");sfx.flip()}
 function closeSort(){if(mode!=="sort")return;mode="browse";$("sortPanel").classList.remove("on");$("sortPanel").setAttribute("aria-hidden","true");sfx.back()}
 function sortKey(k){if(k==="ArrowLeft")sortStep(-1);else if(k==="ArrowRight")sortStep(1);else if(k==="ArrowUp"||k==="ArrowDown"){spRow=1-spRow;play_("tick",{dir:k==="ArrowDown"?1:-1});renderSort()}else if(k==="Escape"||k==="Enter"||k==="Backspace"||k==="g"||k==="G")closeSort();else if(k==="z"||k==="Z"||k==="c"||k==="C"){closeSort();letter(k.toLowerCase()==="c"?1:-1)}else return false;return true}
-$("sortBtn").addEventListener("click",()=>mode==="sort"?closeSort():(setInput("pointer"),openSort()));
 $("sortPanel").addEventListener("click",e=>{if(e.target===$("sortPanel"))closeSort()});
 
 /* volume beside the clock: the icon mutes, the slider sets the level; - / = on the keyboard nudge it */
@@ -305,7 +304,7 @@ function buildHome(){
   shelves=[...topShelves,...cols,...list];
   const i=shelves.indexOf(keep);sysIdx=i>=0?i:Math.min(sysIdx,Math.max(0,shelves.length-1));
 }
-function homeLine(g){const h=HIST[g.id];const parts=[shelfFor(g).name];if(h&&h.count)parts.push("played "+fmtDay(h.last/1000));if(isFav(g))parts.push("♥ Favorite");return parts}
+function homeLine(g){const h=HIST[g.id];const parts=[shelfFor(g).name];if(h&&h.count)parts.push("played "+fmtDay(h.last/1000));if(isFav(g))parts.push("♥ Favourite");return parts}
 async function toggleFav(){
   if((mode!=="browse"&&mode!=="details")||sysBusy())return; // the Home shelf appearing mid-switch would shift the shelves
   const g=curGame();if(!g||!isGame(g)||!cfgInfo)return;
@@ -1159,7 +1158,7 @@ function fillDetails(){
   {const b=$("dChooseManual");if(b){b.hidden=!(g.kind==="rom"&&api.manualStudio&&g.file);b.textContent=hasManual(g)?"Choose manual…":"Find a manual…";b.title=!hasManual(g)&&g.manualMiss?`Shelvish looked online on ${new Date(g.manualMiss).toLocaleDateString()} and found no manual for this game. Search or add one here.`:""}}
   {const b=$("dGameEmu");if(b){const own=g.kind==="rom"?gameEmu(g):"";b.hidden=!(g.kind==="rom"&&api.gameEmulator);b.textContent=own?(emuLabel(own).length>16?emuLabel(own).slice(0,15)+"…":emuLabel(own)):"Emulator";b.title=own?`Runs in ${own} (just this game). Press to change.`:`Runs in the shelf's ${s.emulatorName||"emulator"}. Press to pick a different build for just this game.`;b.classList.toggle("own",!!own)}}
   {const b1=$("dMoveEarlier"),b2=$("dMoveLater");if(b1&&b2){const ok=cur()&&cur().kind!=="home"&&isGame(g);b1.hidden=!ok;b2.hidden=!ok;}}
-  {const bs=$("dBoxSize");if(bs){const ok=isGame(g);bs.hidden=!ok;if(ok){const sc=(cfgInfo&&cfgInfo.config.ui.gameScale&&cfgInfo.config.ui.gameScale[g.id])||1;bs.textContent=`Box size: ${Math.round(sc*100)}%`}}}
+  {const bs=$("dBoxSize");if(bs){const ok=isGame(g);bs.hidden=!ok;if(ok){const sc=(cfgInfo&&cfgInfo.config.ui.gameScale&&cfgInfo.config.ui.gameScale[g.id])||1;bs.textContent=`Box scale: ${Math.round(sc*100)}%`}}}
   if(DV2)dvFill(g); // (upstream beta.12) the sections only the Windows Details has: Your play, Status, Favourite, Your copy, the placard
   renderHints(); // Y's prompt follows this game's trailer / achievements row (updateInfo drew the bar before this fill)
   pvSchedule(); // (beta.7) its video preview, after a rest
@@ -2541,7 +2540,7 @@ function renderCustomize(){
 }
 /* ---------- The quick menu (☰ / Start) ----------
    A glass panel from the right, the same one Details uses, with the shelf stepping aside the same way. On top, the game
-   you're on (Favorite · Details · Box art · Hide); then one list where a white pill (the console tabs' pill, turned on
+   you're on (Favourite · Details · Box art · Hide); then one list where a white pill (the console tabs' pill, turned on
    its side) glides to the row you're on. Volume changes right in its row (← →); Customize, Sort & filter, Trophies and
    Power open in place (A / →) into lines of chips like the Sort panel's. Theme and Background preview live as you move
    over them: A keeps one, B puts back what you had. Restart PC and Shut down are held to confirm. */
@@ -2561,7 +2560,6 @@ const EPDL=(()=>{let list=[];const live=()=>list.filter(i=>["queued","installing
 const QM_MUSIC=[["drift","Drift"],["night","Night"],["glow","Glow"],...(api&&api.musicList?[["own","Your music"]]:[]),["off","Off"]];
 const QM_MVOL=[["0.2","Quiet"],["0.4","Soft"],["0.7","Full"]];
 const qsMvolNow=()=>{const v=mmVol();return QM_MVOL.reduce((a,b)=>Math.abs(+b[0]-v)<Math.abs(+a[0]-v)?b:a)[0]};
-const QM_BGS=[["blur","Soft blur"],["art","Game artwork"]]; // (1.76: no longer a quick-menu line: Artwork and Blur are themes)
 const QM_BOOTS=[["chime","Chime"],["crystal","Crystal"],["pulse","Pulse"],["horizon","Horizon"],["keys","Keys"]];
 const QM_INTROS=[["ripple","Ripple"],["fade","Fade"],["off","Off"]];
 const QS_I={
@@ -2577,6 +2575,7 @@ const QS_I={
   museum:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9l9-5 9 5M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/></svg>',
   gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>',
   power:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v8M6.3 6.3a8 8 0 1 0 11.4 0"/></svg>',
+  refresh:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v4h-4"/></svg>',
   cube:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>'
 };
 // "PS2 · Built-in 3D · Wordmark": what this shelf has of its own (Customize's rows, in a few words)
@@ -2610,7 +2609,8 @@ function qsRows(){const ui=qsUi(),r=qsAch(),g=qsGame(),out=[];
   if(window.BS_FIND)out.push({id:"find",icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>',lbl:"Find a game",val:()=>"Search every shelf",go:1});
   // Android: the Art Studio one press away (the quick menu needs a shortcut); Windows keeps its Box art button only
   if(ANDROID&&g&&g.kind==="rom"&&g.file&&api.artStudio)out.push({id:"studio",icon:QS_I.image,lbl:"Art Studio",val:()=>(shelfFor(g).name||"This console")+" · every game",go:1});
-  out.push({id:"vol",icon:QS_I.vol,lbl:"Volume"});
+  out.push({id:"mus",icon:QS_I.museum,lbl:"Museum",val:()=>"Magazines & TV",go:1});
+  out.push({id:"sort",icon:QS_I.sort,lbl:"Sort & filter",val:()=>qsName(SORTS,sortBy)+(filterBy!=="all"?" · "+filterName(filterBy):""),lines:()=>[{k:"sort",l:"Sort by",opts:SORTS,cur:sortBy},{k:"filter",l:"Show",opts:filterList(),cur:filterBy}]});
   out.push({id:"cust",icon:QS_I.brush,lbl:"Customize",val:()=>`${qsName(QM_THEMES,qsThemeNow())} · ${qsSndNow(ui)==="off"?"Sounds off":qsName(QM_SOUNDS,qsSndNow(ui))}`,lines:()=>[
     {k:"theme",l:"Theme",sw:1,opts:QM_THEMES,cur:qsThemeNow()},{k:"snd",l:"Sounds",opts:QM_SOUNDS,cur:qsSndNow(ui)},
     ...(qsSndNow(ui)==="melody"&&window.Sound&&Sound.song?[{k:"song",l:"Song",opts:[["next",`${(Sound.song()||{}).name||"This song"} · Next ›`]]}]:[]),
@@ -2618,10 +2618,10 @@ function qsRows(){const ui=qsUi(),r=qsAch(),g=qsGame(),out=[];
     {k:"boot",l:"Boot sound",opts:QM_BOOTS,cur:ui.bootSound||"chime"},{k:"intro",l:"Startup",opts:QM_INTROS,cur:introStyle()}]});
   // the shelf's own look (its logo, 3D console, boot video): straight into Customize on this shelf (it replaced the link that sat at the foot of Customize's chips)
   out.push({id:"cz3d",icon:QS_I.cube,lbl:"3D & logos",val:qsCzVal,go:1});
-  out.push({id:"sort",icon:QS_I.sort,lbl:"Sort & filter",val:()=>qsName(SORTS,sortBy)+(filterBy!=="all"?" · "+filterName(filterBy):""),lines:()=>[{k:"sort",l:"Sort by",opts:SORTS,cur:sortBy},{k:"filter",l:"Show",opts:filterList(),cur:filterBy}]});
   out.push({id:"ach",icon:QS_I.trophy,lbl:"Trophies",val:()=>!RA.on?"Not connected":r&&r.total?`${r.earned} / ${r.total}`+(RA.profile?` · ${RA.profile.points.toLocaleString()} pts`:""):RA.profile?`${RA.profile.points.toLocaleString()} points`:"",
     lines:()=>!RA.on?[{k:"note",note:"Sign in once and Shelvish tracks every unlock."},{k:"go",opts:[["rasetup","Connect RetroAchievements ›"]],big:1}]:[{k:"achinfo",info:1},...(r&&r.total?[{k:"go",opts:[["achg","See this game's achievements ›"]],big:1}]:[])]});
-  out.push({id:"mus",icon:QS_I.museum,lbl:"Museum",val:()=>"Magazines & TV",go:1});
+  out.push({id:"vol",icon:QS_I.vol,lbl:"Volume"});
+  out.push({id:"rescan",icon:QS_I.refresh,lbl:"Rescan games",val:()=>"Look for new games",go:1}); // the Settings → System rescan, one press away (a drive just plugged in, a game just installed)
   if(ANDROID)qsAndroidOrder(out,ui); // (0.3.2) the Thor's order: Museum, Art Studio, Trophies first; then the looks, sounds and sorting
   // (beta.10) while box art downloads in the background: the controller's way to its Pause / Resume and Cancel (the card in
   // the corner takes the mouse and touch; the shelf keeps the D-pad)
@@ -2640,7 +2640,7 @@ function qsAndroidOrder(out,ui){const by=id=>out.find(x=>x.id===id),cust=by("cus
   if(cust){const all=cust.lines;cust.lines=()=>all().filter(l=>!/^(snd|song|music|mvol|boot)$/.test(l.k));cust.val=()=>qsName(QM_THEMES,qsThemeNow());
     out.push({id:"snds",icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 17.5V6l10-2v11.5"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/></svg>',lbl:"Sounds",val:()=>qsSndNow(ui)==="off"?"Sounds off":qsName(QM_SOUNDS,qsSndNow(ui))+" · Music: "+qsName(QM_MUSIC,mmPick()),lines:()=>all().filter(l=>/^(snd|song|music|mvol|boot)$/.test(l.k))})}
   if(cz)cz.lbl="Assets";
-  const order=["find","mus","studio","ach",null,"cust","cz3d","snds","vol","sort"],rows=[...acts];
+  const order=["find","mus","studio","ach",null,"cust","cz3d","snds","vol","sort","rescan"],rows=[...acts];
   for(const id of order){if(id===null){rows.push({sep:1});continue}const x=by(id);if(x)rows.push(x)}
   out.length=0;out.push(...rows)}
 function qsRenderGame(){const box=qsEl.querySelector(".qm-game"),g=qsGame();box.hidden=!g;if(!g){box.innerHTML="";return}
@@ -2651,7 +2651,7 @@ function qsRender(){const L=qsEl.querySelector(".qm-list");[...L.children].forEa
   qsRows().forEach(r=>{
     if(r.sep){L.appendChild(Object.assign(document.createElement("div"),{className:"qm-sep"}));return}
     if(r.id==="acts"){const a=document.createElement("div");a.className="qm-acts";const fav=isFav(g),canArt=(g.kind==="rom"&&!!(api.artStudio||api.chooseArt))||(g.kind==="steam"&&!!api.pcCoverOptions); /* (beta.10) Steam and custom games too: their cover picker */
-      [["fav",fav?"Favorited":"Favorite",QS_I.heart],["det","Details",QS_I.info],...(canArt?[["art","Box art",QS_I.image]]:[]),["hide","Hide",QS_I.hide]].forEach(([k,l,ic],i)=>{
+      [["fav",fav?"Favourited":"Favourite",QS_I.heart],["det","Details",QS_I.info],...(canArt?[["art","Box art",QS_I.image]]:[]),["hide","Hide",QS_I.hide]].forEach(([k,l,ic],i)=>{
         const b=document.createElement("button");b.type="button";b.className="qm-act"+(k==="fav"&&fav?" faved":"");b.dataset.k=k;b.innerHTML=ic+`<span>${qsEsc(l)}</span>`;
         b.addEventListener("pointerenter",()=>{if(qm.sub!=null)return;qm.r=0;qm.ac=i;qsPaint()});b.addEventListener("click",()=>{setInput("pointer");if(qm.sub!=null)qsCollapse(true);qm.r=0;qm.ac=i;qsPaint();qsAct(k)});a.appendChild(b)});
       L.appendChild(a);qm.rows.push({r,el:a});return}
@@ -2714,7 +2714,7 @@ function qmPrewarm(n=0){if(qmPrewarm.done||/[?&]noqmwarm\b/.test(location.search
   try{qsBuild();qm.sub=null;qm.pv=null;qsRender()}catch(e){return}app.classList.add("qm-warm");
   requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>app.classList.remove("qm-warm"))))}
 function qmOpen(){if(qm.open||(mode!=="browse"&&mode!=="details")||sysBusy())return;uiCrumb("Quick menu");qsBuild();raPrefetch(curGame());detailsBack=mode==="details"?curGame():null;if(mode==="details")closeDetails(true); /* (beta.10) back out of the menu: Details again */
-  qm.open=true;qm.sub=null;qm.pv=null;qm.ac=0;qsEl.querySelector(".qm-scroll").scrollTop=0;if(!ANDROID||qm.sig!==qsSig())qsRender(); /* Android: rows already built for this game and these settings (qsFreshSoon) are kept: the press only moves the highlight and slides the panel in */qm.r=qm.rows.findIndex(x=>x.r.id===(ANDROID?"mus":"vol"));if(qm.r<0)qm.r=0; /* (Android 0.3.2: the highlight starts on the top three) */
+  qm.open=true;qm.sub=null;qm.pv=null;qm.ac=0;qsEl.querySelector(".qm-scroll").scrollTop=0;if(!ANDROID||qm.sig!==qsSig())qsRender(); /* Android: rows already built for this game and these settings (qsFreshSoon) are kept: the press only moves the highlight and slides the panel in */qm.r=qm.rows.findIndex(x=>x.r.id==="acts");if(qm.r<0)qm.r=qm.rows.findIndex(x=>x.r.id==="find");if(qm.r<0)qm.r=0; /* the highlight starts on this game's actions (Favourite first), else Find a game — not Volume */
   // Android: the menu's own rows are measured (qsPaint reads their offsetTop) before the page-wide qm-open class goes on.
   // The other way round, that read made the phone restyle and lay out the whole shelf, every case face included, right
   // there in the key press (~60% of the open's main-thread time); now the class change is styled once, in the next frame
@@ -2762,6 +2762,7 @@ function qsPick(){const x=qm.rows[qm.r];if(!x)return;const r=x.r;
   if(r.id==="upd"){qsUpdCheck();return}
   if(r.id==="acts"){const b=x.el.children[qm.ac];if(b)qsAct(b.dataset.k);return}
   if(r.id==="vol"){const v=curVol();setVol(v>0?0:(volPrev||.7));if(curVol()>0)play_("tick",{dir:1});qsSoft();return}
+  if(r.id==="rescan"){qmClose(true);play_("open");toast("Rescanning…");refresh(true).then(()=>toast("Library rescanned")).catch(e=>toast(e.message||String(e)));return}
   if(r.id==="set"){qmClose(true);play_("open");Setup.open();return}
   if(r.id==="mus"){qmClose(true);openMuseum();return}
   if(r.id==="find"){qmClose(true);if(window.BS_FIND)BS_FIND.open();return} /* (beta.12) Find a game */
@@ -2866,7 +2867,7 @@ const isGame=g=>g.kind==="rom"||g.kind==="steam";
 const isHideable=g=>!!g&&(isGame(g)||g.kind==="random"||g.kind==="emulator"); // (supalii) what Hide from shelf works on
 const canInspect=item=>!emptyShelf()&&!!item&&isGame(item); // a game's own box (not the emulator or Surprise tiles)
 // (beta.4) PC games carry their source: Steam, Epic, Quiver or added by hand (main/pcgames.js)
-const PC_SRC={epic:"Epic Games",folder:"PC games folder",quiver:"Quiver",custom:"Custom",gog:"GOG",ubisoft:"Ubisoft",ea:"EA",xbox:"Xbox",hoyoplay:"HoYoPlay"},PC_HOW={epic:"Starts through the Epic Games Launcher, so its sign-in, cloud saves and overlay work as usual.",quiver:"Installed with Quiver Launcher. Shelvish starts it from its own folder; updates stay in Quiver.",custom:"Added by you in Settings → Custom games. Shelvish starts it from its own folder.",folder:"A folder in your PC games folder (Settings → PC games). Shelvish starts it from there.",
+const PC_SRC={steam:"Steam",epic:"Epic Games",folder:"PC games folder",quiver:"Quiver",recomp:"RecompLauncher",custom:"Custom",gog:"GOG",ubisoft:"Ubisoft",ea:"EA",xbox:"Xbox",hoyoplay:"HoYoPlay"},PC_HOW={epic:"Starts through the Epic Games Launcher, so its sign-in, cloud saves and overlay work as usual.",quiver:"Installed with Quiver Launcher. Shelvish starts it from its own folder; updates stay in Quiver.",recomp:"Installed with RecompLauncher. Shelvish starts it from its own folder; updates stay in RecompLauncher.",custom:"Added by you in Settings → Custom games. Shelvish starts it from its own folder.",folder:"A folder in your PC games folder (Settings → PC games). Shelvish starts it from there.",
   gog:"Installed with GOG Galaxy. GOG games have no copy protection: Shelvish starts it itself; updates stay in GOG Galaxy.",ubisoft:"Starts through Ubisoft Connect, so its sign-in and cloud saves work as usual.",ea:"Starts through the EA app, so its sign-in and cloud saves work as usual.",hoyoplay:"Installed with HoYoPlay. Shelvish starts the game itself, so HoYoPlay doesn't have to run; updates stay in HoYoPlay.",xbox:"An Xbox app game (Game Pass included). It starts like any Xbox app game, signed in with your Microsoft account."};
 // (beta.7) the stores whose games are handed to their own launcher (Back returns to the shelf while they run)
 const PC_EXT={epic:"Epic Games Launcher",ubisoft:"Ubisoft Connect",ea:"EA app",xbox:"Xbox app"};
@@ -3786,7 +3787,7 @@ function renderHints(){pvGuard();
   (usePad?PAD_HINTS:HINTS).forEach(hn=>{if(hn.when&&!hn.when(rawItem()))return;const b=document.createElement("button");b.type="button";b.className="hint"+(/Letter|Shuffle/.test(hn.label)||hn.lo?" hint-lo":"");
     const keys=(usePad?hn.pad.map(glyph):hn.kbd.map(k=>`<span class="g">${k}</span>`)).join("");
     const label=hn.label==="Play"&&(es||(g&&g.kind==="setup"))?"Set up":hn.label==="Play"&&g&&(g.kind==="app"||g.kind==="emulator")?"Open":hn.label==="Play"&&g&&g.kind==="random"?(g.pick?"Play":"Pick a game"):hn.label;
-    const dy=hn.dy?detailsYLab():null,hold=dy?dy[1]:hn.hold,lab=dy?dy[0]:usePad?label:label==="♥ hold"?"♥ Favorite":label.replace(/ hold$/,"");
+    const dy=hn.dy?detailsYLab():null,hold=dy?dy[1]:hn.hold,lab=dy?dy[0]:usePad?label:label==="♥ hold"?"♥ Favourite":label.replace(/ hold$/,"");
     b.innerHTML=`<span class="keys">${keys}</span>`+(lab?`<span class="lab"></span>`:"")+(usePad&&hold?`<span class="hold"><i>hold</i> </span>`:"");
     if(lab)b.querySelector(".lab").textContent=lab;if(usePad&&hold)b.querySelector(".hold").append(hold);
     b.addEventListener("click",hn.act);h.appendChild(b)});
@@ -3913,7 +3914,7 @@ addEventListener("keydown",e=>{
   if(mode==="note"){e.preventDefault();setInput("kbd");const k=e.key;if(e.repeat)return;if(k==="ArrowLeft"||k==="ArrowUp"||(k==="Tab"&&e.shiftKey))noteMove(-1);else if(k==="ArrowRight"||k==="ArrowDown"||k==="Tab")noteMove(1);else if(k==="Enter"||k===" ")notePick();else if(k==="Escape"||k==="Backspace")noteClose();return} // (beta.7) the note card
   if(mode==="achv"){const k=e.key;setInput("kbd");if(k==="q"||k==="Q"||(k==="Tab"&&e.shiftKey)){e.preventDefault();achTab(-1)}else if(k==="e"||k==="E"||k==="Tab"){e.preventDefault();achTab(1)}else if(k==="ArrowDown")achMove(1);else if(k==="ArrowUp")achMove(-1);else if(k==="ArrowRight")achSide(1);else if(k==="ArrowLeft")achSide(-1);else if(k==="Escape"||k==="Backspace"||k==="Enter"){if(!e.repeat)closeAchievements()}else return;e.preventDefault();return}
   // (beta.7) Details' More menu: up / down walk it, Enter picks (Esc closes it, through back())
-  if(mode==="details"&&!$("dMenu").hidden){const dir={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"up",ArrowRight:"down"}[e.key];if(dir){e.preventDefault();setInput("kbd");padNav($("dMenu"),dir);return}if(e.key==="Enter"||e.key===" "){e.preventDefault();if(!e.repeat&&!padActivate($("dMenu"))&&document.activeElement&&$("dMenu").contains(document.activeElement))document.activeElement.click();return}}
+  if(mode==="details"&&!$("dMenu").hidden){const dir={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right"}[e.key];if(dir){e.preventDefault();setInput("kbd");padNav($("dMenu"),dir);return}if(e.key==="Enter"||e.key===" "){e.preventDefault();if(!e.repeat&&!padActivate($("dMenu"))&&document.activeElement&&$("dMenu").contains(document.activeElement))document.activeElement.click();return}}
   const k=e.key;let handled=true;setInput("kbd");
   // Scroll speed "relaxed": held arrow keys repeat no faster than this (the keyboard's own repeat rate sets the rest)
   if((k==="ArrowRight"||k==="ArrowLeft")&&e.repeat&&scrollCfg.kbd){const now=performance.now();if(now-kbdMoveAt<scrollCfg.kbd){e.preventDefault();return}kbdMoveAt=now}
@@ -4459,8 +4460,8 @@ $("dTrailer").addEventListener("click",()=>trailerA());{const b=$("dSound");if(b
 $("dMore").addEventListener("click",()=>{const d=$("dDesc"),m=$("dMore");const c=d.classList.toggle("clamp");m.textContent=c?"Read more":"Show less"});
 $("dPlay").addEventListener("click",play);$("dInspect").addEventListener("click",openInspect);$("dManual").addEventListener("click",()=>{openInspect();setTimeout(()=>{if(mode==="inspect"){ispAdvance();setTimeout(openReader,700)}},150)});$("dEmu").addEventListener("click",openEmulator);$("dClose").addEventListener("click",()=>closeDetails());
 $("launch").addEventListener("click",()=>{if($("lNote").classList.contains("on"))back()});
-$("themeBtn").addEventListener("click",toggleCustomize);$("setClose").addEventListener("click",closeCustomize);
-$("settingsBtn").addEventListener("click",()=>Setup.open());$("museumBtn").addEventListener("click",()=>openMuseum());$("emptySetup").addEventListener("click",()=>Setup.open({wizard:true}));
+$("setClose").addEventListener("click",closeCustomize);
+$("emptySetup").addEventListener("click",()=>Setup.open({wizard:true}));
 let rz;addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(()=>{if(!cur())return;measure();layout(true)},80)});
 
 // First start: the shelf stays hidden for a moment (at most ~0.9 s) until the covers around the selected game are
@@ -4693,7 +4694,7 @@ async function chooseGameEmu(g){if(!g||g.kind!=="rom"||!api.gameEmulator)return;
 // (Shelvish, main/windowmode.js) Details → Window: a PC game's own window mode, for the games the shelf starts itself.
 // Each press goes on to the next: the game's own → borderless (its frame comes off and it fills the screen) → windowed (a window,
 // the taskbar kept) → the game's own. Windows only.
-const WIN_NAME={"":"the game's own",borderless:"borderless",windowed:"windowed"},WIN_NEXT={"":"borderless",borderless:"windowed",windowed:""},WIN_SRC=["custom","quiver","gog","hoyoplay","folder"];
+const WIN_NAME={"":"the game's own",borderless:"borderless",windowed:"windowed"},WIN_NEXT={"":"borderless",borderless:"windowed",windowed:""},WIN_SRC=["custom","quiver","recomp","gog","hoyoplay","folder"];
 const WIN_SAYS={"":"Window: the game decides, as before",borderless:"Window: borderless. Its frame comes off and it fills the screen when it starts",windowed:"Window: windowed. It stays a window, with the taskbar kept"};
 const gameWinMode=g=>{const o=g&&cfgInfo&&cfgInfo.config.games&&cfgInfo.config.games[g.id];return o&&o.window||""};
 const winOk=g=>!!(g&&g.kind==="steam"&&WIN_SRC.includes(g.source)&&api.gameWindow&&!ANDROID&&!(window.bsPlatform&&bsPlatform.os==="linux"));
@@ -4742,7 +4743,7 @@ function paintArtMatchBtn(g){const b=$("dArtMatch");if(!b)return;b.hidden=!artMa
     toast(`Box scale: ${Math.round(nextSc*100)}%`);
     fillDetails();
   });
-  c.before(b1);c.before(b2);c.before(bs);
+  c.before(b1);c.before(b2);c.before(bs);const hd=$("dHide");if(hd)$("dMenu").appendChild(hd); /* Hide from shelf last: the destructive one sits away from the everyday rows */
 })();
 
 /* ---------- (beta.12, Windows / Linux) Details, redesigned around the case ----------
