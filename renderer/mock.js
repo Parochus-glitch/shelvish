@@ -137,7 +137,9 @@ window.shelvish={
       for(const c of (config.pc&&config.pc.custom)||[]){if(!c.shelf)continue;if(c.shelf==="pc"){pc.games.push(item(c));continue}
         const def=consoles.find(x=>x.id===c.shelf),sc=config.systems[c.shelf];if(!def||!sc||!sc.enabled){back.push(c);continue}
         let sh=out.find(x=>x.id===def.id);if(!sh){sh={id:def.id,kind:"console",name:def.name,emulatorName:def.emulatorName,hasEmulator:false,games:[]};out.push(sh)}sh.games.push(item(c))}
-      const mine=[{kind:"steam",source:"quiver",id:"quiver-quarantine",...own("quiver-quarantine","Quarantine"),art:{}},...((config.pc&&config.pc.custom)||[]).filter(c=>!c.shelf).concat(back).map(item)];
+      const mine=[...((config.pc&&config.pc.custom)||[]).filter(c=>!c.shelf).concat(back).map(item)];
+      // (Shelvish) Quiver/RecompLauncher games sit on Ports, in their original game's box
+      out.push({id:"ports",kind:"steam",name:"Ports",games:[{kind:"steam",source:"quiver",id:"quiver-quarantine",...own("quiver-quarantine","Quarantine"),platform:"ports",art:{}},{kind:"steam",source:"recomp",id:"recomp-zelda64",title:"Zelda 64: Recompiled",artTitle:"The Legend of Zelda: Majora's Mask",boxPlat:"n64",platform:"ports",art:{}}]});
       out.push({id:"custom",kind:"steam",name:"Custom",games:mine})}
     const apps=["stremio","nuvio"].filter(a=>config.apps[a].enabled&&config.apps[a].path).map(a=>({kind:"app",id:"app-"+a,appId:a,title:a==="stremio"?"Stremio":"Nuvio",path:config.apps[a].path,art:{}}));
     if(apps.length)out.push({id:"media",kind:"apps",name:"Media",games:apps});
@@ -174,7 +176,7 @@ window.shelvish={
     pcCoverReset:async id=>{if(window.__pcCovers)delete window.__pcCovers[id];return {ok:true}},
     // (beta.9) the Custom shelf's games without a cover chosen yet (the batch cover finder)
     pcCoverMissing:async()=>{await wait(80);const s=(window.Shelf&&Shelf._lib?Shelf._lib.shelves():[]).find(x=>x.id==="custom");return (s?s.ids:[]).filter(id=>!(window.__pcCovers||{})[id]).map(id=>({id,title:id,source:"custom"}))},
-    launchPc:async id=>{window.__pcLaunched=(window.__pcLaunched||[]).concat(id);const c=((config.pc||{}).custom||[]).find(x=>"custom-"+x.id===id);if(c)window.__pcLaunches=(window.__pcLaunches||[]).concat({id,platform:c.shelf||"",args:c.args||""});await wait(100);if(/^(epic|ubisoft|ea|xbox)-/.test(id))return {external:true};setTimeout(()=>onExit({code:0}),3000);return {pid:4242,cover:3}},pcStatus:async()=>({quiver:root+"\\Quiver",epic:1,gog:1,ubisoft:1,ea:1,xbox:1}),findQuiver:async()=>root+"\\Quiver"}:{}),
+    launchPc:async id=>{window.__pcLaunched=(window.__pcLaunched||[]).concat(id);const c=((config.pc||{}).custom||[]).find(x=>"custom-"+x.id===id);if(c)window.__pcLaunches=(window.__pcLaunches||[]).concat({id,platform:c.shelf||"",args:c.args||""});await wait(100);if(/^(epic|ubisoft|ea|xbox)-/.test(id))return {external:true};setTimeout(()=>onExit({code:0}),3000);return {pid:4242,cover:3}},pcStatus:async()=>({quiver:root+"\\Quiver",recomp:root+"\\RecompLauncher",epic:1,gog:1,ubisoft:1,ea:1,xbox:1}),findQuiver:async()=>root+"\\Quiver",findRecomp:async()=>root+"\\RecompLauncher"}:{}),
   ...(SW2?{sw2Builds:async()=>{await wait(120);const b=mockSw2Builds();return {builds:b,nup:false,first:b[0]&&b[0].exe}},
     sw2AddBuild:async exe=>{const s=config.systems.sw2=config.systems.sw2||{},low=String(exe).toLowerCase();s.buildHidden=(s.buildHidden||[]).filter(x=>String(x).toLowerCase()!==low);if(!(s.buildExes||[]).some(x=>String(x).toLowerCase()===low))s.buildExes=[...(s.buildExes||[]),exe];return {ok:true}}}:{}),
   downloadCovers:async ids=>({systems:ids.map(id=>({id,name:id,total:10,front:8,back:6,spine:5,had:0,missed:["Example Game"]}))}),

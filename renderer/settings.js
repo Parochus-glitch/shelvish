@@ -905,12 +905,19 @@ function covLoad(force){if(!api.pcCoverMissing||COV.loading||(COV.n!=null&&!forc
 function customRows(){if(!pcSt)setTimeout(pcStatus,0);cfg.pc=cfg.pc||{epic:true,quiver:true,quiverPath:"",custom:[]};const pc=cfg.pc;if(!Array.isArray(pc.custom))pc.custom=[];const rows=[];
   const again=()=>{pcSt=null;changed({rescan:true})};
   rows.push({t:"head",text:"Quiver Launcher"});
-  rows.push(T("Show Quiver's games","pc.quiver",true,"Every app Quiver Launcher has installed (recomps, PC ports) gets a case on the Custom shelf. Shelvish starts them from their own folders; updates stay in Quiver.",{rescan:true,keys:"quiver recomp recomps ports launcher"}));
-  rows.push(A("Quiver Launcher",()=>pcSt&&pcSt.quiver?"Found":"Find","Shelvish looks where Quiver usually keeps its library. A portable copy (unzipped anywhere) is found with Find, or choose its folder.",async()=>{
+  rows.push(T("Show Quiver's games","pc.quiver",true,"Every game Quiver Launcher has actually downloaded (recomps, PC ports) gets a case on the Ports shelf, in its original game's box where that can be found; games only added to Quiver's library stay off. Shelvish starts them from their own folders; updates stay in Quiver.",{rescan:true,keys:"quiver recomp recomps ports launcher"}));
+  rows.push(A("Quiver Launcher",()=>pcSt&&pcSt.quiver?"Found":"Find","Shelvish looks where Quiver usually keeps its library. A portable copy — unzipped anywhere, an external drive included — is found with Find (every drive is searched, a few folders deep), or choose its folder.",async()=>{
     toast("Looking for Quiver Launcher…");const d=await Promise.resolve(api.findQuiver&&api.findQuiver()).catch(()=>"");
-    if(d){pc.quiverPath=d;again();toast("Found Quiver Launcher in "+folderName(d))}
-    else{const p=await pick({kind:"folder",title:"Choose Quiver Launcher's folder (the one with QuiverLauncher.exe)"}),f=typeof p==="string"?p:p&&p.path;if(f){pc.quiverPath=f;again();toast("Quiver Launcher's folder set")}}},
-    {when:()=>pc.quiver!==false,ns:true,keys:"quiver folder find",sub:()=>pcSt==null?{text:"Looking…"}:pcSt.quiver?{text:folderName(pcSt.quiver)}:{text:"Not found yet · press to find it",cls:"warn"}}));
+    if(d){pc.quiverPath=d;again();toast("Found Quiver Launcher in "+d)}
+    else{toast("Quiver Launcher wasn't found — choose its folder");const p=await pick({kind:"folder",title:"Choose Quiver Launcher's folder (the one with QuiverLauncher.exe)"}),f=typeof p==="string"?p:p&&p.path;if(f){pc.quiverPath=f;again();toast("Quiver Launcher's folder set")}}},
+    {when:()=>pc.quiver!==false,ns:true,keys:"quiver folder find search external drive portable",sub:()=>pcSt==null?{text:"Looking…"}:pcSt.quiver?{text:folderName(pcSt.quiver)}:{text:"Not found yet · press to search every drive",cls:"warn"}}));
+  rows.push({t:"head",text:"RecompLauncher"});
+  rows.push(T("Show RecompLauncher's games","pc.recomp",true,"Every game RecompLauncher has installed gets a case on the Ports shelf beside Quiver's, in its original game's box where that can be found. Shelvish starts them from their own folders; updates stay in RecompLauncher.",{rescan:true,keys:"recomp recomplauncher recomps ports launcher"}));
+  rows.push(A("RecompLauncher",()=>pcSt&&pcSt.recomp?"Found":"Find","Shelvish looks where RecompLauncher usually keeps its library. A copy elsewhere — an external drive included — is found with Find (every drive is searched, a few folders deep), or choose its folder (the one with library.json).",async()=>{
+    toast("Looking for RecompLauncher…");const d=await Promise.resolve(api.findRecomp&&api.findRecomp()).catch(()=>"");
+    if(d){pc.recompPath=d;again();toast("Found RecompLauncher in "+d)}
+    else{toast("RecompLauncher wasn't found — choose its folder");const p=await pick({kind:"folder",title:"Choose RecompLauncher's folder (the one with library.json)"}),f=typeof p==="string"?p:p&&p.path;if(f){pc.recompPath=f;again();toast("RecompLauncher's folder set")}}},
+    {when:()=>pc.recomp!==false,ns:true,keys:"recomp recomplauncher folder find search external drive portable",sub:()=>pcSt==null?{text:"Looking…"}:pcSt.recomp?{text:folderName(pcSt.recomp)}:{text:"Not found yet · press to search every drive",cls:"warn"}}));
   rows.push({t:"head",text:pc.custom.length?`Your games (${pc.custom.length})`:"Your games"});
   // (beta.7) every way of adding games on one page: several programs, a folder of games, Playnite, one program
   rows.push(M("Add games","addgames","Several programs at once, a whole folder of games, your Playnite library, or one program.","Every way to put games on the Custom shelf. You see what was found before anything is added.",[{t:"dyn",fn:addRows}],
