@@ -513,7 +513,13 @@ function mount(s){
   // the spine's small copy sized like the front's (thumb), not the full-size picture, on every case made
   // (Android first; desktop too — a shelf of full-size spines was decoding far more than the strip shows)
   if(g.art&&g.art.spine){const su=thumb(g.art.spine,bh*OS);slot.querySelectorAll(".f-left").forEach(face=>{const sp=new Image();sp.className="spine-img";sp.alt="";sp.draggable=false;sp.decoding="async";sp.src=su;sp.onerror=()=>sp.remove();face.appendChild(sp)})}
-  paintEdge(slot,g,os); // cardboard boxes: the right side wears the front cover's right-edge colour
+  // cardboard boxes: the right side wears the front cover's right-edge colour. A case mounted far from the
+  // selection is invisible (.far): its sampling (a decode + canvas read) waits for idle, or for place() to
+  // bring it near, instead of landing in the scroll step that mounted it (hitch pass)
+  if(Math.abs(i-sel)>3&&isCardBox(os)&&g.art&&g.art.front){slot.classList.add("cardbox");s.edgePending=true;
+    const later=()=>{if(s.edgePending&&s.el===slot&&s.g===g){s.edgePending=false;paintEdge(slot,g,os)}};
+    if(window.requestIdleCallback)requestIdleCallback(later,{timeout:1200});else setTimeout(later,400)}
+  else paintEdge(slot,g,os);
   slot.style.setProperty("--glow",hsl(g.hue,90,62));
   if(isGame(g)){
     slot.setAttribute("draggable","true");
@@ -565,7 +571,7 @@ function mount(s){
   slot.style.transition="none"; // appears in place; transitions resume after its first frame
   requestAnimationFrame(()=>requestAnimationFrame(()=>{if(s.el===slot)slot.style.transition=""}));
 }
-function unmount(s){if(!s.el)return;s.img.removeAttribute("src");s.el.remove();Object.assign(s,{el:null,box:null,img:null,glare:null,back:null,drawn:false,backDrawn:false,coverP:null})}
+function unmount(s){if(!s.el)return;s.img.removeAttribute("src");s.el.remove();Object.assign(s,{el:null,box:null,img:null,glare:null,back:null,drawn:false,backDrawn:false,coverP:null,edgePending:false})}
 const mounted=()=>slots.filter(s=>s.el);
 function layout(instant){
   const fresh=track.classList.contains("fresh"),win=WIN(),inv=(1/OS).toFixed(4);let reflow=false,later=false;
@@ -604,7 +610,9 @@ function place(s,i,win,inv){
   // the glare band slides with the case's angle and offset (a transform on its own layer, never a repaint); the layer is 1.2 faces wide, so % of it = faces ×83.25
   if(ANDROID)glareAndroid(s,ad,sg,x,ry);
   else if(ad<=3||!s.glareFar){s.glareFar=ad>3;s.glare.style.transform=`translateX(${((-ry/110-x/(bw*7))*83.25).toFixed(1)}%)`} // far cases keep theirs: saves ~25 transitions per move
+  if(s.edgePending&&ad<=3){s.edgePending=false;paintEdge(s.el,s.g,stOf(s.g))} // near now: the deferred edge colour lands before the box is looked at
   if(!s.drawn){s.drawn=true;queueCover(s,s.g,ad)}
+  else if(ad<=2&&s.g.art&&s.g.art.front&&s.img&&!s.img.getAttribute("src"))setFront(s,s.g,s.g.art.front); // scrolled to a case whose queued cover hasn't landed: load it now, not after the queue
   if(d!==0)s.box.style.transform="";
 }
 // Android: build the missing invisible cases at the ends of the window, and take down the ones left far behind, one case
@@ -628,7 +636,10 @@ function glareAndroid(s,ad,sg,x,ry){
 let coverQ=[],coverQRunning=false;
 function setFront(s,g,url,made){if(url&&url.then){const img=s.img;s.coverP=url;url.then(u=>{if(s.img===img&&s.coverP===url&&u)setFront(s,g,u,made)});return}s.coverP=null;url=made?url:thumb(url,bh*OS);s.img.crossOrigin="anonymous";s.img.decoding="async";s.img.onerror=made?null:()=>{s.img.onerror=null;setFront(s,g,ANDROID&&Covers.frontAsync?Covers.frontAsync(stOf(g),g):Covers.front(stOf(g),g),true)};s.img.src=url} /* (a picture that won't load: the made-up cover is encoded in the worker, not on this thread mid-slide; made: never retried) */
 function queueCover(s,g,dist){
-  if(g.art&&g.art.front){setFront(s,g,g.art.front);return}
+  // (hitch pass) a real cover far from the selection joins the decode-first queue below (one attach per frame,
+  // never mid-slide) instead of decoding in the step that mounted its case; the near cases still load at once.
+  // Desktop had the Android queue but only used it for arriving art, so a held scroll decoded a cover per step.
+  if(g.art&&g.art.front){if(dist>2)artSwapQueue(s);else setFront(s,g,g.art.front);return}
   if(dist===0){setFront(s,g,Covers.frontAsync(stOf(g),g));return}
   coverQ.push({s,g,dist});coverQ.sort((a,b)=>a.dist-b.dist);
   if(!coverQRunning){coverQRunning=true;requestAnimationFrame(drainCovers)}
@@ -4550,6 +4561,9 @@ async function refresh(keepPlace,lib){
   if(!keepPlace&&!coversShownOnce)holdForCovers();
   // the background scan came back with changes somewhere else: the shelf in view is the same, so keep its cases as
   // they are (rebuilding it made every case and cover load in again, a visible stutter right after startup)
+  // (hitch pass) prepare/arrange above and the rebuild below are each a few tens of ms on a big library;
+  // back to back they were one long task a starting scroll ran into. A breath between them splits it.
+  if(keepPlace)await new Promise(r=>setTimeout(r,0));
   const slotSig=l=>l.map(g=>g.id+"|"+g.title+"|"+(g.art&&(g.art.icon?"i:"+g.art.icon:g.art.front)||"")+"|"+(g.art&&g.art.spine||"")+"|"+(isFav(g)?1:0)).join("\n");
   if(keepPlace&&slots.length&&cur()&&cur().items.length===slots.length&&slotSig(cur().items)===slotSig(slots.map(x=>x.g))&&sel===slots.findIndex(x=>x.g.id===prevItem)){cur().items.forEach((g,i)=>{const o=slots[i].g;if(o.kind==="random"&&g.kind==="random"){cur().items[i]=o;return} /* keep the Shuffle tile's own object: it holds the pick being shown (and its fold-away timer) */if(o.art&&o.art.icon&&o.art.front&&g.art&&!g.art.front)g.art.front=o.art.front;slots[i].g=g});renderTabs();updateInfo();bootMark("kept-shelf")}
   else{flipped=false;spin=0;spinT=0;cancelAnimationFrame(spinRaf);spinRaf=0;build()}preloadModel();iconCovers();raShelfLoad();tuneTo(cur());ambient(true);loadHistory();
@@ -4981,7 +4995,7 @@ window.Shelf={
     // a spine that arrived after the case was made (Android's full box art, or one picked in Art Studio): onto its left side as mount() puts it
     if(g.art&&g.art.spine){const su=thumb(g.art.spine,bh*OS),have=s.el.querySelectorAll(".spine-img");if(have.length)have.forEach(sp=>{if(sp.getAttribute("src")!==su)sp.src=su});
       else s.el.querySelectorAll(".f-left").forEach(face=>{const sp=new Image();sp.className="spine-img";sp.alt="";sp.draggable=false;sp.decoding="async";sp.src=su;sp.onerror=()=>sp.remove();face.appendChild(sp)})}
-    if(!s.img||!(g.art&&g.art.front))continue;paintEdge(s.el,g,stOf(g));if(ANDROID)artSwapQueue(s);else setFront(s,g,g.art.front);n++} /* Android: decoded first, one swap per frame, never mid-slide */
+    if(!s.img||!(g.art&&g.art.front))continue;paintEdge(s.el,g,stOf(g));artSwapQueue(s);n++} /* decoded first, one swap per frame, never mid-slide (Android first; desktop's burst of swaps was the same hitch when a scan's covers landed) */
     // a case still waiting for its generated cover would otherwise paint that over the real picture a moment later
     if(coverQ.length)coverQ=coverQ.filter(q=>!(q.g&&want.has(String(q.g.id))&&q.g.art&&q.g.art.front));
     if(ANDROID&&mode==="museum"&&window.Museum&&Museum.refreshArt)Museum.refreshArt([...want],x=>musArtOf(x._g)); /* (0.3.5) and on the museum's wall */return n},
