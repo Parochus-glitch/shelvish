@@ -477,7 +477,7 @@ const paperOf=os=>window.Inspect3D?Inspect3D.paperOf({sys:os.id,caseColor:os.cas
 // drift past WIN+4 are taken down again, so a 500-game shelf costs the same as a 30-game one.
 const WIN=()=>(fxOn?13:9)+2;
 function build(){
-  track.innerHTML="";slots=[];coverQ=[];
+  track.innerHTML="";slots=[];coverQ=[];artQ.length=0; /* queued cover swaps belong to the old shelf's cases (detached now): dropped, as coverQ is; a swap already decoding finishes and finds nothing queued */
   shelves.forEach(sh=>sh.items.forEach(g=>{if(g.kind==="random"&&(g.revealed||g.pick)){g.revealed=false;g.pick=null;clearTimeout(g.revealT)}}));
   const has=shelves.length>0;$("empty").hidden=has;$("info").hidden=!has;$("hints").hidden=!has;
   if(!has){renderTabs();return}
