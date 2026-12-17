@@ -19,6 +19,7 @@ check('scroll step defers far mount/unmount on every platform', /const defer=!in
 check('fx window trimmed but keeps invisible buffer', /const WIN=\(\)=>\(fxOn\?11:9\)\+2;/.test(app));
 check('far cases drop glare/dim layers', /\.slot\.far \.glare,\.slot\.far \.dim\{will-change:auto\}/.test(css));
 check('rescan refresh yields before rebuilding', /if\(keepPlace\)await new Promise\(r=>setTimeout\(r,0\)\);/.test(app));
+check('far spine picture defers until near', /spinePending=true/.test(app) && /s\.spinePending&&ad<=3/.test(app));
 check('oversampling unchanged at rest (no quality cut)', /OS=fxOn\?1\.4:1\.15/.test(app));
 
 console.log(fails ? `\n${fails} check(s) failed` : '\nAll checks passed');

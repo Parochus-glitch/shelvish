@@ -492,6 +492,7 @@ function build(){
 // one (built on the press, its first slide-in flickered on the Thor while the panel was created, styled and drawn)
 function qsPrebuild(){if(qsPrebuild.done||!window.requestIdleCallback)return;qsPrebuild.done=true;
   requestIdleCallback(()=>{try{if(qsEl||qm.open)return;qsBuild();if(cfgInfo)qsRender();qsEl.getBoundingClientRect()}catch{}},{timeout:4000})}
+function attachSpine(slot,g){const su=thumb(g.art.spine,bh*OS);slot.querySelectorAll(".f-left").forEach(face=>{const sp=new Image();sp.className="spine-img";sp.alt="";sp.draggable=false;sp.decoding="async";sp.src=su;sp.onerror=()=>sp.remove();face.appendChild(sp)})}
 function mount(s){
   const g=s.g,i=s.i,sh=st();const slot=document.createElement("div");slot.className="slot";
   slot.innerHTML=`<div class="box"><div class="face f-front"><img alt="" draggable="false" decoding="async" crossorigin="anonymous"><div class="dim"></div><div class="glare"></div><div class="sheen"></div></div><div class="face f-back"></div>
@@ -512,7 +513,8 @@ function mount(s){
   slot.querySelectorAll(".spine-title").forEach(t=>t.textContent=g.title);
   // the spine's small copy sized like the front's (thumb), not the full-size picture, on every case made
   // (Android first; desktop too — a shelf of full-size spines was decoding far more than the strip shows)
-  if(g.art&&g.art.spine){const su=thumb(g.art.spine,bh*OS);slot.querySelectorAll(".f-left").forEach(face=>{const sp=new Image();sp.className="spine-img";sp.alt="";sp.draggable=false;sp.decoding="async";sp.src=su;sp.onerror=()=>sp.remove();face.appendChild(sp)})}
+  // (hitch pass) a far case's spine picture waits until it nears (place()): one less decode per mounted case
+  if(g.art&&g.art.spine){if(Math.abs(i-sel)>3)s.spinePending=true;else attachSpine(slot,g)}
   // cardboard boxes: the right side wears the front cover's right-edge colour. A case mounted far from the
   // selection is invisible (.far): its sampling (a decode + canvas read) waits for idle, or for place() to
   // bring it near, instead of landing in the scroll step that mounted it (hitch pass)
@@ -571,7 +573,7 @@ function mount(s){
   slot.style.transition="none"; // appears in place; transitions resume after its first frame
   requestAnimationFrame(()=>requestAnimationFrame(()=>{if(s.el===slot)slot.style.transition=""}));
 }
-function unmount(s){if(!s.el)return;s.img.removeAttribute("src");s.el.remove();Object.assign(s,{el:null,box:null,img:null,glare:null,back:null,drawn:false,backDrawn:false,coverP:null,edgePending:false})}
+function unmount(s){if(!s.el)return;s.img.removeAttribute("src");s.el.remove();Object.assign(s,{el:null,box:null,img:null,glare:null,back:null,drawn:false,backDrawn:false,coverP:null,edgePending:false,spinePending:false})}
 const mounted=()=>slots.filter(s=>s.el);
 function layout(instant){
   const fresh=track.classList.contains("fresh"),win=WIN(),inv=(1/OS).toFixed(4);let reflow=false,later=false;
@@ -611,6 +613,7 @@ function place(s,i,win,inv){
   // the glare band slides with the case's angle and offset (a transform on its own layer, never a repaint); the layer is 1.2 faces wide, so % of it = faces ×83.25
   if(ANDROID)glareAndroid(s,ad,sg,x,ry);
   else if(ad<=3||!s.glareFar){s.glareFar=ad>3;s.glare.style.transform=`translateX(${((-ry/110-x/(bw*7))*83.25).toFixed(1)}%)`} // far cases keep theirs: saves ~25 transitions per move
+  if(s.spinePending&&ad<=3){s.spinePending=false;attachSpine(s.el,s.g)}
   if(s.edgePending&&ad<=3){s.edgePending=false;paintEdge(s.el,s.g,stOf(s.g))} // near now: the deferred edge colour lands before the box is looked at
   if(!s.drawn){s.drawn=true;queueCover(s,s.g,ad)}
   else if(ad<=2&&s.g.art&&s.g.art.front&&s.img&&!s.img.getAttribute("src"))setFront(s,s.g,s.g.art.front); // scrolled to a case whose queued cover hasn't landed: load it now, not after the queue
