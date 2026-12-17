@@ -74,6 +74,7 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radi
   position:absolute;left:calc(var(--bw)/-2);top:calc(var(--bh)/-2);transform-style:preserve-3d;
   transition:transform .45s cubic-bezier(.25,.75,.2,1),opacity .35s;will-change:transform;cursor:pointer /* eased slide between cases: gentle start, soft landing, retargets cleanly on rapid steps */}
 .slot.far{opacity:0;pointer-events:none;will-change:auto;transition:none} /* off the shelf's ends: invisible, so no compositor layer or slide is kept for it (it snaps in when it nears, still faded out) */
+.slot.far .glare,.slot.far .dim{will-change:auto} /* (hitch pass) the invisible case's glare/dim layers go too, not just the case's own */
 .box{position:relative;width:var(--bw);height:var(--bh);transform-style:preserve-3d;transition:transform .5s cubic-bezier(.25,.75,.2,1)}
 .box.free{transition:none}
 .face{position:absolute;backface-visibility:hidden;-webkit-backface-visibility:hidden}
