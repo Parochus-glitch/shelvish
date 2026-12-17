@@ -1,4 +1,4 @@
-// (T)rustyShelf discussion 15: Settings → PC games → Console box color. PC games in their console box keep each console's
+// (T)rustyShelf discussion 15: Settings → PC games → Console box colour. PC games in their console box keep each console's
 // colour, take one colour for all, or one per console. On the demo page. Run (after node copy-web.js):
 // node ci/boxcolor-test.js www ../out/boxcolor
 'use strict';
@@ -23,10 +23,10 @@ server.listen(0, async () => {
     check('By default each console keeps its own colour (PS5 blue, Xbox One green)', own.ps5.case !== own.xone.case && /^#/.test(own.xone.case), JSON.stringify(own));
     await page.evaluate(() => Setup.open({ page: 'pc' })); await page.waitForTimeout(1500);
     let L = await rows(page);
-    if (!L.some(r => r.nm === 'Console box color')) { await click(page, 'Console box art'); await page.waitForTimeout(500); L = await rows(page); }
-    check('Settings → PC games has Console box color once Console box art is on', L.some(r => r.nm === 'Console box color') && L.some(r => r.nm === 'Box color per console'), JSON.stringify(L.map(r => r.nm)));
+    if (!L.some(r => r.nm === 'Console box colour')) { await click(page, 'Console box art'); await page.waitForTimeout(500); L = await rows(page); }
+    check('Settings → PC games has Console box colour once Console box art is on', L.some(r => r.nm === 'Console box colour') && L.some(r => r.nm === 'Box colour per console'), JSON.stringify(L.map(r => r.nm)));
     // the choice row: right picks the next option (Dark blue)
-    await page.evaluate(() => { const r = [...document.querySelectorAll('#bss .bss-row')].find(x => ((x.querySelector('.nm') || {}).textContent || '') === 'Console box color'); r.click(); });
+    await page.evaluate(() => { const r = [...document.querySelectorAll('#bss .bss-row')].find(x => ((x.querySelector('.nm') || {}).textContent || '') === 'Console box colour'); r.click(); });
     await page.waitForTimeout(300); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(OUT, 'boxcolor-settings.png') });
     await page.evaluate(() => Settings.close()); await page.waitForTimeout(2500);
@@ -34,7 +34,7 @@ server.listen(0, async () => {
     check('One colour for every PC game: PS5 and Xbox One boxes both dark blue, sides a shade darker', one.ps5.case === '#14233f' && one.xone.case === '#14233f' && one.ps5.side !== one.ps5.case, JSON.stringify(one));
     // one console on its own: Xbox One green again by its own setting? set it to Green through the per-console page
     await page.evaluate(() => Setup.open({ page: 'pc' })); await page.waitForTimeout(1500);
-    await click(page, 'Box color per console'); await page.waitForTimeout(800);
+    await click(page, 'Box colour per console'); await page.waitForTimeout(800);
     await page.evaluate(() => { const r = [...document.querySelectorAll('#bss .bss-row')].find(x => ((x.querySelector('.nm') || {}).textContent || '') === 'Xbox One'); r.click(); });
     for (let i = 0; i < 6; i++) { await page.keyboard.press('ArrowRight'); await page.waitForTimeout(150); } // Same as above → … → Green (the 6th)
     await page.evaluate(() => Settings.close()); await page.waitForTimeout(2500);

@@ -13,6 +13,8 @@ body{margin:0;font-family:var(--ui)}
 .setup{position:absolute;inset:0;z-index:50;background:rgba(4,5,10,.94);display:grid;place-items:center;opacity:0;pointer-events:none;transition:opacity .3s}
 .setup.on{opacity:1;pointer-events:auto}
 .su-card{width:min(1040px,calc(100vw - 32px));height:min(760px,calc(100vh - 48px));display:grid;grid-template-columns:230px minmax(0,1fr);border:1px solid var(--line);border-radius:22px;background:rgba(14,16,26,.94);overflow:hidden;box-shadow:0 40px 120px rgba(0,0,0,.6)}
+.setup.su-nonnav .su-card{grid-template-columns:minmax(0,1fr)}
+.setup.su-nonnav .su-nav{display:none}
 .su-nav{padding:28px 14px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:2px;overflow-y:auto}
 .su-brand{font-weight:800;letter-spacing:.08em;font-size:13px;padding:0 12px 18px;color:var(--ink-dim);text-transform:uppercase}
 .su-step{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;font-size:13px;color:var(--ink-dim);text-align:left;width:100%}

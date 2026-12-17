@@ -131,7 +131,7 @@ const ICON={consoles:'<path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><rect x="2" y
 const NAV_GROUPS=[["Systems",["consoles"]],["Library",["art","library","reading"]]];
 const ico=k=>{const sp=document.createElement("span");sp.className="su-ico";sp.innerHTML=`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICON[k]||""}</svg>`;return sp};
 function renderNav(){
-  const nav=$("suNav");nav.innerHTML="";nav.append(wizard?el("div",{class:"su-brand su-logo","aria-label":"Shelvish setup"},el("img",{src:"brand/shelvish-wordmark-dark.svg",alt:""}),el("span",{text:"setup"})):el("div",{class:"su-brand",text:"Settings"}));
+  const nav=$("suNav");nav.innerHTML="";$("setup").classList.toggle("su-nonnav",!wizard); /* a classic page opened from Settings (the Internet Archive finder) stands alone: no sidebar into the old Consoles/Box art/Manuals pages — Done or B goes back to Settings. The wizard keeps its step list. (Android's finder is its own page, android-reading.js, and never lands here.) */nav.append(wizard?el("div",{class:"su-brand su-logo","aria-label":"Shelvish setup"},el("img",{src:"brand/shelvish-wordmark-dark.svg",alt:""}),el("span",{text:"setup"})):el("div",{class:"su-brand",text:"Settings"}));
   const ver=el("div",{class:"su-ver",text:info.version?"Shelvish "+info.version:"Shelvish"});
   if(wizard){const curId=(steps[step]||{}).parent||(steps[step]||{}).id; // a console page opened from the Consoles page lights up Consoles
     steps.forEach((s,i)=>{if(s.parent)return;const d=dotFor(s);nav.append(el("button",{type:"button",class:"su-step"+(s.id===curId?" on":""),onclick:()=>{step=i;render()}},el("span",{class:"su-label",text:s.label}),s.id==="consoles"?hubCount():el("span",{class:"dot "+d})))});nav.append(ver);return}
@@ -1028,11 +1028,11 @@ function moveFocus(d){const f=focusables();if(!f.length)return;const i=f.indexOf
 const inNav=e=>!!(e&&e.closest&&e.closest("#suNav"));
 function paneItems(nav){return focusables().filter(e=>inNav(e)===nav)}
 function focusEl(e){if(!e)return;e.focus();e.scrollIntoView({block:"nearest"})}
-function navActive(){return $("suNav").querySelector(".su-step.on")||paneItems(true)[0]}
+function navActive(){const on=$("suNav").querySelector(".su-step.on");return on&&on.offsetParent!==null?on:paneItems(true)[0]}
 function paneMove(a){
   const ae=document.activeElement,here=ae&&$("setup").contains(ae)&&ae!==document.body?ae:null;
   if(here&&here.classList.contains("su-scroller")&&(a==="up"||a==="down")){const d=a==="down"?1:-1,max=here.scrollHeight-here.clientHeight;if((d>0&&here.scrollTop<max-2)||(d<0&&here.scrollTop>2)){here.scrollBy({top:d*here.clientHeight*.6,behavior:"smooth"});return}}
-  if(!here){focusEl(wizard?paneItems(false)[0]:navActive());return}
+  if(!here){focusEl(wizard?paneItems(false)[0]:(navActive()||paneItems(false)[0]));return}
   const nav=inNav(here),L=paneItems(nav),i=L.indexOf(here);
   if(nav){
     if(a==="up"||a==="down"){focusEl(L[Math.max(0,Math.min(L.length-1,i+(a==="down"?1:-1)))]);return}
@@ -1044,7 +1044,7 @@ function paneMove(a){
   if(a==="left"||a==="right"){
     const side=row.filter(e=>{const q=e.getBoundingClientRect();return a==="left"?q.right<=r.left+2:q.left>=r.right-2}).sort((x,y)=>{const X=x.getBoundingClientRect(),Y=y.getBoundingClientRect();return a==="left"?Y.right-X.right:X.left-Y.left});
     if(side.length){focusEl(side[0]);return}
-    if(a==="left"&&!wizard){focusEl(navActive());return}
+    if(a==="left"&&!wizard&&navActive()){focusEl(navActive());return}
     focusEl(L[Math.max(0,Math.min(L.length-1,i+(a==="right"?1:-1)))]);return}
   // up / down: the nearest control in the next row in that direction (so a row of choices is one step)
   const dir=a==="down"?1:-1;let cands=L.filter(e=>{const q=e.getBoundingClientRect(),y=q.top+q.height/2;return dir>0?y>cy+4&&!row.includes(e):y<cy-4&&!row.includes(e)});
@@ -1084,7 +1084,7 @@ function scroll(dy){if(opening)return;const ae=document.activeElement;let t=ae&&
 function openLegacy(page,o){o=o||{};if(o.info)info=o.info;if(o.cfg)cfg=o.cfg;wizard=!!o.wizard;legacyBack=wizard?null:(o.back||null);
   steps=sectionList();step=0;const i=steps.findIndex(x=>x.id===page);if(i>=0)step=i;lastPage=null;
   $("setup").classList.add("on");$("setup").setAttribute("aria-hidden","false");render();
-  setTimeout(()=>{const n=wizard?paneItems(false)[0]:navActive();if(n)try{n.focus({preventScroll:true})}catch{}},0)}
+  setTimeout(()=>{const n=wizard?paneItems(false)[0]:(navActive()||paneItems(false)[0]);if(n)try{n.focus({preventScroll:true})}catch{}},0)}
 const newOn=()=>!!(window.Settings&&Settings.active&&Settings.active());
 // while the full-screen Settings is up it gets the keys; it reads the controller itself (all buttons), so pad / scroll
 // from app.js are ignored then
