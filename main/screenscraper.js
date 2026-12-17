@@ -17,6 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const zlib = require('zlib');
+const { readCapped } = require('./fetchcap'); // (polish) downloads read with a size cap
 
 const BASE = 'https://api.screenscraper.fr/api2';
 const SOFT = 'TrustyShelf';
@@ -214,7 +215,7 @@ async function download(url, dest) {
     catch (e) { throw new Error(/abort|timeout/i.test(e && e.name + ' ' + e.message) ? 'ScreenScraper took too long to answer' : "Couldn't reach ScreenScraper"); }
     if (r.status === 404) return 'missing';
     if (!r.ok) { failure(r.status, '', null); return 'busy'; }
-    const b = Buffer.from(await r.arrayBuffer());
+    const b = await readCapped(r, 32 * 1048576); if (!b) return 'busy'; // a box scan or texture is far under this; past it, not what was asked for
     // a picture, by its first bytes: ScreenScraper answers a missing media with a short text ("NOMEDIA") and status 200
     const pic = (b.length > 64 && ((b[0] === 0x89 && b[1] === 0x50) || (b[0] === 0xff && b[1] === 0xd8) || (b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP')));
     if (!pic) return 'missing';

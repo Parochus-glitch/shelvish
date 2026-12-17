@@ -8,6 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const { net } = require('electron');
 const { isFile } = require('./paths');
+const { readCapped } = require('./fetchcap'); // (polish) downloads read with a size cap
 
 let dir = null, infoFile = null, info = {}, log = () => {};
 const tried = new Set();
@@ -31,7 +32,8 @@ async function fetchBuf(url, ms = 20000) {
   const r = await net.fetch(url, { headers: { 'User-Agent': 'Shelvish' }, signal: AbortSignal.timeout(ms), cache: 'no-store' });
   if (r.status === 404 || r.status === 403) return null;
   if (!r.ok) throw new Error('HTTP ' + r.status);
-  const b = Buffer.from(await r.arrayBuffer()); return b.length > 2048 ? b : null;
+  const b = await readCapped(r, 16 * 1048576); if (!b) throw new Error('too big'); // a cover or hero is a few MB at most; counted as trouble, not as missing
+  return b.length > 2048 ? b : null;
 }
 // 'ok' | 'missing' (really not on the CDN: worth remembering) | 'error' (offline etc.: try again next time, remember nothing)
 async function save(urls, dest) {

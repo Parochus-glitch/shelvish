@@ -36,10 +36,13 @@ const QUIET = !!arg('quiet');
 const JOBS = Math.max(1, +arg('jobs') || 8), CAP = arg('cap') && arg('cap') !== true ? String(arg('cap')) : '12G';
 
 // the tests, by kind (the first of each is the slowest: they start first)
-const NODE = ['detect', 'gamewatch', 'taskbar', 'fulldrive', 'romm', 'ssdev', 'pad', 'portable', 'dataexport', 'release-version', 'presence', 'epicdl', 'storage', 'windowmode', 'hoyoplay', 'music', 'looks', 'artmatch', 'fork-survey', 'addgames', 'ra-consoles', 'ytsearch', 'archive-speed', 'emu-names', 'screenscraper', 'retroarch-setting', 'museum-lighting', 'museum-layout', 'pc-boxart', 'switch-files', 'quiver', 'recomp', 'pc-console-plat', 'pcsx2-ra', 'pcfolder-async', 'steam-async', 'nup-build', 'xemu-detect', 'xbox-games', 'raportable', 'gamelist', 'pcach', 'vdf', 'tvscan-progress'];
+const NODE = ['detect', 'gamewatch', 'taskbar', 'fulldrive', 'romm', 'ssdev', 'pad', 'portable', 'dataexport', 'release-version', 'presence', 'epicdl', 'storage', 'windowmode', 'hoyoplay', 'music', 'looks', 'artmatch', 'fork-survey', 'addgames', 'ra-consoles', 'ytsearch', 'archive-speed', 'emu-names', 'screenscraper', 'retroarch-setting', 'museum-lighting', 'museum-layout', 'pc-boxart', 'switch-files', 'quiver', 'recomp', 'pc-console-plat', 'pcsx2-ra', 'pcfolder-async', 'steam-async', 'fetchcap', 'nup-build', 'xemu-detect', 'xbox-games', 'raportable', 'gamelist', 'pcach', 'vdf', 'tvscan-progress'];
 const DESKTOP = ['app', 'pc', 'xbox', 'home', 'music-app', 'windowmode-app', 'epicdl-app', 'consolebox-app', 'artmatch-app', 'ngp', 'gamecom', 'vita', 'keepawake', 'emuchoice', 'export-app', 'artcheck', 'netdrop'];
-const DEMO = ['lamppool', 'caseinside', 'dscase', 'museumwrap', 'museumrooms', 'sortdrag', 'artresume', 'boxcolor', 'padfeed', 'android-artcard', 'android-pc', 'usermusic', 'windowmode', 'looks', 'artmatch', 'padnote', 'fanlift', 'media', 'bootvolume', 'pcach', 'cardboard', 'find', 'seamless', 'artget', 'useretro', 'details2', 'spinefit', 'settingsquit', 'tagshelf'];
+const DEMO = ['consolebox', 'lamppool', 'caseinside', 'dscase', 'museumwrap', 'museumrooms', 'sortdrag', 'artresume', 'boxcolor', 'padfeed', 'android-artcard', 'android-pc', 'usermusic', 'windowmode', 'looks', 'artmatch', 'padnote', 'fanlift', 'media', 'bootvolume', 'pcach', 'cardboard', 'find', 'seamless', 'artget', 'useretro', 'details2', 'spinefit', 'settingsquit', 'tagshelf'];
 const GROUPS = ['screens', 'screens2', 'windows', 'thor3', 'thor2', 'thor', 'windows2']; // (the device test's seven parts, longest first: each 1.5-3.5 minutes)
+// android-app/ci plain-Node tests: no demo page, no browser (some also run inside a device pass; running them
+// on their own too is seconds, and three of them — addgames, archive-speed, emu-names — ran nowhere at all)
+const ANDROID_NODE = ['addgames', 'archive-speed', 'emu-names', 'emusetup', 'scan-async', 'scan-missing', 'steam'];
 // not tests of their own: run by a device group, or a probe
 const NOT_STANDALONE = new Set(['heat-probe.js', 'web-device-test.js', 'device-test-parallel.js', 'museum-bench.js']); // (the bench: measurements, not assertions)
 // checks that failed before and are known (printed as known, they don't fail the run)
@@ -62,10 +65,11 @@ function noisy() {
 function unlisted() { // test files this script doesn't know
   const out = [];
   for (const f of fs.readdirSync(path.join(ROOT, 'linux', 'ci'))) if (/-test\.js$/.test(f) && ![...NODE, ...DESKTOP].includes(f.replace(/-test\.js$/, ''))) out.push('linux/ci/' + f);
+  const passes = passGroups(); // the *-test.js a device group requires (artui-test and friends)
   for (const f of fs.readdirSync(path.join(ROOT, 'android-app', 'ci'))) {
-    if (!/\.js$/.test(f) || NOT_STANDALONE.has(f)) continue;
-    const src = fs.readFileSync(path.join(ROOT, 'android-app', 'ci', f), 'utf8');
-    if (/server\.listen\(/.test(src) && !/module\.exports/.test(src) && !DEMO.includes(f.replace(/-test\.js$/, ''))) out.push('android-app/ci/' + f);
+    if (!/-test\.js$/.test(f) || NOT_STANDALONE.has(f)) continue;
+    const t = f.replace(/-test\.js$/, '');
+    if (!DEMO.includes(t) && !ANDROID_NODE.includes(t) && !passes[t + '-test']) out.push('android-app/ci/' + f);
   }
   return out;
 }
@@ -95,6 +99,7 @@ function changedPlan(files) {
     if ((m = /^android-app\/ci\/([\w-]+)\.js$/.exec(f))) {
       const t = m[1].replace(/-test$/, '');
       if (DEMO.includes(t)) { named.add('demo-' + t); say(f, 'that test'); continue; }
+      if (ANDROID_NODE.includes(t)) { named.add('android-' + t + '-test'); say(f, 'that test'); continue; }
       if (m[1] === 'web-device-test') { kinds.add('device'); say(f, 'every device group'); continue; }
       if (groups[m[1]]) { named.add('device-' + groups[m[1]]); say(f, `the device group that runs it (${groups[m[1]]})`); continue; }
       say(f, 'nothing (not a test that runs on its own)'); continue;
@@ -124,6 +129,7 @@ for (const t of DESKTOP) { // (app-test on the real AppImage, the others on the 
   else add('desktop', t + '-test', 'xvfb-run', ['-a', process.execPath, path.join('linux', 'ci', t + '-test.js'), exe], { wait: ['app'], env: { APPIMAGE: exe } }); }
 for (const t of DEMO) add('demo', 'demo-' + t, process.execPath, ['ci/' + t + '-test.js', 'www', path.join(ROOT, 'out', 'all-' + t)], { cwd: path.join(ROOT, 'android-app'), wait: ['web'] });
 for (const t of NODE) add('node', t + '-test', process.execPath, [path.join('linux', 'ci', t + '-test.js')]);
+for (const t of ANDROID_NODE) add('node', 'android-' + t + '-test', process.execPath, [path.join('android-app', 'ci', t + '-test.js')]);
 
 const CHANGED = arg('changed');
 if (CHANGED) {

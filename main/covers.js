@@ -170,9 +170,11 @@ async function downloadEx(url, dest, opt) { // opt.zip (beta.10): a .zip is want
   }
 }
 async function download(url, dest, opt) { return (await downloadEx(url, dest, opt)) === 'ok'; }
-const { isImageBuf } = require('./imgcheck'); // (beta.8) PNG, JPEG, WebP, GIF, BMP or AVIF/HEIF by its first bytes (beta.10: shared with stremio / archive / pccovers)
+const { isImageBuf } = require('./imgcheck');
+const { readCapped } = require('./fetchcap'); // (polish) downloads read with a size cap, never held whole however big // (beta.8) PNG, JPEG, WebP, GIF, BMP or AVIF/HEIF by its first bytes (beta.10: shared with stremio / archive / pccovers)
 async function saveBody(r, dest, zip) {
-  const buf = Buffer.from(await r.arrayBuffer());
+  const buf = await readCapped(r, (zip ? 64 : 32) * 1048576); // a cover scan, or GameTDB's database zip: far under this; past it, not what was asked for
+  if (!buf) return 'busy'; // too big: asked again another day, never saved and never remembered as missing
   if (buf.length < 1024) return false; // not a real image
   // (beta.8) a 200 that isn't a picture (a Wi-Fi sign-in page, a CDN error page) is never saved as the cover: art that's
   // there is never fetched again, so it would stay broken. Asked again later. (beta.10) zip: a zip's own first bytes instead
