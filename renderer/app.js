@@ -61,17 +61,19 @@ const HEX6=/^#[0-9a-f]{6}$/i,darker=(h,k)=>"#"+[1,3,5].map(i=>Math.round(parseIn
 function boxTint(g,base){const pc=cfgInfo&&cfgInfo.config&&cfgInfo.config.pc;if(!pc||!g||g.artFrom!=="console"||!g.boxPlat)return base;
   const per=pc.boxColors&&pc.boxColors[g.boxPlat==="xboxone"?"xone":g.boxPlat],c=HEX6.test(per||"")?per:HEX6.test(pc.boxColor||"")?pc.boxColor:"";
   return c?{...base,caseColor:c,caseSide:darker(c,.72)}:base}
-// (Shelvish) a Japan cartridge's box can stand the other way up: a Super Famicom box is a tall
+// (Shelvish) a Japan release's box can differ from the US one: a Super Famicom box is a tall
 // portrait box (~10.5 x 19 x 3 cm, ratio .55, about 1.5x as tall as the US landscape box), and a
 // Japanese N64 box is upright too (~13.5 x 19 x 3.5 cm, ratio .71, about 1.4x taller than wide where
-// the US box is 1.4x wider than tall), not the sideways US one. The filename says so, but only
-// "(Japan)" as the sole region: a multi-region "(Japan, USA)" release is the landscape box (Larry's
-// library has one), so any list naming another region keeps the default shape. A sole-Japan game's
-// box takes the portrait shape on the same
-// shelf. hRel: its height against the shelf's box height; depth is thickness/width as everywhere,
-// so the spine stays about as thick as its neighbours'.
-const JP_PORTRAIT={snes:{ratio:.55,hRel:1.52,depth:.44},n64:{ratio:.71,hRel:1.45,depth:.39}};
-const regionBox=(g,base,sysId)=>{const o=JP_PORTRAIT[sysId];return o&&g&&/\(japan\s*\)/i.test(String(g.file||""))?{...base,...o}:base};
+// the US box is 1.4x wider than tall), not the sideways US one. Saturn and Mega CD went the other
+// way in Japan: standard CD jewel cases (square 120x120mm insert, like PS1/Dreamcast) instead of
+// the tall US longbox/clamshell, so ratio 1 at jewel height (hRel .72) with jewel corners/edge and
+// no front band (the art carries its own). The filename says so, but only "(Japan)" as the sole
+// region: a multi-region "(Japan, USA)" release keeps the default shape (Larry's library has one),
+// so any list naming another region is unchanged. hRel: its height against the shelf's box height;
+// depth is thickness/width as everywhere, so the spine stays about as thick as its neighbours'.
+const JP_JEWEL={ratio:1,hRel:.72,depth:.058,rc:.012,re:.06,edge:.02,band:null};
+const JP_SHAPE={snes:{ratio:.55,hRel:1.52,depth:.44},n64:{ratio:.71,hRel:1.45,depth:.39},saturn:JP_JEWEL,segacd:JP_JEWEL};
+const regionBox=(g,base,sysId)=>{const o=JP_SHAPE[sysId];return o&&g&&/\(japan\s*\)/i.test(String(g.file||""))?{...base,...o}:base};
 const stOf=g=>{
   const sh=shelfFor(g)||{};
   const base=(g&&g.artFrom==='console'&&g.boxPlat&&STYLE[g.boxPlat])||STYLE[sh.id]||STYLE.media;
@@ -4925,7 +4927,7 @@ window.Shelf={
   // a PC game in a console box: the case colours the shelf gives it (android-app/ci/boxcolor-test.js)
   _boxStyle:plat=>{const b=stOf({kind:"steam",artFrom:"console",boxPlat:plat});return {case:b.caseColor,side:b.caseSide}},
   _caseOf:id=>{const os=STYLE[id];return os?{ratio:os.ratio,h:os.h||1,...boxShape(os,id)}:null}, // (tests: a console's box proportions as the shelf draws them)
-  _regionBox:(sysId,file)=>{const os=regionBox({file},STYLE[sysId],sysId);return os?{ratio:os.ratio,hRel:os.hRel||1,depth:os.depth}:null}, // (tests: a Japan cartridge's portrait box)
+  _regionBox:(sysId,file)=>{const os=regionBox({file},STYLE[sysId],sysId);return os?{ratio:os.ratio,hRel:os.hRel||1,depth:os.depth,rc:os.rc,band:os.band||null}:null}, // (tests: a sole-(Japan) release's own box shape)
   _edge:{dominantColor,isCardBox,isCardId:id=>isCardBox(STYLE[id]),paint:(el,url)=>paintEdge(el,{id:"edge-test",art:{front:url}},STYLE.n64)}, // (tests: the cardboard right-side colour sampler)
   // manual sorting test hooks (android-app/ci/sortdrag-test.js)
   _sort:{state:()=>({sel,sort:sortBy,cfg:cfgInfo&&cfgInfo.config.ui.sort,custom:JSON.stringify((cfgInfo&&cfgInfo.config.ui.customSort)||{}),order:cur()?cur().items.map(g=>g.id).join(","):"",drag:!!drag}),
