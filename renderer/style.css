@@ -85,6 +85,20 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radi
 .f-front{transform:translateZ(calc(var(--bd)/2))}
 .f-back{transform:rotateY(180deg) translateZ(calc(var(--bd)/2))}
 .f-front img,.f-back img{width:100%;height:100%;display:block;object-fit:cover;max-width:none}
+.f-front img{position:relative;z-index:1}
+/* a case whose cover hasn't landed yet still reads as a filled case, never a blank one (Larry: the whole
+   shelf should look filled in): a solid printed-looking front in the game's own hue, system + title on it,
+   under the cover picture; the picture covers it the moment it loads (.filled then drops it entirely).
+   Pure CSS/text, so mounting it costs no decode and the scroll step stays cheap. */
+.cover-ph{position:absolute;top:var(--edge);right:var(--edge);bottom:var(--edge);left:var(--edge-in,var(--edge));z-index:0;
+  display:flex;flex-direction:column;padding:9% 9% 12%;box-sizing:border-box;overflow:hidden;color:#fff;
+  background:radial-gradient(circle at 78% 30%,hsla(calc(var(--ph-hue,220) + 50),75%,62%,.85) 0 16%,transparent 17%),
+    linear-gradient(165deg,hsl(var(--ph-hue,220),52%,36%),hsl(calc(var(--ph-hue,220) + 45),58%,17%))}
+.cover-ph-sys{font-size:calc(var(--bh)*.032);font-weight:700;letter-spacing:.14em;opacity:.85;text-transform:uppercase}
+.cover-ph-title{margin-top:12%;font-size:calc(var(--bh)*.078);font-weight:800;line-height:1.14;overflow:hidden;text-shadow:0 2px 10px rgba(0,0,0,.45)}
+.slot.filled .cover-ph{display:none}
+.slot.unreveal .cover-ph{opacity:0} /* the Surprise tile fading out stays a fade, not a title card */
+.slot.notinst .cover-ph{filter:grayscale(1) brightness(.55) contrast(.9)}
 /* highlight over the solid case: a soft top-edge rim and a faint fresnel darkening at the far edges (static, so
    never repainted), plus .glare — the specular band — which is its own composited layer moved by transform.
    The band layer is 1.2 faces wide (it was 3): every new case has to draw it, and the band never reaches further than
