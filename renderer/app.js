@@ -64,12 +64,14 @@ function boxTint(g,base){const pc=cfgInfo&&cfgInfo.config&&cfgInfo.config.pc;if(
 // (Shelvish) a Japan cartridge's box can stand the other way up: a Super Famicom box is a tall
 // portrait box (~10.5 x 19 x 3 cm, ratio .55, about 1.5x as tall as the US landscape box), and a
 // Japanese N64 box is upright too (~13.5 x 19 x 3.5 cm, ratio .71, about 1.4x taller than wide where
-// the US box is 1.4x wider than tall), not the sideways US one. The filename says so ("(Japan)", or
-// a region list starting "(Japan, …)"), so that game's box takes the portrait shape on the same
+// the US box is 1.4x wider than tall), not the sideways US one. The filename says so, but only
+// "(Japan)" as the sole region: a multi-region "(Japan, USA)" release is the landscape box (Larry's
+// library has one), so any list naming another region keeps the default shape. A sole-Japan game's
+// box takes the portrait shape on the same
 // shelf. hRel: its height against the shelf's box height; depth is thickness/width as everywhere,
 // so the spine stays about as thick as its neighbours'.
 const JP_PORTRAIT={snes:{ratio:.55,hRel:1.52,depth:.44},n64:{ratio:.71,hRel:1.45,depth:.39}};
-const regionBox=(g,base,sysId)=>{const o=JP_PORTRAIT[sysId];return o&&g&&/\(japan(?:\s*,|\))/i.test(String(g.file||""))?{...base,...o}:base};
+const regionBox=(g,base,sysId)=>{const o=JP_PORTRAIT[sysId];return o&&g&&/\(japan\s*\)/i.test(String(g.file||""))?{...base,...o}:base};
 const stOf=g=>{
   const sh=shelfFor(g)||{};
   const base=(g&&g.artFrom==='console'&&g.boxPlat&&STYLE[g.boxPlat])||STYLE[sh.id]||STYLE.media;
