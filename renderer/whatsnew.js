@@ -8,6 +8,27 @@
 //   sections: [{ h, items: [[headline, more]] }] }; newest first.
 window.BS_WHATSNEW = [
   {
+    version: '1.14.0.0', android: '1.14.0.0', date: '2026-12-16', title: "A Ports shelf for Quiver and RecompLauncher, Japan boxes stand tall, square PS1 covers",
+    highlights: [
+      "New Ports shelf: Quiver Launcher and RecompLauncher games you've actually downloaded, wearing their original game's box art",
+      "SNES and N64 games with (Japan) in the filename stand portrait, as Super Famicom and Japanese N64 boxes do",
+      "PlayStation and Dreamcast covers are square, like the printed insert, so they no longer crop top and bottom"
+    ],
+    platforms: [
+      "All platforms: Windows portable, Linux AppImage and Android builds. Ports detection is a Windows feature (Quiver and RecompLauncher are Windows launchers)."
+    ],
+    sections: [
+      { h: "New", items: [
+        ["The Ports shelf", "Games installed through Quiver Launcher or RecompLauncher now get their own Ports shelf instead of landing on Custom (hand-added games and Quiver tools/emulators stay on Custom). Only games actually downloaded appear — Quiver reads installs.json, not just your library list, and the program must be on disk either way. Each port wears its original game's box (front, back and spine from the original console), found via the launcher's catalog."],
+        ["Find Quiver anywhere", "Portable Quiver installs are detected, including on an external drive: Settings \u2192 Find Quiver searches every drive a few folders deep for a portable copy (the live install wins over a stale unzip), and RecompLauncher gets the same search."]
+      ] },
+      { h: "Changed", items: [
+        ["Japan boxes stand portrait", "SNES and N64 games with (Japan) in the filename take the tall portrait box their Japanese releases came in (Super Famicom ~10.5 x 19 cm, Japanese N64 ~13.5 x 19 cm), on the same shelf as the landscape US boxes."],
+        ["Square jewel covers", "PlayStation and Dreamcast case fronts are now square, matching the 120 x 120 mm printed insert the cover art is scanned from, so covers no longer lose their top and bottom edges."]
+      ] }
+    ]
+  },
+  {
     version: '1.13.0.0', android: '1.13.0.0', date: '2026-12-15', title: "Shelvish all the way through: the rebrand, solid cases, and cartridge boxes in colour",
     highlights: [
       "The rebrand is complete: Shelvish name, shrug logo and icon everywhere, on Windows, Linux and Android",
