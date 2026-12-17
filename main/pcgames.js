@@ -26,6 +26,46 @@ let log = () => {}, dataDir = '';
 const isFile = p => { try { return fs.statSync(p).isFile(); } catch { return false; } };
 const isDir = p => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
 const readJson = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, '')); } catch { return null; } };
+// (Shelvish) a port's name as its folder/program/catalog slug gives it is often machine-formatted
+// ("BreathOfTheWild-BotWRecompiledWindows" in Larry's Quiver library: no spaces, a duplicated acronym, build
+// tokens on the end), which read badly on the shelf and matched no box art. Clean only machine-looking names;
+// a name already written for people ("Zelda 64: Recompiled", "Body Harvest", "(C-12) Final Resistance") is
+// left exactly as it is. The cleaned name is both the display title and the art-lookup title.
+const PORT_SUFFIX = /^(windows|win64|win32|win|x64|x86|linux|macos|mac|pc|recompiled|recomp|decomp)$/i; // not "port": Mystery_Port is a name
+const SMALL_WORD = /^(of|the|and|a|an|in|on|to|for)$/i;
+function cleanPortTitle(raw) {
+  let t = String(raw || '').trim().replace(/\.exe$/i, '');
+  if (!t) return '';
+  t = t.replace(/\s*[\[(](windows|win64|win32|x64|linux|macos|mac|pc)[\])]\s*$/i, '')
+       .replace(/[\s._-]+v?\d+(\.\d+)+[a-z]?$/i, '').trim(); // "(Windows)", " v1.2.3" on the end
+  const allCaps = /[A-Z]/.test(t) && t === t.toUpperCase();
+  if (/\s/.test(t) && !allCaps && !/_/.test(t)) return t; // already a person's title: keep it verbatim
+  if (!allCaps && !/[-_.\s]/.test(t) && !/[a-z][A-Z]|[A-Za-z]\d|\d[A-Za-z]/.test(t)) return t; // one plain word ("ares"): its own styling
+  let segs = t.split(/[-_.\s]+/).filter(Boolean);
+  // build/platform tokens on the end, as their own segment or glued to the last one ("…RecompiledWindows")
+  for (let i = 0; i < 6 && segs.length; i++) {
+    const last = segs[segs.length - 1];
+    if (segs.length > 1 && PORT_SUFFIX.test(last)) { segs.pop(); continue; }
+    const m = /(windows|win64|win32|recompiled|recomp|decomp|linux|macos)$/i.exec(last);
+    if (m && last.length > m[0].length + 2) { segs[segs.length - 1] = last.slice(0, -m[0].length); continue; }
+    break;
+  }
+  const wordsOf = seg => seg.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .replace(/([A-Za-z])(\d)/g, '$1 $2').replace(/(\d)([A-Za-z]{2,})/g, '$1 $2').split(' ').filter(Boolean);
+  // a duplicated acronym segment ("BreathOfTheWild-BotW": initials BOTW): drop it before camel-splitting
+  if (segs.length > 1) {
+    const last = segs[segs.length - 1], init = segs.slice(0, -1).flatMap(wordsOf).map(w => w[0]).join('');
+    if (/^[A-Za-z]{3,6}$/.test(last) && last.toLowerCase() === init.toLowerCase()) segs.pop();
+  }
+  let words = segs.flatMap(wordsOf);
+  words = words.map((w, i) => {
+    if (/^(ii|iii|iv|vi|vii|viii|ix|xi|xii|hd|dx|64)$/i.test(w)) return w.toUpperCase() === '64' ? w : w.toUpperCase();
+    if (i > 0 && SMALL_WORD.test(w)) return w.toLowerCase();
+    if (allCaps || /^[a-z]+$/.test(w)) return w[0].toUpperCase() + w.slice(1).toLowerCase();
+    return w;
+  });
+  return words.join(' ').trim() || t;
+}
 // an original console's name as a launcher's catalog gives it -> Shelvish's shelf id for it (for the original box art)
 const PLAT = { n64: 'n64', snes: 'snes', nes: 'nes', gb: 'gb', gbc: 'gbc', gba: 'gba', nds: 'nds', ds: 'nds', '3ds': 'n3ds', n3ds: 'n3ds', gc: 'gc', gamecube: 'gc', wii: 'wii', wiiu: 'wiiu', switch: 'sw', sw: 'sw', ps1: 'psx', psx: 'psx', ps2: 'ps2', ps3: 'ps3', ps4: 'ps4', ps5: 'ps5', psp: 'psp', psvita: 'psvita', vita: 'psvita', dc: 'dreamcast', dreamcast: 'dreamcast', saturn: 'saturn', genesis: 'megadrive', megadrive: 'megadrive', mastersystem: 'mastersystem', gamegear: 'gamegear', segacd: 'segacd', '32x': 'sega32x', sega32x: 'sega32x', xbox: 'xbox', x360: 'x360', arcade: 'arcade', pcengine: 'pcengine', neogeo: 'neogeo' };
 const platOf = v => PLAT[String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '')] || '';
@@ -340,7 +380,7 @@ function quiver3(root) {
     if (!dir || !isDir(dir)) continue; // listed but not installed
     const exe = mainExe(dir); if (!exe) continue;
     const own = names[a.repository] || names[folder] || names[a.name];
-    out.push({ key: a.repository || folder, title: String(own || a.name || a.project || folder).trim(), exe, icon: typeof a.appIconUrl === 'string' && /^https:\/\//.test(a.appIconUrl) ? a.appIconUrl : '', tags: Array.isArray(a.tags) ? a.tags.map(String) : [], shelf: 'ports', artTitle: String(a.name || '').trim() });
+    out.push({ key: a.repository || folder, title: cleanPortTitle(own || a.name || a.project || folder), exe, icon: typeof a.appIconUrl === 'string' && /^https:\/\//.test(a.appIconUrl) ? a.appIconUrl : '', tags: Array.isArray(a.tags) ? a.tags.map(String) : [], shelf: 'ports', artTitle: cleanPortTitle(a.name || own || folder) });
   }
   return out;
 }
@@ -376,8 +416,8 @@ function quiver4(root) {
     if (!exe || !isFile(exe)) exe = dir && isDir(dir) ? mainExe(dir) : null;
     if (!exe || !/\.exe$/i.test(exe)) continue;
     const it = byId.get(String(id)) || {}, ov = it.overrides || {}, ce = cat[String(id)] || {}; // (issue 16: the catalog's name, as Quiver shows it)
-    const title = String(ov.name || (it.custom && it.custom.name) || (it.local && it.local.name) || ce.name || it.slug || ce.slug || i.folder || path.basename(path.dirname(exe))).trim();
-    const orig = catOrig(ce); out.push({ key: String(id), title, exe, icon: typeof ov.cover === 'string' && /^https:\/\//.test(ov.cover) ? ov.cover : catIcon(ce), coverUrl: catIcon(ce), tags: Array.isArray(ce.tags) ? ce.tags.map(String).slice(0, 20) : [], ...orig, shelf: /^(emulators|tools)$/i.test(grp[0] || '') ? '' : orig.shelf });
+    const title = cleanPortTitle(ov.name || (it.custom && it.custom.name) || (it.local && it.local.name) || ce.name || it.slug || ce.slug || i.folder || path.basename(path.dirname(exe)));
+    const orig = catOrig(ce); if (!orig.artTitle) orig.artTitle = title; out.push({ key: String(id), title, exe, icon: typeof ov.cover === 'string' && /^https:\/\//.test(ov.cover) ? ov.cover : catIcon(ce), coverUrl: catIcon(ce), tags: Array.isArray(ce.tags) ? ce.tags.map(String).slice(0, 20) : [], ...orig, shelf: /^(emulators|tools)$/i.test(grp[0] || '') ? '' : orig.shelf });
   }
   return out;
 }
@@ -405,10 +445,10 @@ function quiverNames(root) {
     if (!a || typeof a !== 'object') continue; const repo = typeof a.repository === 'string' ? a.repository : '';
     const title = String(own[repo] || own[a.folderName] || own[a.name] || a.name || a.project || '').trim(); if (!title) continue;
     const v = { title, icon: typeof a.appIconUrl === 'string' && /^https:\/\//.test(a.appIconUrl) ? a.appIconUrl : '', tags: Array.isArray(a.tags) ? a.tags.map(String) : [] };
-    for (const k of [a.folderName, a.project, repo.split('/').pop(), a.name]) put(k, v);
+    for (const k of [a.folderName, a.project, repo.split('/').pop(), a.name, cleanPortTitle(a.name || a.project || '')]) put(k, v);
   }
   // (issue 16) Quiver 4's catalog: by its slug, its name and the id's last part ("github:owner/repo" → repo)
-  for (const e of Object.values(quiverCatalog(root))) { const v = { title: e.name.trim(), icon: catIcon(e), coverUrl: catIcon(e), tags: Array.isArray(e.tags) ? e.tags.map(String).slice(0, 20) : [], ...catOrig(e) }; for (const k of [e.slug, e.id.split(/[:/]/).pop(), e.name]) put(k, v); }
+  for (const e of Object.values(quiverCatalog(root))) { const v = { title: e.name.trim(), icon: catIcon(e), coverUrl: catIcon(e), tags: Array.isArray(e.tags) ? e.tags.map(String).slice(0, 20) : [], ...catOrig(e) }; for (const k of [e.slug, e.id.split(/[:/]/).pop(), e.name, cleanPortTitle(e.name), v.artTitle]) put(k, v); }
   const lib = readJson(path.join(root, 'library.json')), items = Array.isArray(lib) ? lib : lib && Array.isArray(lib.items) ? lib.items : lib && typeof lib === 'object' ? Object.values(lib) : [];
   for (const it of items.slice(0, 5000)) {
     if (!it || typeof it !== 'object') continue; const ov = it.overrides || {};
@@ -439,8 +479,11 @@ function quiverLoose(appsDir, listed, names, grouped) {
     const dir = path.resolve(d), pre = dir.toLowerCase() + path.sep;
     if (inside.some(x => x.startsWith(pre))) continue;
     const exe = mainExe(dir); if (!exe) continue;
-    const hit = names && (names.get(qKey(e.name)) || names.get(qBare(e.name))); // (the id stays the folder's: a game already on the shelf keeps its settings)
-    out.push({ key: e.name, title: hit ? hit.title : e.name.replace(/[_.]+/g, ' ').replace(/\s+/g, ' ').trim() || titleFromExe(exe), exe, icon: hit ? hit.icon : '', coverUrl: hit ? hit.coverUrl || '' : '', tags: hit ? hit.tags : [], artTitle: hit ? hit.artTitle || '' : '', plat: (hit && hit.plat) || platOf(group), shelf: /^(emulators|tools)$/i.test(group) ? '' : (hit && hit.shelf) || 'ports' });
+    const clean = cleanPortTitle(e.name) || cleanPortTitle(titleFromExe(exe));
+    let hit = names && (names.get(qKey(e.name)) || names.get(qBare(e.name)) || names.get(qKey(clean)));
+    if (!hit && names && qKey(clean).length >= 8) { // "BreathOfTheWild-…" -> catalog/original "The Legend of Zelda: Breath of the Wild"
+      for (const [k, v] of names) if (k.length > qKey(clean).length && k.endsWith(qKey(clean))) { hit = v; break; } }
+    out.push({ key: e.name, title: hit ? cleanPortTitle(hit.title) : clean, exe, icon: hit ? hit.icon : '', coverUrl: hit ? hit.coverUrl || '' : '', tags: hit ? hit.tags : [], artTitle: (hit && hit.artTitle) || clean, plat: (hit && hit.plat) || platOf(group), shelf: /^(emulators|tools)$/i.test(group) ? '' : (hit && hit.shelf) || 'ports' });
   }
   return out;
 }
@@ -506,8 +549,8 @@ function recompGames(chosen) {
       if ((!exe || !isFile(exe)) && dir && isDir(dir)) exe = mainExe(dir) || '';
       if (!exe || !/\.exe$/i.test(exe) || !isFile(exe)) continue; // listed but its program isn't there: not downloaded (or moved)
       const a = cat.apps.get(String(id)) || {}, t = a.title ? cat.titles.get(String(a.title)) : null;
-      const title = String(i.name || a.name || id).trim();
-      const artTitle = String(a.game || (t && t.name) || i.game || '').trim();
+      const title = cleanPortTitle(i.name || a.name || id);
+      const artTitle = String(a.game || (t && t.name) || i.game || '').trim() || title;
       const gid = 'recomp-' + slug(id); if (seen.has(gid) || seen.has(exe.toLowerCase())) continue; seen.add(gid); seen.add(exe.toLowerCase());
       const cover = [a.cover, a.hero, a.icon].find(u => typeof u === 'string' && /^https:\/\//.test(u)) || '';
       out.push({ id: gid, source: 'recomp', key: String(id), title, exe, dir, icon: cover, coverUrl: cover, tags: Array.isArray(a.tags) ? a.tags.map(String).slice(0, 20) : [], artTitle, plat: platOf(a.origin), shelf: 'ports' });
@@ -591,5 +634,5 @@ async function steamSearch(term, exact) {
   const want = norm(t); return items.filter(x => norm(x.name) === want).slice(0, 3);
 }
 
-module.exports = { init, epicGames, quiverGames, quiverFind, quiverRoots, recompGames, recompFind, recompRoots, customGames, titleFromExe, mainExe, remember, byId, all, steamIdOf, matchSteam, steamSearch, EPIC_DIR,
+module.exports = { init, _cleanPortTitle: cleanPortTitle, epicGames, quiverGames, quiverFind, quiverRoots, recompGames, recompFind, recompRoots, customGames, titleFromExe, mainExe, remember, byId, all, steamIdOf, matchSteam, steamSearch, EPIC_DIR,
   storeGames, storeApps, isShellApp, gogGames, ubisoftGames, eaGames, xboxGames, hoyoGames, hoyoFromTree, HOYO, parseReg, xboxRoots, eaFromDirs, xboxScan, publisherId, _xboxIo: xboxIo, _xboxReset: () => { xboxFam = null; } };

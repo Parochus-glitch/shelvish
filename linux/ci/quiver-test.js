@@ -25,7 +25,7 @@ try {
   let g = pc.quiverGames(q3);
   const t3 = g.map(x => x.title).sort();
   check('Quiver 3: the listed app is there', t3.includes('Ship of Harkinian'), t3);
-  check('Quiver 3: an app in Apps\\ that apps.json doesn\'t show gets its case, started from its own program (not the uninstaller)', g.some(x => x.title === 'Zelda64Recomp' && /Zelda64Recompiled\.exe$/.test(x.exe)), JSON.stringify(g));
+  check('Quiver 3: an app in Apps\\ that apps.json doesn\'t show gets its case, started from its own program (not the uninstaller)', g.some(x => x.title === 'Zelda 64' && /Zelda64Recompiled\.exe$/.test(x.exe)), JSON.stringify(g));
   check('Quiver 3: a listed app is not added a second time, a temp folder and a folder with no program are left out', g.length === 2, t3);
   g = pc.quiverGames(q3);
   check('a rescan gives the same games with the same ids', JSON.stringify(g.map(x => x.id).sort()) === JSON.stringify(pc.quiverGames(q3).map(x => x.id).sort()) && g.length === 2);
@@ -39,7 +39,7 @@ try {
   exe(path.join(apps4, 'Sonic_Unleashed_Recomp', 'UnleashedRecomp.exe'));
   g = pc.quiverGames('').filter(x => /QuiverApps/.test(x.exe));
   const t4 = g.map(x => x.title).sort();
-  check('Quiver 4: the installed app and the one installs.json doesn\'t show yet are both there, once each', t4.length === 2 && t4.includes('Perfect Dark') && t4.includes('Sonic Unleashed Recomp'), t4);
+  check('Quiver 4: the installed app and the one installs.json doesn\'t show yet are both there, once each', t4.length === 2 && t4.includes('Perfect Dark') && t4.includes('Sonic Unleashed'), t4);
 
   // (issue 16 again) an app in the apps folder that Quiver's list names without pointing at its folder gets the list's name
   // (the one the first import gave it), not the folder's; a versioned folder too; a folder no entry matches keeps its own
@@ -130,6 +130,34 @@ try {
   put(path.join(rNest, 'library.json'), JSON.stringify({ installed: {} }));
   check('Find RecompLauncher: a copy on an external drive is found; none is a clean not-found',
     pc.recompFind({ roots }) === rNest && pc.recompFind({ roots: [{ dir: drvH, depth: 3 }] }) === null, pc.recompFind({ roots }));
+
+  // (Shelvish) machine-formatted port names (Larry's Quiver library: "BreathOfTheWild-BotWRecompiledWindows"
+  // showed raw with placeholder art) are cleaned for display and art lookup; people's titles are untouched
+  const cleanCases = [
+    ['BreathOfTheWild-BotWRecompiledWindows', 'Breath of the Wild'],
+    ['Body Harvest', 'Body Harvest'], ['(C-12) Final Resistance', '(C-12) Final Resistance'],
+    ['Zelda 64: Recompiled', 'Zelda 64: Recompiled'], ['Zelda64Recomp', 'Zelda 64'],
+    ['Sonic_Unleashed_Recomp', 'Sonic Unleashed'], ['Mystery_Port', 'Mystery Port'],
+    ['ALL_CAPS_GAME', 'All Caps Game'], ['kebab-case-game', 'Kebab Case Game'],
+    ['GameName v1.2', 'Game Name'], ['Game (Windows)', 'Game'], ['GameRecomp', 'Game'],
+    ['Starship-v1.0.2', 'Starship'], ['METAL_GEAR_SOLID', 'Metal Gear Solid'],
+    ['the-legend-of-zelda', 'The Legend of Zelda'], ['SuperMario64', 'Super Mario 64'],
+    ['PerfectDark', 'Perfect Dark'], ['ship-of-harkinian', 'Ship of Harkinian'],
+    ['Game_Name_Windows', 'Game Name'], ['F-ZeroGXRecompiled', 'F Zero GX'],
+  ];
+  const badClean = cleanCases.filter(([raw, want]) => pc._cleanPortTitle(raw) !== want)
+    .map(([raw, want]) => raw + ' -> ' + pc._cleanPortTitle(raw) + ' (want ' + want + ')');
+  check('Ports: machine-formatted names clean up; good titles are preserved verbatim', !badClean.length, badClean.join('; '));
+  // a loose folder whose catalog entry is only findable by the original game's title suffix gets that entry
+  const qBotw = path.join(tmp, 'QuiverBotw'), appsBotw = path.join(tmp, 'QuiverAppsBotw');
+  put(path.join(qBotw, 'apps-folder.json'), JSON.stringify({ path: appsBotw }));
+  put(path.join(qBotw, 'installs.json'), '{}'); put(path.join(qBotw, 'library.json'), '[]');
+  put(path.join(qBotw, 'catalog.json'), JSON.stringify({ 'github:x/botw': { id: 'github:x/botw', slug: 'botw-recompiled', name: 'BotW Recompiled', projectType: 'port', games: [{ title: 'The Legend of Zelda: Breath of the Wild' }], consoles: ['wiiu'], libraryArt: { capsule: 'https://example.com/botw.jpg' }, tags: [] } }));
+  exe(path.join(appsBotw, 'BreathOfTheWild-BotWRecompiledWindows', 'BotW.exe'));
+  const gBotw = pc.quiverGames(qBotw).filter(x => x.exe.includes(appsBotw));
+  check('Ports: a loose BreathOfTheWild folder finds its catalog entry by original-title suffix, cleaned name + art title + console',
+    gBotw.length === 1 && gBotw[0].title === 'BotW Recompiled' && gBotw[0].artTitle === 'The Legend of Zelda: Breath of the Wild' && gBotw[0].plat === 'wiiu' && gBotw[0].coverUrl === 'https://example.com/botw.jpg',
+    JSON.stringify(gBotw));
 } catch (e) { check('ran without an error', false, e.stack); }
 finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 console.log(fails ? `\n${fails} check(s) failed` : '\nAll checks passed');

@@ -524,6 +524,31 @@ function originalBox(title, plat, region) {
   const all = (idx.images && idx.images[hit.id]) || [], one = type => { const x = pickImages(all, type, region)[0]; return x ? LB_IMG + encodeURI(x.file) : ''; };
   return { plat, platform, name: hit.name, url: LB_IMG + encodeURI(f.file), back: one('Box - Back'), spine: one('Box - Spine') };
 }
+// (Shelvish, Ports) a port whose original console is unknown (a loose Quiver folder, a catalog miss): its
+// cleaned title looked up across every console LaunchBox has, exact normalised title only, or an entry whose
+// title ends with it ("Breath of the Wild" -> "The Legend of Zelda: Breath of the Wild", Wii U before Switch:
+// the original release first). The exactness is the safeguard against a wrong game's box.
+const PORT_PLAT_ORDER = ['nes', 'snes', 'n64', 'gb', 'gbc', 'gba', 'nds', 'n3ds', 'gc', 'wii', 'wiiu', 'sw', 'sw2', 'psx', 'ps2', 'ps3', 'ps4', 'ps5', 'psp', 'psvita', 'megadrive', 'dreamcast', 'saturn', 'xbox', 'x360'];
+function portBox(title, region) {
+  const idx = readyIndex(); if (!idx || !title) return null;
+  const want = norm(title); if (!want || want.length < 4) return null;
+  const suffixOk = want.split(' ').length >= 3;
+  let suffixHit = null;
+  for (const plat of PORT_PLAT_ORDER) {
+    const platform = LAUNCHBOX[plat], list = platform && idx.games[platform]; if (!list || !list.length) continue;
+    const fronts = g => ((idx.images && idx.images[g.id]) || []).filter(i => i.type === 'Box - Front');
+    const exact = list.filter(g => g.n === want && fronts(g).length);
+    const hit = exact.length ? exact.reduce((a, b) => fronts(b).length > fronts(a).length ? b : a)
+      : suffixOk && !suffixHit ? list.find(g => g.n.endsWith(' ' + want) && fronts(g).length) : null;
+    if (!hit) continue;
+    const f = pickImages(fronts(hit), 'Box - Front', region)[0]; if (!f) continue;
+    const all = (idx.images && idx.images[hit.id]) || [], one = type => { const x = pickImages(all, type, region)[0]; return x ? LB_IMG + encodeURI(x.file) : ''; };
+    const box = { plat, platform, name: hit.name, url: LB_IMG + encodeURI(f.file), back: one('Box - Back'), spine: one('Box - Spine') };
+    if (exact.length) return box;
+    suffixHit = suffixHit || box; // keep looking for an exact title on a later console before settling
+  }
+  return suffixHit;
+}
 function pickImages(imgs, type, region) {
   const c = (imgs || []).filter(i => i.type === type && i.file);
   const pref = /Back/.test(type) ? BACK_PREF : REGION_PREF;
@@ -916,6 +941,6 @@ function hasInfo() { return idxStamp() > 0; } // cheap: never parses the index j
 
 // the index, built (downloaded) if it has to be: Art Studio's "build the LaunchBox index" button
 async function buildIndex(progress) { if (lbOverride) return true; await launchboxIndex(progress || (() => {})); return true; }
-module.exports = { _setIndex: x => { lbOverride = x; }, _fetchInto: (...a) => fetchInto(...a), _fullDrives: () => [...fullDrives], LAUNCHBOX, PC_BOX_PLATS, consoleBox, consoleBoxes, originalBox, setArtName, artGame, artMatches, init, matchTitle, matchName, lookupNames, sgMatch, setSpineCutter, setCartMaker, makeCart, CART_SYS, discId, downloadCovers, coverage, cancel, pause, isPaused, isImageBuf, HD_MIN, gameInfo, flushInfoCache, hasInfo, invalidateInfo, norm, launchboxMatch, libretroMatch, pickImages,
+module.exports = { _setIndex: x => { lbOverride = x; }, _fetchInto: (...a) => fetchInto(...a), _fullDrives: () => [...fullDrives], LAUNCHBOX, PC_BOX_PLATS, consoleBox, consoleBoxes, originalBox, portBox, setArtName, artGame, artMatches, init, matchTitle, matchName, lookupNames, sgMatch, setSpineCutter, setCartMaker, makeCart, CART_SYS, discId, downloadCovers, coverage, cancel, pause, isPaused, isImageBuf, HD_MIN, gameInfo, flushInfoCache, hasInfo, invalidateInfo, norm, launchboxMatch, libretroMatch, pickImages,
   // Art Studio (main/artstudio.js) reuses these rather than keeping its own copies
   candidates, libretroAll, libretroIndex, readyIndex, indexState, buildIndex, refreshIndex, cancelRefresh, indexInfo, edition, lbRegion, lrRegion, tdbRegion, download, downloadEx, sizeOf, artFile, isLow, placeArt, setOnPlaced, replacedFor, cutSpine, cutBack, canCut: () => !!spineCutter, pool, KINDS, ART_EXT, REPLACED };

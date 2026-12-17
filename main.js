@@ -1961,7 +1961,7 @@ async function pcConsoleBoxes(games) {
   try {
     for (const g of want) {
       if (launcher.isRunning() || launching) break;
-      const box = (g.artTitle && g.boxPlat ? covers.originalBox(g.artTitle, g.boxPlat, cfg.ui.artRegion) : null) || (g.platform === 'ports' ? covers.consoleBox(g.artTitle || g.title, cfg.ui.artRegion) : covers.consoleBox(g.title, cfg.ui.artRegion)); if (!box) { pcBoxNone.add(g.id); continue; } // (Shelvish: original console first)
+      const box = (g.artTitle && g.boxPlat ? covers.originalBox(g.artTitle, g.boxPlat, cfg.ui.artRegion) : null) || (g.platform === 'ports' ? covers.portBox(g.artTitle || g.title, cfg.ui.artRegion) || covers.consoleBox(g.artTitle || g.title, cfg.ui.artRegion) : covers.consoleBox(g.title, cfg.ui.artRegion)); // (Shelvish: a port with no known console still finds its original box by exact title) if (!box) { pcBoxNone.add(g.id); continue; } // (Shelvish: original console first)
       // the back and spine first (when that release's are scanned), the front last: the front is what says the game is done
       for (const [part, url] of [['back', box.back], ['spine', box.spine], ['', box.url]]) {
         if (!url) continue; const buf = await fetchImage(url); if (!buf) continue;

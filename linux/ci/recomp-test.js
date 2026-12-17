@@ -36,6 +36,7 @@ try {
     sk && sk.artTitle === 'The Legend of Zelda: Skyward Sword' && sk.plat === 'wii', JSON.stringify(g));
   check('Ports: a record whose program is not on disk stays off the shelf', !g.some(x => x.title === 'Gone Port'), JSON.stringify(g.map(x => x.title)));
   check('RecompLauncher: a chosen folder is honoured too', pc.recompGames(root).length === 2);
+  check('Ports: machine-formatted Recomp names clean the same way', pc._cleanPortTitle('BreathOfTheWild-BotWRecompiledWindows') === 'Breath of the Wild' && pc._cleanPortTitle('Zelda 64: Recompiled') === 'Zelda 64: Recompiled');
 } catch (e) { check('ran without an error', false, e.stack); }
 finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 console.log(fails ? `\n${fails} check(s) failed` : '\nAll checks passed');
