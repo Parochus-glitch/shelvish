@@ -3602,7 +3602,7 @@ function musHoldEnd(){Museum.setHoldA&&Museum.setHoldA(false);if(!musHoldT)retur
 // the game in your hands starts: the shelf jumps to it and plays it with the usual insert animation
 // A on a movie in your hands: Stremio opens on that title (through the usual app start, home menu and all)
 function museumWatch(d){const g=allShelves.flatMap(sh=>sh.items||[]).find(x=>x.kind==="app"&&x.appId==="stremio");
-  if(!g){toast("Turn on Stremio under Settings → Stremio & Nuvio to watch from here");play_("error");return}
+  if(!g){toast("Stremio isn't available to watch from here");play_("error");return}
   const link=`stremio:///detail/${encodeURIComponent(d.type||"movie")}/${encodeURIComponent(d.sid)}`,gg=Object.assign({},g,{title:d.title,link,_sh:g._sh||shelfFor(g)});
   musLaunchFrom();museumTeardown();Museum.close();mode="browse";ambient(false);setTimeout(()=>launchNow(gg),120)}
 function museumPlay(mg){if(!mg)return;const sh=mg._sh,si=shelves.indexOf(sh);if(si<0)return;if(mg._g.kind!=="rom"){toast(`Steam games open on the shelf: press ${btnWord("back")}, then Play`);play_("error");return}
