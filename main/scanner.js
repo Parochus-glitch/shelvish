@@ -220,7 +220,7 @@ function findArt(file, title, artDirs) {
 // pages, spreads, made backs and spines) used to scan every console again and again within the same minute, and each
 // scan held up the main process (and with it the shelf's input). The art is still looked up fresh on every call: those
 // passes add pictures and manual pages between scans. A change in a games folder (main.js watchRoms) or a settings save
-// clears it (forget), and the key holds everything the slow part reads.
+// that changes what a scan reads clears it (forget), and the key holds everything the slow part reads.
 const SCAN_TTL = 90 * 1000, scanMemo = new Map();
 function fileKey(sysDef, sysCfg) {
   return sysDef.id + '|' + JSON.stringify((sysCfg && sysCfg.romDirs) || []) + '|' + (sysDef.gameFile || '') + (sysDef.deep ? '|d' : '') +

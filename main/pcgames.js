@@ -367,10 +367,8 @@ function quiverFind(opts) {
     return '';
   }, opts);
 }
-function quiver3(root) {
-  const j = readJson(path.join(root, 'apps.json')), s = readJson(path.join(root, 'settings.json')) || {};
-  const apps = j && Array.isArray(j.apps) ? j.apps : [];
-  const appsDir = typeof s.AppsPath === 'string' && s.AppsPath.trim() ? s.AppsPath.trim() : path.join(root, 'Apps');
+function quiver3(root, data) {
+  const d = data || quiverData(root), s = d.settings, apps = d.apps3, appsDir = d.appsDir;
   const names = s.UserAppDisplayNames && typeof s.UserAppDisplayNames === 'object' ? s.UserAppDisplayNames : {};
   const out = [];
   for (const a of apps.slice(0, 2000)) {
@@ -386,11 +384,36 @@ function quiver3(root) {
 }
 // (Shelvish, issue 16) Quiver 4's catalog.json: the last catalog it saw, by app id ({ name, slug, artwork,
 // libraryArt, tags… }). Its library only points at these, so the names (and the box art found by them) come from here
+// The catalog is the big file (a 20k-entry one is ~9 MB and ~1 s to parse on a slow PC, and it was parsed
+// several times per scan: the list, then the loose-folder names). It only changes when Quiver refreshes it,
+// so the parsed copy is kept and reused while the file's mtime and size stand; a changed file is re-read.
+const catalogCache = new Map(); // catalog.json path -> { mtimeMs, size, out }
 function quiverCatalog(root) {
-  const c = readJson(path.join(root, 'catalog.json')), out = {};
+  const f = path.join(root, 'catalog.json');
+  let st = null; try { st = fs.statSync(f); } catch {}
+  const hit = st && catalogCache.get(f);
+  if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size) return hit.out;
+  const c = readJson(f), out = {};
   const L = Array.isArray(c) ? c : c && typeof c === 'object' ? Object.values(c) : [];
   for (const e of L.slice(0, 20000)) if (e && typeof e === 'object' && typeof e.id === 'string' && typeof e.name === 'string' && e.name.trim()) out[e.id] = e;
+  if (st) { if (catalogCache.size > 8) catalogCache.clear(); catalogCache.set(f, { mtimeMs: st.mtimeMs, size: st.size, out }); }
   return out;
+}
+// One root's state files, each parsed once per scan and shared by the list reader, the names map and the
+// apps-folder lookup (they used to re-read installs/library/apps/settings/catalog between them).
+function quiverData(root) {
+  const q4 = isFile(path.join(root, 'installs.json'));
+  const lib = q4 ? readJson(path.join(root, 'library.json')) : null;
+  const af = q4 ? readJson(path.join(root, 'apps-folder.json')) : null;
+  const settings = q4 ? null : (readJson(path.join(root, 'settings.json')) || {});
+  return { q4, root,
+    inst: q4 ? readJson(path.join(root, 'installs.json')) : null,
+    libItems: Array.isArray(lib) ? lib : lib && Array.isArray(lib.items) ? lib.items : lib && typeof lib === 'object' ? Object.values(lib) : [],
+    apps3: q4 ? [] : (() => { const j = readJson(path.join(root, 'apps.json')); return j && Array.isArray(j.apps) ? j.apps : []; })(),
+    settings: settings || {},
+    appsDir: q4 ? (af && typeof af.path === 'string' && af.path ? af.path : path.join(root, 'apps'))
+      : (typeof settings.AppsPath === 'string' && settings.AppsPath.trim() ? settings.AppsPath.trim() : path.join(root, 'Apps')),
+    catalog: q4 ? quiverCatalog(root) : null };
 }
 // (Shelvish) a catalog entry's original game: games[].title and its console (consoles / basedOn), for the
 // Ports shelf's cover (the original game's box). Emulators and tools aren't ports: they stay on Custom
@@ -398,11 +421,9 @@ const catOrig = e => { const g = e && Array.isArray(e.games) ? e.games.find(x =>
   const plat = platOf(e && e.basedOn && e.basedOn.console) || platOf(e && Array.isArray(e.consoles) ? e.consoles[0] : '') || platOf(g && Array.isArray(g.originalSystems) ? g.originalSystems[0] : '');
   return { artTitle: g ? g.title.trim() : '', plat, shelf: e && (e.projectType === 'emulator' || e.projectType === 'tool') ? '' : 'ports' }; };
 const catIcon = e => { const a = e && e.libraryArt && typeof e.libraryArt === 'object' ? e.libraryArt : {}; const u = a.capsule || e.artwork || ''; return typeof u === 'string' && /^https:\/\//.test(u) ? u : ''; };
-function quiver4(root) {
-  const inst = readJson(path.join(root, 'installs.json')), lib = readJson(path.join(root, 'library.json'));
-  const af = readJson(path.join(root, 'apps-folder.json')), appsDir = af && typeof af.path === 'string' && af.path ? af.path : path.join(root, 'apps');
-  const items = Array.isArray(lib) ? lib : lib && Array.isArray(lib.items) ? lib.items : lib && typeof lib === 'object' ? Object.values(lib) : [];
-  const byId = new Map(items.filter(x => x && x.id).map(x => [String(x.id), x])), cat = quiverCatalog(root);
+function quiver4(root, data) {
+  const d = data || quiverData(root), inst = d.inst, appsDir = d.appsDir, items = d.libItems;
+  const byId = new Map(items.filter(x => x && x.id).map(x => [String(x.id), x])), cat = d.catalog;
   const entries = Array.isArray(inst) ? inst.map(x => [x && (x.id || x.app), x]) : inst && typeof inst === 'object' ? Object.entries(inst) : [];
   const out = [];
   for (const [id, i] of entries.slice(0, 2000)) {
@@ -423,10 +444,7 @@ function quiver4(root) {
 }
 // (Shelvish, issue 16) Quiver's apps folder: Quiver 3's AppsPath (else <root>\Apps), Quiver 4's apps-folder.json
 // (else <root>\apps)
-function quiverAppsDir(root) {
-  if (isFile(path.join(root, 'installs.json'))) { const af = readJson(path.join(root, 'apps-folder.json')); return af && typeof af.path === 'string' && af.path ? af.path : path.join(root, 'apps'); }
-  const s = readJson(path.join(root, 'settings.json')) || {}; return typeof s.AppsPath === 'string' && s.AppsPath.trim() ? s.AppsPath.trim() : path.join(root, 'Apps');
-}
+function quiverAppsDir(root, data) { return (data || quiverData(root)).appsDir; }
 // (Shelvish, issue 16) an app Quiver has installed but its list doesn't show (not written there yet, or in a layout
 // read above only in part) still gets its case: every folder in the apps folder with a program in it, the ones the list
 // already gave (their program is inside) left out, so a rescan never doubles a game
@@ -437,20 +455,19 @@ const NOT_APP = /^(\.|_)|^(temp|tmp|cache|downloads?|logs?|backups?|updates?)$/i
 // the box art, instead of its folder's name
 const qKey = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 const qBare = s => qKey(String(s || '').replace(/[\s._-]*v?\d+(\.\d+)+[a-z]?$/i, '')); // "Starship-v1.0.2" → "starship"
-function quiverNames(root) {
+function quiverNames(root, data) {
+  const d = data || quiverData(root);
   const m = new Map(), put = (k, v) => { if (typeof k !== 'string') return; for (const f of [qKey, qBare]) { const n = f(k); if (n.length >= 3 && !m.has(n)) m.set(n, v); } };
-  const s = readJson(path.join(root, 'settings.json')) || {}, own = s.UserAppDisplayNames && typeof s.UserAppDisplayNames === 'object' ? s.UserAppDisplayNames : {};
-  const j = readJson(path.join(root, 'apps.json'));
-  for (const a of (j && Array.isArray(j.apps) ? j.apps : []).slice(0, 5000)) {
+  const s = d.settings, own = s.UserAppDisplayNames && typeof s.UserAppDisplayNames === 'object' ? s.UserAppDisplayNames : {};
+  for (const a of d.apps3.slice(0, 5000)) {
     if (!a || typeof a !== 'object') continue; const repo = typeof a.repository === 'string' ? a.repository : '';
     const title = String(own[repo] || own[a.folderName] || own[a.name] || a.name || a.project || '').trim(); if (!title) continue;
     const v = { title, icon: typeof a.appIconUrl === 'string' && /^https:\/\//.test(a.appIconUrl) ? a.appIconUrl : '', tags: Array.isArray(a.tags) ? a.tags.map(String) : [] };
     for (const k of [a.folderName, a.project, repo.split('/').pop(), a.name, cleanPortTitle(a.name || a.project || '')]) put(k, v);
   }
   // (issue 16) Quiver 4's catalog: by its slug, its name and the id's last part ("github:owner/repo" → repo)
-  for (const e of Object.values(quiverCatalog(root))) { const v = { title: e.name.trim(), icon: catIcon(e), coverUrl: catIcon(e), tags: Array.isArray(e.tags) ? e.tags.map(String).slice(0, 20) : [], ...catOrig(e) }; for (const k of [e.slug, e.id.split(/[:/]/).pop(), e.name, cleanPortTitle(e.name), v.artTitle]) put(k, v); }
-  const lib = readJson(path.join(root, 'library.json')), items = Array.isArray(lib) ? lib : lib && Array.isArray(lib.items) ? lib.items : lib && typeof lib === 'object' ? Object.values(lib) : [];
-  for (const it of items.slice(0, 5000)) {
+  for (const e of Object.values(d.catalog || {})) { const v = { title: e.name.trim(), icon: catIcon(e), coverUrl: catIcon(e), tags: Array.isArray(e.tags) ? e.tags.map(String).slice(0, 20) : [], ...catOrig(e) }; for (const k of [e.slug, e.id.split(/[:/]/).pop(), e.name, cleanPortTitle(e.name), v.artTitle]) put(k, v); }
+  for (const it of d.libItems.slice(0, 5000)) {
     if (!it || typeof it !== 'object') continue; const ov = it.overrides || {};
     const title = String(ov.name || (it.custom && it.custom.name) || (it.local && it.local.name) || it.name || '').trim(); if (!title) continue;
     const v = { title, icon: typeof ov.cover === 'string' && /^https:\/\//.test(ov.cover) ? ov.cover : '', tags: [] };
@@ -472,13 +489,22 @@ function quiverAppDirs(appsDir, grouped) {
   }
   return out.slice(0, 5000);
 }
-function quiverLoose(appsDir, listed, names, grouped) {
+// the apps-folder folders its list doesn't show, with their program: found before the names map is built,
+// so a scan with nothing loose (the usual one) never pays for the names
+function quiverLooseDirs(appsDir, listed, grouped) {
   const inside = listed.map(e => path.resolve(e).toLowerCase()), out = [];
   for (const { dir: d, group } of quiverAppDirs(appsDir, grouped)) {
-    const e = { name: path.basename(d) };
     const dir = path.resolve(d), pre = dir.toLowerCase() + path.sep;
     if (inside.some(x => x.startsWith(pre))) continue;
     const exe = mainExe(dir); if (!exe) continue;
+    out.push({ dir, group, exe });
+  }
+  return out;
+}
+function quiverLoose(appsDir, listed, names, grouped, cands) {
+  const out = [];
+  for (const { dir, group, exe } of cands || quiverLooseDirs(appsDir, listed, grouped)) {
+    const e = { name: path.basename(dir) };
     const clean = cleanPortTitle(e.name) || cleanPortTitle(titleFromExe(exe));
     let hit = names && (names.get(qKey(e.name)) || names.get(qBare(e.name)) || names.get(qKey(clean)));
     if (!hit && names && qKey(clean).length >= 8) { // "BreathOfTheWild-…" -> catalog/original "The Legend of Zelda: Breath of the Wild"
@@ -494,17 +520,33 @@ function quiverGames(chosen) {
   // folders' loose apps with the names from every list: one root at a time, the Quiver 3 pass took an app only Quiver 4
   // knew from its folder, under the folder's name, and Quiver 4's proper entry was then dropped as a double
   const q4 = r => isFile(path.join(r, 'installs.json'));
-  const roots = quiverRoots(chosen).sort((x, y) => q4(y) - q4(x)), lists = new Map(), names = new Map();
+  const roots = quiverRoots(chosen).sort((x, y) => q4(y) - q4(x)), lists = new Map(), datas = new Map();
   for (const root of roots) {
-    let list = []; try { list = q4(root) ? quiver4(root) : quiver3(root); } catch (e) { log('Quiver read', e.message); }
+    let data = null; try { data = quiverData(root); } catch (e) { log('Quiver read', e.message); }
+    datas.set(root, data);
+    let list = []; try { list = data ? (data.q4 ? quiver4(root, data) : quiver3(root, data)) : []; } catch (e) { log('Quiver read', e.message); }
     lists.set(root, list);
-    try { for (const [k, v] of quiverNames(root)) if (!names.has(k)) names.set(k, v); } catch (e) { log('Quiver names', e.message); }
   }
   const add = g => { const id = 'quiver-' + slug(g.key || g.title); if (seen.has(id) || seen.has(g.exe.toLowerCase())) return; seen.add(id); seen.add(g.exe.toLowerCase()); out.push({ id, source: 'quiver', ...g }); };
   for (const root of roots) lists.get(root).forEach(add);
   const listed = out.map(g => g.exe);
+  // loose folders first, names only if there are any: the names map walks the whole catalog, and on a
+  // settled library (nothing loose) that work bought nothing
+  const looseByRoot = new Map(); let anyLoose = false;
   for (const root of roots) {
-    try { const loose = quiverLoose(quiverAppsDir(root), listed.concat(out.map(g => g.exe)), names, q4(root)).filter(g => !seen.has(g.exe.toLowerCase()));
+    const data = datas.get(root); if (!data) continue;
+    try { const cands = quiverLooseDirs(data.appsDir, listed, data.q4); looseByRoot.set(root, cands); if (cands.length) anyLoose = true; }
+    catch (e) { log('Quiver apps folder', e.message); }
+  }
+  const names = new Map();
+  if (anyLoose) for (const root of roots) {
+    try { for (const [k, v] of quiverNames(root, datas.get(root))) if (!names.has(k)) names.set(k, v); } catch (e) { log('Quiver names', e.message); }
+  }
+  for (const root of roots) {
+    const data = datas.get(root), cands = looseByRoot.get(root); if (!data || !cands || !cands.length) continue;
+    try { const loose = quiverLoose(data.appsDir, listed.concat(out.map(g => g.exe)), names, data.q4,
+        cands.filter(c => !out.some(g => path.resolve(g.exe).toLowerCase().startsWith(c.dir.toLowerCase() + path.sep))))
+        .filter(g => !seen.has(g.exe.toLowerCase()));
       if (loose.length) log('Quiver: ' + loose.length + ' app(s) in its apps folder that its list doesn\'t show'); loose.forEach(add); } catch (e) { log('Quiver apps folder', e.message); }
   }
   return out;

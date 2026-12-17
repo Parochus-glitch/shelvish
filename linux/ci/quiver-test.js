@@ -158,6 +158,21 @@ try {
   check('Ports: a loose BreathOfTheWild folder finds its catalog entry by original-title suffix, cleaned name + art title + console',
     gBotw.length === 1 && gBotw[0].title === 'BotW Recompiled' && gBotw[0].artTitle === 'The Legend of Zelda: Breath of the Wild' && gBotw[0].plat === 'wiiu' && gBotw[0].coverUrl === 'https://example.com/botw.jpg',
     JSON.stringify(gBotw));
+  // (polish) the catalog is parsed once and kept while its mtime/size stand; a refreshed catalog is re-read,
+  // and a scan with nothing loose gives the same games as one that builds the names map
+  const qCache = path.join(tmp, 'QuiverCache'), appsCache = path.join(tmp, 'QuiverAppsCache');
+  put(path.join(qCache, 'apps-folder.json'), JSON.stringify({ path: appsCache }));
+  put(path.join(qCache, 'installs.json'), JSON.stringify({ c1: { folder: 'Cached Game', program: 'cached.exe' } }));
+  put(path.join(qCache, 'library.json'), JSON.stringify([{ id: 'c1', slug: 'cached-game' }]));
+  const catFile = put(path.join(qCache, 'catalog.json'), JSON.stringify([{ id: 'c1', name: 'Cached Game', slug: 'cached-game', games: [{ title: 'Cached Original' }], consoles: ['n64'] }]));
+  exe(path.join(appsCache, 'Cached Game', 'cached.exe'));
+  const gc1 = pc.quiverGames(qCache).filter(x => x.exe.includes(appsCache));
+  const gc2 = pc.quiverGames(qCache).filter(x => x.exe.includes(appsCache));
+  check('Quiver catalog cache: a settled scan repeats identically', gc1.length === 1 && JSON.stringify(gc1) === JSON.stringify(gc2), JSON.stringify(gc2));
+  put(catFile, JSON.stringify([{ id: 'c1', name: 'Renamed In Catalog', slug: 'cached-game', games: [{ title: 'Cached Original' }], consoles: ['n64'] }]));
+  const st = fs.statSync(catFile); fs.utimesSync(catFile, st.atime, new Date(st.mtimeMs + 5000)); // a refresh Quiver wrote
+  const gc3 = pc.quiverGames(qCache).filter(x => x.exe.includes(appsCache));
+  check('Quiver catalog cache: a changed catalog.json is re-read, not served stale', gc3.length === 1 && gc3[0].title === 'Renamed In Catalog', JSON.stringify(gc3));
 } catch (e) { check('ran without an error', false, e.stack); }
 finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 console.log(fails ? `\n${fails} check(s) failed` : '\nAll checks passed');
