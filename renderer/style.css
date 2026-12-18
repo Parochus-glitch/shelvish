@@ -926,6 +926,7 @@ html.reduce-motion .art-card,html.reduce-motion .ac-bar i{transition:none}
 .mp-row{display:flex;gap:14px;align-items:center;padding:8px;border-radius:12px;cursor:pointer;border:1px solid transparent}
 .mp-row.on{background:rgba(110,140,255,.18);border-color:rgba(140,170,255,.5)}
 .mp-row img{width:112px;height:70px;object-fit:cover;border-radius:8px;background:rgba(255,255,255,.08)}
+.mp-row img.mp-nothumb{background:linear-gradient(135deg,rgba(110,140,255,.35),rgba(255,255,255,.06))}
 .mp-name{font-weight:700}
 .mp-meta{font-size:13px;opacity:.72}
 .mp-status{font-size:14px;opacity:.85;padding:14px 4px}
