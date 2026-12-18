@@ -49,10 +49,19 @@ function parseResult(m) {
     url: /^https:\/\/sketchfab\.com\//.test(String(m.viewerUrl || '')) ? m.viewerUrl : `https://sketchfab.com/3d-models/${m.uid}`,
   };
 }
+// Larry wants the console itself, not a model of its game case: drop results that are plainly a
+// case/box/cover/cartridge/disc (or a lone controller) with no hardware word to redeem them.
+function isHardwareModel(m) {
+  const n = String((m && m.name) || '').toLowerCase();
+  const hardware = /\b(console|hardware|system|handheld|computer|pc|cabinet|dock)\b/.test(n);
+  if (/\b(case|box|cover|cartridge|disc|disk|manual|poster|artwork|sleeve|jewel)\b/.test(n) && !hardware) return false;
+  if (/\b(controller|gamepad|joystick)\b/.test(n) && !hardware) return false;
+  return true;
+}
 async function search(sysId, name, query) {
   const q = String(query || '').trim().slice(0, 80) || QUERY[sysId] || `${name || sysId} console`;
   const j = await apiJson(`/search?type=models&downloadable=true&sort_by=-likeCount&count=24&q=${encodeURIComponent(q)}`);
-  const list = (Array.isArray(j.results) ? j.results : []).map(parseResult).filter(Boolean);
+  const list = (Array.isArray(j.results) ? j.results : []).map(parseResult).filter(Boolean).filter(isHardwareModel);
   return { ok: true, query: q, list, hasToken: !!token() };
 }
 
@@ -147,4 +156,4 @@ async function download(sysId, item, install, onProgress) {
   return { ok: true, sysId, file: path.basename(String(dest || ('console.' + ext))), credit };
 }
 
-module.exports = { init, search, download, parseResult, unzipEntries, embedGltf, QUERY, ModelError };
+module.exports = { init, search, download, parseResult, isHardwareModel, unzipEntries, embedGltf, QUERY, ModelError };

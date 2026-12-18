@@ -36,6 +36,8 @@ const archive = zipOf([
   const row = M.parseResult({ uid: 'a'.repeat(32), name: 'GameCube', user: { displayName: 'Ada' }, license: { label: 'CC Attribution' }, likeCount: 9, faceCount: 100, thumbnails: { images: [{ url: 'https://media.sketchfab.com/x.jpg', width: 448 }] }, viewerUrl: 'https://sketchfab.com/3d-models/x' });
   check('search row keeps name/author/licence/thumb', row && row.author === 'Ada' && row.licence === 'CC Attribution' && /sketchfab/.test(row.thumb), JSON.stringify(row));
   check('a result without a real uid is dropped', M.parseResult({ uid: 'nope' }) === null);
+  check('case/box/cover models are not console hardware', !M.isHardwareModel({ name: 'Nintendo Wii game case' }) && !M.isHardwareModel({ name: 'SNES box art' }) && !M.isHardwareModel({ name: 'Game Boy cartridge' }) && !M.isHardwareModel({ name: 'Wii controller' }));
+  check('console hardware models pass the filter', M.isHardwareModel({ name: 'Nintendo Wii console' }) && M.isHardwareModel({ name: 'GameCube' }) && M.isHardwareModel({ name: 'PSP handheld' }));
 
   const entries = M.unzipEntries(archive);
   check('archive entries read (stored + deflated)', entries.get('scene.bin').length === 4 && entries.has('textures/skin.png'));

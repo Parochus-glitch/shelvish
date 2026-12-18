@@ -1,9 +1,8 @@
-// (Shelvish) The 3D model case at the far left of a shelf: the console's own model (the same
-// themes\<system>\console.glb the museum shows) rendered live on the case front, slowly turning
-// while it is the selected case. Enter/click opens it big (drag / arrow keys to turn, wheel to
-// zoom). One WebGL canvas is shared: it moves into the case front, then into the viewer, then back.
-// No model yet: the case keeps its filled titled placeholder front (never blank) and Enter opens
-// the in-app model picker instead (app.js).
+// (Shelvish) The console itself at the far left of a shelf: the hardware model (the same
+// themes\<system>\console.glb the museum shows) standing on the shelf as an object — no case
+// around it — slowly turning while selected. Enter/click opens it big (drag / arrow keys to
+// turn, wheel to zoom). One WebGL canvas is shared: shelf stage, then viewer, then back.
+// No model yet: a filled console silhouette (never blank); Enter opens the picker (app.js).
 window.ShelfModel = (() => {
   const T = () => window.BS3D && window.BS3D.THREE;
   let renderer, scene, camera, canvas, holder, raf = 0, lastT = 0;
@@ -46,7 +45,7 @@ window.ShelfModel = (() => {
     if (spin && !drag && (viewing || (hostEl && hostEl.closest('.slot.sel')))) yaw += dt * .45;
     if (holder) { holder.rotation.y = yaw; }
     camera.position.set(0, Math.sin(pitch) * zoom, Math.cos(pitch) * zoom);
-    camera.lookAt(0, .32, 0);
+    camera.lookAt(0, viewing ? .32 : .2, 0); // on the shelf the console sits lower, grounded on its shadow
     renderer.render(scene, camera);
   }
   function startLoop() { if (!raf) { lastT = 0; raf = requestAnimationFrame(frame); } }
@@ -76,22 +75,22 @@ window.ShelfModel = (() => {
     })();
     return loading;
   }
-  function mark() { // the placeholder front shows until the model is really on the case
+  function mark() { // the silhouette shows until the console model is really standing there
     if (host) host.classList.toggle('model-on', ready);
     if (viewEl) viewEl.classList.toggle('model-on', ready);
   }
-  // put the canvas on a case front (frontEl) and load url; returns false when there's no model/WebGL
-  function attach(frontEl, u) {
-    if (!frontEl || !u || !ensure()) return false;
-    host = frontEl;
-    if (canvas.parentElement !== frontEl && !viewing) frontEl.appendChild(canvas);
+  // put the canvas on the shelf stage (stageEl) and load url; false when there's no model/WebGL
+  function attach(stageEl, u) {
+    if (!stageEl || !u || !ensure()) return false;
+    host = stageEl;
+    if (canvas.parentElement !== stageEl && !viewing) stageEl.appendChild(canvas);
     startLoop(); load(u); mark();
     return true;
   }
-  function detach(frontEl) {
-    if (host === frontEl) host = null;
-    if (!viewing && canvas && canvas.parentElement === frontEl) canvas.remove();
-    if (frontEl) frontEl.classList.remove('model-on');
+  function detach(stageEl) {
+    if (host === stageEl) host = null;
+    if (!viewing && canvas && canvas.parentElement === stageEl) canvas.remove();
+    if (stageEl) stageEl.classList.remove('model-on');
   }
   function view(u, title, credit, closeCb) {
     if (!ensure()) return false;
