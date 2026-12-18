@@ -8,6 +8,29 @@
 //   sections: [{ h, items: [[headline, more]] }] }; newest first.
 window.BS_WHATSNEW = [
   {
+    version: '1.14.2.0', android: '1.14.2.0', date: '2026-12-17', title: "The console itself on the shelf, a shelf that always looks filled",
+    highlights: [
+      "A 3D model of the console itself stands at the far left of each shelf, before Surprise me, downloadable in the app",
+      "The shelf always looks filled: cases waiting on cover art show a titled front, and covers land promptly after a scroll",
+      "Stremio and Nuvio options removed from Settings; the Power pop-out is no longer hidden under the hint bar"
+    ],
+    platforms: [
+      "All platforms: Windows portable, Linux AppImage and Android builds. Downloading console models uses the desktop app."
+    ],
+    sections: [
+      { h: "New", items: [
+        ["The console itself, on the shelf", "Each console shelf (and PC) starts with a 3D model of the console hardware itself standing at the far left, before Surprise me \u2014 not a case, the machine. It turns slowly while selected; Enter opens it big to turn and zoom. With no model yet it is a filled console silhouette, and Enter opens an in-app Sketchfab picker (search, thumbnails, author and licence on every row) to download and install one without a browser trip. Sketchfab downloads need your own free Sketchfab account: paste its API token once in Settings \u2192 Accounts & services. The same model is shared with the Museum. Settings \u2192 Shelf \u2192 3D console turns the slot off."]
+      ] },
+      { h: "Changed", items: [
+        ["Stremio and Nuvio settings removed", "The Apps page (Stremio and Nuvio) is gone from Settings, search included."]
+      ] },
+      { h: "Fixed", items: [
+        ["The shelf always looks filled", "Cases whose cover has not landed yet show a filled, titled front instead of sitting blank, visible covers decode before the invisible buffer in the direction you are scrolling, and covers just past the window are prefetched so cases mount picture-ready. The pause that left right-hand cases blank after a scroll is gone."],
+        ["Power pop-out clear of the hints", "Opening Power at the foot of a long quick menu no longer leaves Exit, Sleep, Restart and Shut down under the hint bar: the whole pop-out scrolls into view and the hint bar fades while a pop-out is open."]
+      ] }
+    ]
+  },
+  {
     version: '1.14.1.0', android: '1.14.1.0', date: '2026-12-17', title: "Japan boxes refined, Ports names cleaned up, menus decluttered, less hitching",
     highlights: [
       "Japan portrait and jewel-case shapes now apply only to sole-(Japan) releases; (Japan, USA) keeps the US box",
