@@ -74,6 +74,7 @@ const emuName = require('./shared/emuname'); // "Lichii · K code AI": an emulat
 const wiimote = require('./main/wiimote'); // the Wii remote on the shelf (through a DolphinBar)
 const padsense = require('./main/padsense'); // which real controllers are plugged in (button prompts)
 const modelfind = require('./main/modelfind');
+const modeldl = require('./main/modeldl'); // (Shelvish) in-app Sketchfab model search/download
 const icons = require('./main/icons');
 const dolphin = require('./main/dolphin');
 const imgtools = require('./main/imgtools'); // (Rust image manipulation and spine-cutting engine)
@@ -995,6 +996,7 @@ ipcMain.on('home:meta', (e, m) => { if (!m || typeof m !== 'object') return; con
   homemenu.setMeta({ title: str(m.title), cover: str(m.cover), accent: /^#[0-9a-f]{3,8}$/i.test(m.accent || '') ? m.accent : undefined, glyphs: glyphsOf(m.glyphs), layout: cfg.ui.homeLayout === 'center' ? 'center' : 'side' }); });
 emucfg.init(log);
 modelfind.init(log);
+modeldl.init({ log, token: () => (cfg && cfg.keys && cfg.keys.sketchfab) || '' });
 app.on('will-quit', () => { try { config.flush(); } catch {} }); // (beta.9: settings still waiting to be written go to disk now)
 app.on('before-quit', () => { if (tbHidden) { tbHidden = false; padwatch.stop(); padwatch.taskbarSync(true); try { fs.unlinkSync(tbMark()); } catch {} log('Taskbar back (Shelvish quitting)'); } /* (beta.6) */ clearTimeout(scaleT); historyEnd(); companion.stop().catch(() => {}); /* the phone companion's server and its connections */ padwatch.stop(); wiimote.stop(); homemenu.end(); modelfind.stop(); clearQuitCover(); clearTimeout(focusOnlyT); if (coverTimer) { clearInterval(coverTimer.keep); clearTimeout(coverTimer); coverTimer = null; }
   romWatchers.forEach(w => { try { w.close(); } catch {} }); romWatchers = []; clearTimeout(romWatchT); clearTimeout(iconLateT); Object.values(retestT).forEach(clearTimeout); if (moving) clearTimeout(moving.t); });
@@ -2440,6 +2442,29 @@ handle('ra:shelf', ({ systemId, titles }) => ra.shelfProgress(systemId, titles |
 handle('ra:profile', () => ra.profile());
 handle('ra:enabled', () => ({ enabled: ra.enabled(), systems: Object.keys(ra.CONSOLE_ID) }));
 handle('models:find', ({ systemId, name, site }) => modelfind.start(systemId, name, site, r => { if (alive()) win.webContents.send('models:installed', r); }));
+// (Shelvish) the shelf's 3D model case: search Sketchfab in-app (public), download with the user's own
+// token (Settings -> Accounts & services -> Sketchfab; Sketchfab's Download API requires the end user's
+// account). The installed model is the same console.glb/gltf the museum and insert animation use; the
+// credit (name/author/licence/source, required by CC terms) is kept in console.json beside it.
+const modelSys = id => { if (typeof id !== 'string' || !(id === 'pc' || CONSOLES.some(c => c.id === id))) throw new Error('Unknown system.'); return id; };
+handle('models:search', ({ systemId, name, query }) => modeldl.search(modelSys(systemId), String(name || '').slice(0, 80), query));
+handle('models:download', ({ systemId, item }) => {
+  const id = modelSys(systemId);
+  return modeldl.download(id, item, async (sysId, ext, data, credit) => {
+    dropOptimized(sysId, 'model');
+    const dir = path.join(app.getPath('userData'), 'model-download'); fs.mkdirSync(dir, { recursive: true });
+    const tmp = path.join(dir, `console-${process.pid}.${ext}`);
+    try {
+      fs.writeFileSync(tmp, data);
+      const dest = themes.set(sysId, 'model', tmp); // copies into themes\<system>\console.<ext>, resets the old fit
+      const cf = path.join(themes.dir(sysId), 'console.json'); let cur = {};
+      try { cur = JSON.parse(fs.readFileSync(cf, 'utf8')) || {}; } catch {}
+      cur.modelCredit = credit;
+      const ct = cf + '.' + process.pid + '.tmp'; fs.writeFileSync(ct, JSON.stringify(cur, null, 2)); fs.renameSync(ct, cf);
+      return dest;
+    } finally { try { fs.unlinkSync(tmp); } catch {} }
+  }, p => { if (alive()) win.webContents.send('models:progress', p); });
+});
 handle('history:get', () => loadHistory());
 handle('history:touch', ({ id }) => { const open = histOpen; historyStart(String(id)); histOpen = open; return true; }); // Steam / app launches: count the launch, no duration
 handle('trailer:open', ({ url }) => openTrailer(String(url || '')));
