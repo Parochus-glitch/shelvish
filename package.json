@@ -1,7 +1,7 @@
 {
   "name": "shelvish",
   "productName": "Shelvish",
-  "version": "1.14.3+0",
+  "version": "1.14.4+0",
   "description": "TV-style launcher for emulators, Steam and media apps",
   "license": "GPL-3.0-only",
   "main": "main.js",

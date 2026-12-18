@@ -8,6 +8,27 @@
 //   sections: [{ h, items: [[headline, more]] }] }; newest first.
 window.BS_WHATSNEW = [
   {
+    version: '1.14.4.0', android: '1.14.4.0', date: '2026-12-18', title: "Grounded console, gamepad models, square Game Boy boxes, real easing",
+    highlights: [
+      "The console model sits grounded on the shelf at console scale \u2014 no rotating, no floating \u2014 and can be changed or removed",
+      "Model picker and viewer work fully with a gamepad, with prompts that follow the input in hand",
+      "Game Boy and Game Boy Color boxes are square like the real ones; sole-(Japan) releases stand upright",
+      "Moving between cases eases instead of snapping, and shortens under rapid input so scrolling stays responsive"
+    ],
+    platforms: [
+      "All platforms: Windows portable, Linux AppImage and Android builds. Downloading console models uses the desktop app."
+    ],
+    sections: [
+      { h: "Changed", items: [
+        ["Console grounded, at console scale", "The console at the far left no longer rotates or floats: it sits on the shelf floor on its contact shadow, fixed at a three-quarter facing, significantly larger next to the cases. Its spacing keeps clear ground at every scroll offset, so the placeholder no longer clips the neighbouring case."],
+        ["Change or remove the console model", "Don't like the model you picked? Change model reopens the picker (the current model stays until the new one installs) and Remove model takes it off \u2014 from the viewer, the quick menu on the console slot, and Settings \u2192 Shelf."],
+        ["Gamepad model controls", "The Sketchfab picker and the model viewer are fully gamepad-navigable \u2014 dpad/stick, A to pick, B to go back, sticks and triggers to turn and zoom \u2014 and prompts switch between gamepad and keyboard to match the input in hand."],
+        ["Game Boy boxes square", "Game Boy and Game Boy Color boxes were drawn too narrow; the real US/EU boxes are square, same as Game Boy Advance. Sole-(Japan) GB/GBC releases stand upright, like the Japanese boxes; (Japan, USA) stays square."],
+        ["Easing between cases", "The old slide did most of its travel in the first fifth of a second, so it read as a snap. It now eases over about 580ms with a balanced curve and a soft landing, and shortens when steps arrive rapidly so held scrolling keeps up with your hand. Reduce-motion settings still apply."]
+      ] }
+    ]
+  },
+  {
     version: '1.14.3.0', android: '1.14.3.0', date: '2026-12-17', title: "Console models that show, picker thumbnails, Power fully visible",
     highlights: [
       "Downloaded console models install as .glb and actually show on the shelf; an already-installed .gltf is healed in place",
