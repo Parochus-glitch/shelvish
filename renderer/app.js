@@ -3285,7 +3285,11 @@ function modelPickClose(quiet){if(!modelPick.open)return;modelPick.open=false;mo
 async function modelPickDone(){
   modelPickClose(true);await reloadThemes();
   const sh=cur();if(sh&&lastLib)refresh(true,lastLib);
-  toast(`${modelPick.name} console installed`);play_("open");
+  // say so in words if it installed but won't show, instead of silent nothing
+  const u=modelUrlFor(modelPick.id);
+  const shown=u&&window.ShelfModel?await ShelfModel.load(u).catch(()=>false):false;
+  if(shown){toast(`${modelPick.name} console installed`);play_("open")}
+  else{toast(`${modelPick.name} model installed but Shelvish couldn't show it — try another model, ideally a .glb`);play_("error")}
 }
 async function modelPickChoose(){
   const m=modelPick.list[modelPick.i];if(!m||modelPick.busy)return;

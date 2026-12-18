@@ -126,5 +126,5 @@ window.ShelfModel = (() => {
     else return false;
     return true;
   }
-  return { attach, detach, view, close, viewKey, get viewing() { return viewing; }, get ready() { return ready; }, get failed() { return failed; } };
+  return { attach, detach, view, close, viewKey, load: u => (ensure() ? load(u) : Promise.resolve(false)), get viewing() { return viewing; }, get ready() { return ready; }, get failed() { return failed; } };
 })();
