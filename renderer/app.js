@@ -132,6 +132,13 @@ function prepare(list){
       const seed=hash("random"+s.id),style=STYLE[s.id]||STYLE.media;
       items.unshift({kind:"random",id:"rnd-"+s.id,title:"Surprise me",seed,hue:300,scene:"media",art:{front:Covers.randomFront(style)}});
     }
+    // (Shelvish) the 3D model case at the far left, before Surprise me: this console's own model
+    // (themes\<system>\console.glb, the museum's), rendered live on the case front; no model yet,
+    // a filled titled case whose Enter opens the in-app picker. Settings -> Shelf -> 3D model case.
+    if((s.kind==="console"||s.id==="pc")&&s.games.length&&!hid.has("model-"+s.id)&&!(cfgInfo&&cfgInfo.config.ui.shelfModel===false)){
+      const seed=hash("model"+s.id);
+      items.unshift({kind:"model",id:"model-"+s.id,sysId:s.id,title:`${s.name} 3D model`,seed,hue:(STYLE[s.id]&&STYLE[s.id].hue!=null?STYLE[s.id].hue:seed%360),scene:"media",art:{}});
+    }
     return {...s,items};
   });
   return orderShelves(out);
@@ -509,7 +516,7 @@ function mount(s){
   if(isFav(g))slot.classList.add("fav");
   if(g.installed===false)slot.classList.add("notinst"); // (an Epic game the account owns but isn't installed: greyed, Play offers to install it)
   if(g.romm&&g.romm.cloud)slot.classList.add("cloud"); /* (upstream beta.12) a RomM game not on this device yet: Play downloads it */
-  slot.querySelectorAll(".spine-band").forEach(band=>{band.style.background=os.spineBand.bg;band.style.color=os.spineBand.fg;band.textContent=g.kind==="emulator"?"EMU":g.kind==="setup"?"ADD":os.spineBand.label});
+  slot.querySelectorAll(".spine-band").forEach(band=>{band.style.background=os.spineBand.bg;band.style.color=os.spineBand.fg;band.textContent=g.kind==="emulator"?"EMU":g.kind==="setup"?"ADD":g.kind==="model"?"3D":os.spineBand.label});
   slot.querySelectorAll(".spine-title").forEach(t=>t.textContent=g.title);
   // the filled front under the cover picture (style.css .cover-ph): the game's hue, system and title, so a
   // case whose cover is still queued/decoding never sits blank; .filled drops it once the picture loads
@@ -572,14 +579,15 @@ function mount(s){
       }
     });
   }
-  slot.addEventListener("click",()=>{if(dragMoved||(mode!=="browse"&&mode!=="details"))return; /* (beta.8: not under a note card, Sort, Achievements or Customize) */if(i===sel){flip()}else{setInput("pointer");go(i)}});
+  if(g.kind==="model"){slot.classList.add("model-tile");const u=modelUrlFor(g.sysId);if(u&&window.ShelfModel)ShelfModel.attach(slot.querySelector(".f-front"),u)}
+  slot.addEventListener("click",()=>{if(dragMoved||(mode!=="browse"&&mode!=="details"))return; /* (beta.8: not under a note card, Sort, Achievements or Customize) */if(i===sel){if(g.kind==="model")openModelTile();else flip()}else{setInput("pointer");go(i)}});
   // keep DOM order = shelf order so stacking stays predictable
   const next=slots.slice(i+1).find(o=>o.el);track.insertBefore(slot,next?next.el:null);
   Object.assign(s,{glareFar:false,glareSide:0,el:slot,box:slot.firstElementChild,img:slot.querySelector(".f-front img"),glare:slot.querySelector(".glare"),back:slot.querySelector(".f-back"),drawn:false,backDrawn:false,fresh:true});
   slot.style.transition="none"; // appears in place; transitions resume after its first frame
   requestAnimationFrame(()=>requestAnimationFrame(()=>{if(s.el===slot)slot.style.transition=""}));
 }
-function unmount(s){if(!s.el)return;s.img.removeAttribute("src");s.el.remove();Object.assign(s,{el:null,box:null,img:null,glare:null,back:null,drawn:false,backDrawn:false,coverP:null,edgePending:false,spinePending:false})}
+function unmount(s){if(!s.el)return;if(s.g&&s.g.kind==="model"&&window.ShelfModel)ShelfModel.detach(s.el.querySelector(".f-front"));s.img.removeAttribute("src");s.el.remove();Object.assign(s,{el:null,box:null,img:null,glare:null,back:null,drawn:false,backDrawn:false,coverP:null,edgePending:false,spinePending:false})}
 const mounted=()=>slots.filter(s=>s.el);
 function layout(instant){
   const fresh=track.classList.contains("fresh"),win=WIN(),inv=(1/OS).toFixed(4);let reflow=false,later=false;
@@ -646,6 +654,7 @@ function glareAndroid(s,ad,sg,x,ry){
 let coverQ=[],coverQRunning=false;
 function setFront(s,g,url,made){if(url&&url.then){const img=s.img;s.coverP=url;url.then(u=>{if(s.img===img&&s.coverP===url&&u)setFront(s,g,u,made)});return}s.coverP=null;url=made?url:thumb(url,bh*OS);s.img.crossOrigin="anonymous";s.img.decoding="async";s.img.onerror=made?null:()=>{s.img.onerror=null;setFront(s,g,ANDROID&&Covers.frontAsync?Covers.frontAsync(stOf(g),g):Covers.front(stOf(g),g),true)};s.img.src=url} /* (a picture that won't load: the made-up cover is encoded in the worker, not on this thread mid-slide; made: never retried) */
 function queueCover(s,g,dist){
+  if(g.kind==="model")return; // (Shelvish) no generated cover: the filled titled placeholder, or the live model over it
   // (hitch pass) a real cover far from the selection joins the decode-first queue below instead of decoding
   // in the step that mounted its case; the near cases still load at once, and so does a far case whose cover
   // was already decoded by the scroll-ahead prefetch (attaching a decoded picture is the cheap part).
@@ -785,6 +794,7 @@ function landSel(){
 function metaFor(g){
   const s=shelfFor(g);
   if(cur()===HOME||cur()===ALL_SHELF)return homeLine(g);
+  if(g.kind==="model")return modelUrlFor(g.sysId)?["3D model",`${okWord()} views it`]:["3D model",`${okWord()} adds one`];
   if(g.kind==="emulator")return ["Emulator","Open settings"];
   if(g.kind==="setup"&&g.addGames)return ["Add games",`${okWord()} adds several at once, a whole folder, or your Playnite library`];
   if(g.kind==="setup")return [`No ${s?s.name+" ":""}games yet`,`${okWord()} opens ${s?s.name:"its"} settings to add a games folder`];
@@ -1661,6 +1671,7 @@ function play(){
   const es=!rawItem()&&(mode==="browse"||mode==="details")&&!sysBusy()?emptyShelf():null;if(es){play_("panel");Setup.open({page:es.kind==="steam"?"steam":es.id});return}
   const raw=rawItem();if(!raw||sysBusy()||(mode!=="browse"&&mode!=="details"))return;closeDetails(true);
   if(raw.kind==="setup"){const s=shelfFor(raw)||cur();play_("panel");Setup.open({page:raw.addGames?"addgames":s?s.id:"consoles"});return}
+  if(raw.kind==="model"){openModelTile();return}
   if(raw.kind==="random"){if(raw.pick)playPick(raw);else shuffle();return}
   if(cur()===HOME||cur()===ALL_SHELF){playPick({pick:{shelf:shelves.indexOf(shelfFor(raw)),game:raw}});return}
   const g=raw;
@@ -2342,7 +2353,7 @@ function endBoot(cancel){if(mode!=="boot")return;bootRun++;clearTimeout(bootT);c
 
 /* ---------- customize (logos + boot videos on disk) ---------- */
 const THEME_IDS=[["gc","GameCube",true],["wii","Wii",true],["wiiu","Wii U",true],["sw","Switch",true],...(ANDROID?[]:[["sw2","Switch 2",true]]),["psp","PSP",true],["ps2","PS2",true],["ps3","PS3",true],["ps4","PS4",true],["ps5","PS5",true],["x360","Xbox 360",true],["n3ds","3DS",true],["pc","PC",false],["media","Media",false]];
-async function reloadThemes(){themes=await api.themes().catch(()=>({}))||{};applyLogo();preloadModel();if(mode==="customize")renderCustomize();if(Object.values(themes).some(t=>t&&t.heavy&&t.heavy.length))optimizeModels()} /* a newly added heavy model gets its light copy without a restart */
+async function reloadThemes(){themes=await api.themes().catch(()=>({}))||{};applyLogo();refreshModelTile();preloadModel();if(mode==="customize")renderCustomize();if(Object.values(themes).some(t=>t&&t.heavy&&t.heavy.length))optimizeModels()} /* a newly added heavy model gets its light copy without a restart */
 // Program icons (apps, "Open <emulator>") become covers once the icon image has loaded
 // Covers for emulators and apps made from their icons: drawn one at a time in quiet moments once the shelf is on screen
 // (the shelf in view first), and encoded off the screen's thread. All at once at startup they stalled the shelf as it appeared.
@@ -3175,6 +3186,110 @@ function musFitKey(k){const f=Museum.consoleFit&&Museum.consoleFit();if(!f){musF
   play_("tick",{dir:d})}
 // Settings → Customize → Fit on shelf: open the museum on that console's shelf with the panel up
 function musFitAt(id){if(mode==="customize")closeCustomize();openMuseum(id);if(mode!=="museum")return;setTimeout(()=>{if(mode!=="museum")return;if(Museum.skipFill)Museum.skipFill();if(Museum.skipDelivery)Museum.skipDelivery(true);Museum.toConsole();if(!musFitOpen())toast("No 3D model on that shelf yet")},700)}
+/* (Shelvish) the shelf's 3D model case (far left, before Surprise me): the console's model live on
+   the case front (shelfmodel.js); Enter views it big, or — with no model yet — opens this picker:
+   Sketchfab searched and downloaded inside the app (thumbnails, licence and author on every row,
+   as Sketchfab's terms require). Downloading needs the user's own free Sketchfab token
+   (Settings -> Accounts & services -> Sketchfab); without one, the old browser+Downloads route and
+   choosing a file stay available. */
+const modelUrlFor=id=>(themes[id]&&themes[id].model)||BUILTIN_MODEL[id]||null;
+const modelCreditFor=id=>(themes[id]&&themes[id].modelOpts&&themes[id].modelOpts.modelCredit)||null;
+// themes can land after the shelf is built (boot): put the model on its case then, and refresh the meta line
+function refreshModelTile(){
+  const s=slots.find(x=>x.el&&x.g&&x.g.kind==="model");if(!s)return;
+  const u=modelUrlFor(s.g.sysId);
+  if(u&&window.ShelfModel)ShelfModel.attach(s.el.querySelector(".f-front"),u);
+  if(rawItem()===s.g)updateInfo();
+}
+function openModelTile(){
+  const g=rawItem(),sh=cur();if(!g||g.kind!=="model")return;
+  const u=modelUrlFor(g.sysId);
+  if(u&&window.ShelfModel&&ShelfModel.view(u,g.title,modelCreditFor(g.sysId))){play_("open");return}
+  modelPickOpen(g.sysId,sh?sh.name:g.sysId);
+}
+const modelPick={open:false,i:0,id:"",name:"",list:[],hasToken:false,busy:false,status:"",query:""};
+function modelPickEl(){let el=document.getElementById("modelPick");if(!el){el=document.createElement("div");el.id="modelPick";el.setAttribute("aria-label","Add a 3D model");
+  el.innerHTML=`<div class="mp-panel"><div class="mp-head"></div><div class="mp-sub"></div>
+  <div class="mp-search"><input type="text" aria-label="Search Sketchfab"><button type="button" class="mp-go">Search</button></div>
+  <div class="mp-list"></div><div class="mp-bar"><i></i></div>
+  <div class="mp-foot"><span class="mp-note"></span><button type="button" class="mp-file">Choose a file…</button><button type="button" class="mp-token">Sketchfab token</button><button type="button" class="mp-close">Close</button></div></div>`;
+  document.body.appendChild(el);
+  el.querySelector(".mp-go").addEventListener("click",()=>modelPickSearch(el.querySelector("input").value));
+  el.querySelector("input").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();modelPickSearch(e.target.value)}e.stopPropagation()});
+  el.querySelector(".mp-close").addEventListener("click",()=>modelPickClose());
+  el.querySelector(".mp-file").addEventListener("click",()=>modelPickFile());
+  el.querySelector(".mp-token").addEventListener("click",()=>{modelPickClose(true);if(window.Setup)Setup.open({page:"sketchfab"})});
+  el.addEventListener("click",e=>{if(e.target===el)modelPickClose()});
+  if(api.onModelProgress)api.onModelProgress(pr=>{if(!modelPick.open||pr.sysId!==modelPick.id)return;
+    const bar=el.querySelector(".mp-bar");bar.style.display="block";
+    bar.querySelector("i").style.transform=`scaleX(${pr.total?Math.min(1,pr.done/pr.total):pr.stage==="done"?1:.15})`;
+    modelPick.status=pr.stage==="downloading"&&pr.total?`Downloading… ${Math.round(pr.done/pr.total*100)}%`:pr.stage==="installing"?"Installing…":pr.stage==="done"?"Installed":"Asking Sketchfab…";
+    const st=el.querySelector(".mp-status");if(st)st.textContent=modelPick.status});
+ }return el}
+function modelPickRender(){
+  const el=modelPickEl();
+  el.querySelector(".mp-head").textContent=`3D model for ${modelPick.name}`;
+  el.querySelector(".mp-sub").textContent="Free downloadable models from Sketchfab, most-liked first. Pick one and Shelvish downloads and installs it here — no browser trip.";
+  el.querySelector(".mp-note").textContent=modelPick.hasToken?"Downloads use your Sketchfab token.":"Downloading needs your free Sketchfab token (one-time paste).";
+  el.querySelector(".mp-token").style.display=modelPick.hasToken?"none":"";
+  const list=el.querySelector(".mp-list");list.innerHTML="";
+  if(modelPick.status&&!modelPick.list.length){const d=document.createElement("div");d.className="mp-status";d.textContent=modelPick.status;list.appendChild(d)}
+  modelPick.list.forEach((m,i)=>{
+    const row=document.createElement("div");row.className="mp-row"+(i===modelPick.i?" on":"");
+    const img=document.createElement("img");img.alt="";img.loading="lazy";if(m.thumb)img.src=m.thumb;
+    const tx=document.createElement("div");
+    const nm=document.createElement("div");nm.className="mp-name";nm.textContent=m.name;
+    const mt=document.createElement("div");mt.className="mp-meta";
+    mt.textContent=[m.author&&"by "+m.author,m.licence,m.likes?`♥ ${m.likes}`:"",m.faces?`${Math.round(m.faces/1000)}k faces`:""].filter(Boolean).join(" · ");
+    tx.append(nm,mt);row.append(img,tx);
+    row.addEventListener("click",()=>{modelPick.i=i;modelPickRender();modelPickChoose()});
+    list.appendChild(row);
+  });
+  const on=list.querySelector(".mp-row.on");if(on)on.scrollIntoView({block:"nearest"});
+}
+async function modelPickSearch(query){
+  if(modelPick.busy)return;modelPick.busy=true;modelPick.status="Searching Sketchfab…";modelPick.list=[];modelPickRender();
+  try{
+    const r=api.modelSearch?await api.modelSearch(modelPick.id,modelPick.name,query||""):null;
+    if(!r)throw new Error("Model search isn't available here");
+    modelPick.list=r.list||[];modelPick.hasToken=!!r.hasToken;modelPick.query=r.query||"";modelPick.i=0;
+    modelPickEl().querySelector("input").value=modelPick.query;
+    modelPick.status=modelPick.list.length?"":`No downloadable models found for “${modelPick.query}” — try other words.`;
+  }catch(e){modelPick.status=String(e&&e.message||e)}
+  modelPick.busy=false;modelPickRender();
+}
+function modelPickOpen(id,name){
+  modelPick.open=true;modelPick.id=id;modelPick.name=name||id;modelPick.list=[];modelPick.status="";modelPick.i=0;
+  const el=modelPickEl();el.classList.add("on");el.querySelector(".mp-bar").style.display="none";
+  play_("panel");modelPickRender();modelPickSearch("");
+}
+function modelPickClose(quiet){if(!modelPick.open)return;modelPick.open=false;modelPickEl().classList.remove("on");if(!quiet)play_("back")}
+async function modelPickDone(){
+  modelPickClose(true);await reloadThemes();
+  const sh=cur();if(sh&&lastLib)refresh(true,lastLib);
+  toast(`3D model installed for ${modelPick.name}`);play_("open");
+}
+async function modelPickChoose(){
+  const m=modelPick.list[modelPick.i];if(!m||modelPick.busy)return;
+  if(!modelPick.hasToken){toast("Add your free Sketchfab token first — the button below opens its page");play_("error");return}
+  modelPick.busy=true;modelPick.status=`Downloading “${m.name}”…`;modelPickRender();
+  try{await api.modelDownload(modelPick.id,m);modelPick.busy=false;await modelPickDone()}
+  catch(e){modelPick.busy=false;modelPick.status=String(e&&e.message||e);modelPickEl().querySelector(".mp-bar").style.display="none";modelPickRender();play_("error")}
+}
+async function modelPickFile(){
+  const f=await api.pick({kind:"file",title:`Choose a ${modelPick.name} 3D model (.glb)`,filters:[{name:"3D models",extensions:["glb","gltf"]}]}).catch(()=>null);
+  if(!f)return;
+  try{await api.setTheme(modelPick.id,"model",f)}catch(e){toast(String(e&&e.message||e));play_("error");return}
+  await modelPickDone();
+}
+function modelPickKey(e){
+  const a=document.activeElement;if(a&&a.tagName==="INPUT")return false; // typing a search
+  const k=e.key;
+  if(k==="Escape"||k==="Backspace"){modelPickClose();return true}
+  if(k==="ArrowDown"||k==="ArrowUp"){if(modelPick.list.length){modelPick.i=(modelPick.i+(k==="ArrowDown"?1:-1)+modelPick.list.length)%modelPick.list.length;play_("tick",{dir:k==="ArrowDown"?1:-1});modelPickRender()}return true}
+  if(k==="Enter"||k===" "){if(!e.repeat)modelPickChoose();return true}
+  return true; // the picker has the screen: nothing reaches the shelf behind it
+}
 /* (beta.11) a console with no 3D model of its own: A opens "Add a 3D model": a model file from this PC, or one found on a
    free model site (the browser opens; Shelvish installs the first .glb / .gltf / .zip that lands in Downloads). Once
    it's in, the museum opens again on that console with Fit on shelf, to set it in place. Same look and controls as Room. */
@@ -3941,6 +4056,8 @@ addEventListener("keydown",e=>{
   if(mode==="sort"){setInput("kbd");if(sortKey(e.key))e.preventDefault();return}
   if(mode==="build"){setInput("kbd");if(bpKey(e.key))e.preventDefault();return}
   if(mode==="cover"){setInput("kbd");if(cpKey(e.key))e.preventDefault();return}
+  if(window.ShelfModel&&ShelfModel.viewing){setInput("kbd");if(ShelfModel.viewKey(e.key))e.preventDefault();return}
+  if(modelPick.open){setInput("kbd");if(modelPickKey(e))e.preventDefault();return}
   // the lower bar's Exit, held on the keyboard (X on the shelf): the hold card stays while the key is down
   if(hx){if(e.key==="Escape")holdExitCancel();e.preventDefault();return}
   if((e.key==="x"||e.key==="X")&&mode==="browse"&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey){setInput("kbd");holdExitStart();e.preventDefault();return}
@@ -5163,7 +5280,7 @@ window.Shelf.bottomCmd=(c,arg)=>{if(qm.open&&c!=="menu")qmClose(true);
   if(c==="settings"){if(mode==="setup")return;if(mode==="inspect")closeInspect();play_("panel");Setup.open({});return}
   if(c==="menu"){window.Shelf.homeButton();return}};
 window.Shelf._musPlay=()=>{const c=window.Museum&&Museum.current();if(mode==="museum"&&c&&c.game)museumPlay(c.game)}; // test hook: play the case in view
-window.Shelf.quickMenu=()=>qmOpen();window.Shelf._qs=()=>({g:(curGame()||{}).title,open:qm.open,r:qm.r,id:qm.rows[qm.r]&&qm.rows[qm.r].r.id,sub:qm.sub,sr:qm.sr,sc:qm.sc,ac:qm.ac,f:(()=>{const f=qsFocusEl();return f&&(f.dataset.v||f.dataset.k||f.className)})(),theme:themeId(),ov:themeOverride,bg:bgMode(),bgo:bgOverride,vol:curVol(),sort:sortBy,mode});window.Shelf._isp=()=>({rx:isp.rx,ry:isp.ry,tx:isp.tx,ty:isp.ty,tz:isp.tz,state:isp.state});window.Shelf._pickBuild=pickBuild; /* test hook: the Switch 2 build chooser */ // test hook: Inspect's pose (the device test checks the stick turn speed)
+window.Shelf.quickMenu=()=>qmOpen();window.Shelf._model=()=>({themes:Object.keys(themes),gc:themes.gc||null,slot:(()=>{const x=slots.find(y=>y.g&&y.g.kind==="model");return x?{sys:x.g.sysId,el:!!x.el,url:modelUrlFor(x.g.sysId)}:null})()});window.Shelf._qs=()=>({g:(curGame()||{}).title,open:qm.open,r:qm.r,id:qm.rows[qm.r]&&qm.rows[qm.r].r.id,sub:qm.sub,sr:qm.sr,sc:qm.sc,ac:qm.ac,f:(()=>{const f=qsFocusEl();return f&&(f.dataset.v||f.dataset.k||f.className)})(),theme:themeId(),ov:themeOverride,bg:bgMode(),bgo:bgOverride,vol:curVol(),sort:sortBy,mode});window.Shelf._isp=()=>({rx:isp.rx,ry:isp.ry,tx:isp.tx,ty:isp.ty,tz:isp.tz,state:isp.state});window.Shelf._pickBuild=pickBuild; /* test hook: the Switch 2 build chooser */ // test hook: Inspect's pose (the device test checks the stick turn speed)
 window.Shelf._booklet=()=>makeBooklet(curGame());window.Shelf._rd=()=>({open:rd.open,making:rd.making,for:rd.bookletFor,state:isp.state,g:curGame()&&curGame().id});window.Shelf.customizeStep=d=>custStep(d);
 
 addEventListener("blur",()=>document.body.classList.add("idle-bg"));addEventListener("focus",()=>document.body.classList.remove("idle-bg"));
