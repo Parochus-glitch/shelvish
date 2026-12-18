@@ -8,6 +8,24 @@
 //   sections: [{ h, items: [[headline, more]] }] }; newest first.
 window.BS_WHATSNEW = [
   {
+    version: '1.14.3.0', android: '1.14.3.0', date: '2026-12-17', title: "Console models that show, picker thumbnails, Power fully visible",
+    highlights: [
+      "Downloaded console models install as .glb and actually show on the shelf; an already-installed .gltf is healed in place",
+      "Sketchfab picker thumbnails load instead of broken-image icons",
+      "The Power pop-out is fully visible at the foot of a long quick menu"
+    ],
+    platforms: [
+      "All platforms: Windows portable, Linux AppImage and Android builds. Downloading console models uses the desktop app."
+    ],
+    sections: [
+      { h: "Fixed", items: [
+        ["Console models show", "Models picked in the Sketchfab picker (or chosen as a file) now install as a single binary .glb \u2014 the format that reliably renders \u2014 packed from the downloaded glTF parts and textures. A console already installed as .gltf is converted in place, credit kept, and the picker verifies the model loads and says so in words if it cannot be shown."],
+        ["Picker thumbnails", "Sketchfab serves model thumbnails from a host the page was refusing; they load now, with a clean placeholder if one ever fails."],
+        ["Power pop-out fully visible", "At the foot of a long quick menu opened from a game, Exit, Sleep, Restart and Shut down could still sit clipped by the screen foot. The hint bar now collapses while a pop-out is open and the pop-out scrolls fully into view with margin."]
+      ] }
+    ]
+  },
+  {
     version: '1.14.2.0', android: '1.14.2.0', date: '2026-12-17', title: "The console itself on the shelf, a shelf that always looks filled",
     highlights: [
       "A 3D model of the console itself stands at the far left of each shelf, before Surprise me, downloadable in the app",
