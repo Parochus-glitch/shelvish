@@ -890,18 +890,18 @@ html.reduce-motion .art-card,html.reduce-motion .ac-bar i{transition:none}
    shelf as an object (shelfmodel.js) — no case, spine or cover around it. The stage counter-turns
    against the slot's shelf angle so the console faces you like the cases' fronts do; it is grounded
    by its shadow. No model yet: a filled console silhouette, so the shelf still looks filled in. */
-.console-object{position:relative;width:calc(var(--bw)*1.18);height:var(--bh);margin-left:calc(var(--bw)*-.09);transform-style:preserve-3d;transition:transform .45s cubic-bezier(.25,.75,.2,1)}
+.console-object{position:relative;width:calc(var(--bw)*1.62);height:calc(var(--bh)*1.24);margin-left:calc(var(--bw)*-.31);margin-top:calc(var(--bh)*-.24);transform-style:preserve-3d;transition:transform .45s cubic-bezier(.25,.75,.2,1)} /* console scale, not case scale: wider and taller than the cases, bottom level with theirs (the shelf floor) */
 .slot.model-tile .console-object{transform:translateX(calc(var(--bw)*-.16)) rotateY(-54deg)} /* counter-turned to face you at full width, it would crowd the selected case beside it: nudged left for a balanced gap (centred again when selected) */
 .slot.model-tile.rside .console-object{transform:translateX(calc(var(--bw)*.16)) rotateY(54deg)}
 .slot.model-tile.sel .console-object{transform:rotateY(-24deg)}
-.console-stage{position:absolute;left:0;right:0;top:10%;bottom:3%}
+.console-stage{position:absolute;left:0;right:0;top:0;bottom:0}
 .shelf-model-gl{position:absolute;inset:0;width:100%;height:100%;z-index:1;opacity:0;transition:opacity .35s ease;pointer-events:none}
 .console-stage.model-on .shelf-model-gl{opacity:1}
 .console-stage.model-on .console-ph{display:none}
-.console-shadow{position:absolute;left:8%;right:8%;bottom:3.5%;height:7%;border-radius:50%;background:radial-gradient(ellipse at center,rgba(0,0,0,.62),transparent 68%);filter:blur(3px)}
+.console-shadow{position:absolute;left:6%;right:6%;bottom:1.2%;height:5.5%;border-radius:50%;background:radial-gradient(ellipse at center,rgba(0,0,0,.62),transparent 68%);filter:blur(3px)}
 .slot.model-tile.sel .console-shadow{background:radial-gradient(ellipse at center,rgba(0,0,0,.7),transparent 68%),radial-gradient(ellipse at center,var(--glow),transparent 72%)}
 .console-ph{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3%;color:#fff;text-align:center;padding-bottom:2%}
-.console-ph svg{width:104%;height:auto;fill:hsl(var(--ph-hue,220),38%,30%);stroke:hsla(0,0%,100%,.75);stroke-width:2.5;filter:drop-shadow(0 18px 22px rgba(0,0,0,.55))}
+.console-ph svg{width:90%;height:auto;fill:hsl(var(--ph-hue,220),38%,30%);stroke:hsla(0,0%,100%,.75);stroke-width:2.5;filter:drop-shadow(0 18px 22px rgba(0,0,0,.55))}
 .console-ph .console-ph-screen{fill:hsla(0,0%,100%,.16);stroke:hsla(0,0%,100%,.35)}
 .console-ph-name{font-size:calc(var(--bh)*.062);font-weight:800;line-height:1.1;text-shadow:0 2px 12px rgba(0,0,0,.6)}
 .console-ph-hint{font-size:calc(var(--bh)*.036);font-weight:600;opacity:.78;text-shadow:0 2px 8px rgba(0,0,0,.6)}

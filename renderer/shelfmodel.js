@@ -1,13 +1,15 @@
 // (Shelvish) The console itself at the far left of a shelf: the hardware model (the same
-// themes\<system>\console.glb the museum shows) standing on the shelf as an object — no case
-// around it — slowly turning while selected. Enter/click opens it big (drag / arrow keys to
-// turn, wheel to zoom). One WebGL canvas is shared: shelf stage, then viewer, then back.
+// themes\<system>\console.glb the museum shows) sitting grounded on the shelf as an object —
+// no case around it, no auto-rotate, no float: its bounding-box bottom rests on the shelf
+// floor (its contact shadow), sized like a console beside game cases, not like a case.
+// Enter/click opens it big (drag / arrows / pad to turn by hand, wheel / triggers to zoom).
+// One WebGL canvas is shared: shelf stage, then viewer, then back.
 // No model yet: a filled console silhouette (never blank); Enter opens the picker (app.js).
 window.ShelfModel = (() => {
   const T = () => window.BS3D && window.BS3D.THREE;
   let renderer, scene, camera, canvas, holder, raf = 0, lastT = 0;
-  let url = null, loading = null, ready = false, failed = false, yaw = .6, pitch = .32, zoom = 3.4;
-  let host = null, viewing = false, spin = true, drag = null, viewEl = null, onClose = null;
+  let url = null, loading = null, ready = false, failed = false, yaw = .5, pitch = .16, zoomFac = 1; // grounded three-quarter facing; zoomFac > 1 is closer (viewer only)
+  let host = null, viewing = false, drag = null, viewEl = null, onClose = null;
   const cache = new Map(); // url -> holder (built once; shelf switches swap it back in)
 
   function ensure() {
@@ -26,7 +28,7 @@ window.ShelfModel = (() => {
     canvas.addEventListener('pointerdown', e => { if (!viewing) return; drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
     canvas.addEventListener('pointermove', e => { if (!drag) return; yaw += (e.clientX - drag.x) * .01; pitch = Math.max(-.2, Math.min(1.2, pitch + (e.clientY - drag.y) * .008)); drag = { x: e.clientX, y: e.clientY }; });
     canvas.addEventListener('pointerup', () => drag = null);
-    canvas.addEventListener('wheel', e => { if (!viewing) return; e.preventDefault(); zoom = Math.max(1.8, Math.min(6, zoom + Math.sign(e.deltaY) * .3)); }, { passive: false });
+    canvas.addEventListener('wheel', e => { if (!viewing) return; e.preventDefault(); zoomFac = Math.max(.55, Math.min(1.9, zoomFac * (e.deltaY < 0 ? 1.12 : .89))); }, { passive: false });
     return true;
   }
   function frame(now) {
@@ -42,10 +44,20 @@ window.ShelfModel = (() => {
       renderer.setPixelRatio(pr); renderer.setSize(w, h, false);
       camera.aspect = w / h; camera.updateProjectionMatrix();
     }
-    if (spin && !drag && (viewing || (hostEl && hostEl.closest('.slot.sel')))) yaw += dt * .45;
     if (holder) { holder.rotation.y = yaw; }
-    camera.position.set(0, Math.sin(pitch) * zoom, Math.cos(pitch) * zoom);
-    camera.lookAt(0, viewing ? .32 : .2, 0); // on the shelf the console sits lower, grounded on its shadow
+    // fit the whole console in the stage (its bottom is y=0, resting on the floor): distance from
+    // its real proportions, so a wide NES and a tall PS5 both sit grounded at console scale
+    const mh = (holder && holder.userData.h) || .6, mw = (holder && holder.userData.w) || 1, md = (holder && holder.userData.d) || .6;
+    const vis = 2 * Math.tan(camera.fov * Math.PI / 360); // visible height at distance 1
+    const pw = mw * Math.abs(Math.cos(yaw)) + md * Math.abs(Math.sin(yaw)); // projected width at its facing
+    const fit = Math.max(mh / (vis * (viewing ? .88 : .94)), pw / (vis * camera.aspect * .94));
+    const zoom = Math.max(1.1, Math.min(5, fit / (viewing ? zoomFac : 1)));
+    // floor-anchored framing: the view centre sits 44% of the visible height above the floor, so
+    // the console's bottom rests at the stage foot (its shadow) however wide and low it is —
+    // centred framing left a wide console floating halfway up its stage
+    const cy = vis * zoom * .44;
+    camera.position.set(0, cy + Math.sin(pitch) * zoom, Math.cos(pitch) * zoom);
+    camera.lookAt(0, cy, 0);
     renderer.render(scene, camera);
   }
   function startLoop() { if (!raf) { lastT = 0; raf = requestAnimationFrame(frame); } }
@@ -65,7 +77,7 @@ window.ShelfModel = (() => {
         m.traverse(n => { if (n.isMesh) n.frustumCulled = false; });
         const box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
         const k = 1 / Math.max(size.x, size.y, size.z, .0001);
-        const h = new THREE.Group(); m.scale.setScalar(k); m.position.set(-c.x * k, -box.min.y * k, -c.z * k); h.add(m);
+        const h = new THREE.Group(); m.scale.setScalar(k); m.position.set(-c.x * k, -box.min.y * k, -c.z * k); h.add(m); h.userData = { w: size.x * k, h: size.y * k, d: size.z * k }; // bottom at y=0: grounded
         cache.set(mine, h);
         if (cache.size > 4) { const old = [...cache.keys()].find(x => x !== mine); if (old) cache.delete(old); }
         if (url !== mine) return false;
@@ -82,7 +94,7 @@ window.ShelfModel = (() => {
   // put the canvas on the shelf stage (stageEl) and load url; false when there's no model/WebGL
   function attach(stageEl, u) {
     if (!stageEl || !u || !ensure()) return false;
-    host = stageEl;
+    host = stageEl; if (!viewing) { yaw = .5; pitch = .16; } // back to its grounded shelf facing
     if (canvas.parentElement !== stageEl && !viewing) stageEl.appendChild(canvas);
     startLoop(); load(u); mark();
     return true;
@@ -94,10 +106,10 @@ window.ShelfModel = (() => {
   }
   function view(u, title, credit, closeCb) {
     if (!ensure()) return false;
-    viewing = true; onClose = closeCb || null; zoom = 2.5;
+    viewing = true; onClose = closeCb || null; zoomFac = 1; pitch = .3;
     if (!viewEl) {
       viewEl = document.createElement('div'); viewEl.id = 'modelView'; viewEl.setAttribute('aria-hidden', 'true');
-      viewEl.innerHTML = '<div class="mv-stage"></div><div class="mv-title"></div><div class="mv-credit"></div><div class="mv-hint">Drag or ←→↑↓ to turn · wheel to zoom · Esc to close</div>';
+      viewEl.innerHTML = '<div class="mv-stage"></div><div class="mv-title"></div><div class="mv-credit"></div><div class="mv-actions"></div><div class="mv-hint"></div>';
       document.body.appendChild(viewEl);
       viewEl.addEventListener('click', e => { if (e.target === viewEl) close(); });
     }
@@ -110,7 +122,7 @@ window.ShelfModel = (() => {
   }
   function close() {
     if (!viewing) return;
-    viewing = false; drag = null;
+    viewing = false; drag = null; yaw = .5; pitch = .16; zoomFac = 1; // grounded again on the shelf
     if (viewEl) { viewEl.classList.remove('on'); viewEl.setAttribute('aria-hidden', 'true'); }
     if (host) host.appendChild(canvas); else if (canvas) canvas.remove();
     mark();
@@ -122,9 +134,12 @@ window.ShelfModel = (() => {
     if (k === 'ArrowLeft') yaw -= .3; else if (k === 'ArrowRight') yaw += .3;
     else if (k === 'ArrowUp') pitch = Math.max(-.2, pitch - .15);
     else if (k === 'ArrowDown') pitch = Math.min(1.2, pitch + .15);
-    else if (k === ' ') spin = !spin;
+    else if (k === '+' || k === '=') zoomFac = Math.min(1.9, zoomFac * 1.15);
+    else if (k === '-' || k === '_') zoomFac = Math.max(.55, zoomFac * .87);
     else return false;
     return true;
   }
-  return { attach, detach, view, close, viewKey, load: u => (ensure() ? load(u) : Promise.resolve(false)), get viewing() { return viewing; }, get ready() { return ready; }, get failed() { return failed; } };
+  return { attach, detach, view, close, viewKey,
+    padTurn: (dx, dy) => { if (!viewing) return; yaw += dx; pitch = Math.max(-.2, Math.min(1.2, pitch + dy)); },
+    padZoom: d => { if (viewing) zoomFac = Math.max(.55, Math.min(1.9, zoomFac * Math.exp(d))); }, load: u => (ensure() ? load(u) : Promise.resolve(false)), get viewing() { return viewing; }, get ready() { return ready; }, get failed() { return failed; } };
 })();
