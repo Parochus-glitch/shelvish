@@ -125,13 +125,46 @@ window.ConsoleFit = (() => {
     root.traverseVisible(n => { if (n.isMesh && n.geometry) { if (!n.geometry.boundingBox) n.geometry.computeBoundingBox(); box.union(n.geometry.boundingBox.clone().applyMatrix4(n.matrixWorld)); } });
     return box;
   }
+  // Some Sketchfab shells export alphaMode BLEND with opacity near 1 (or a diffuse alpha just under
+  // 1): honored as-is, the console body renders see-through and shelf text shows through it. A
+  // structural piece (a quarter of the console's longest side or more) whose alpha is high is a
+  // solid shell mislabelled, so make it opaque; genuinely clear small parts (a window, a light
+  // lens — small, and usually well under the alpha bar) keep their transparency.
+  function solidifyMaterials(root) {
+    const THREE = T(); if (!THREE || !root) return 0;
+    root.updateMatrixWorld(true);
+    const whole = new THREE.Box3().setFromObject(root); if (whole.isEmpty()) return 0;
+    const ws = whole.getSize(new THREE.Vector3()), longest = Math.max(ws.x, ws.y, ws.z) || 1;
+    let fixed = 0;
+    root.traverse(n => {
+      if (!n.isMesh || !n.geometry || !n.material) return;
+      if (!n.geometry.boundingBox) n.geometry.computeBoundingBox();
+      const ms = n.geometry.boundingBox.clone().applyMatrix4(n.matrixWorld).getSize(new THREE.Vector3());
+      const structural = Math.max(ms.x, ms.y, ms.z) >= longest * .25;
+      const arr = Array.isArray(n.material);
+      (arr ? n.material : [n.material]).forEach((mt, k) => {
+        if (!mt) return;
+        const nearOpaque = mt.transparent && (mt.opacity == null || mt.opacity >= .75);
+        const glassy = structural && mt.transmission > 0 && (mt.opacity == null || mt.opacity >= .75);
+        if (!nearOpaque && !glassy) return;
+        if (!structural && mt.opacity < .99) return; // small tinted part: leave it
+        const solid = mt.clone(); // clone: the same material may dress a clear small part elsewhere
+        solid.transparent = false; solid.opacity = 1; solid.depthWrite = true; solid.alphaTest = 0;
+        if (solid.transmission) solid.transmission = 0;
+        solid.needsUpdate = true;
+        if (arr) n.material[k] = solid; else n.material = solid;
+        fixed++;
+      });
+    });
+    return fixed;
+  }
   // Older Sketchfab exports use KHR_materials_pbrSpecularGlossiness, which three.js no longer reads: rebuild those materials
   async function fixMaterials(gltf) {
     const THREE = T();
     try {
       const json = gltf.parser.json, mats = json.materials || [], fixes = new Map();
       for (let i = 0; i < mats.length; i++) { const sg = mats[i].extensions && mats[i].extensions.KHR_materials_pbrSpecularGlossiness; if (sg) fixes.set(mats[i].name || ('#' + i), sg); }
-      if (!fixes.size) return;
+      if (!fixes.size) { solidifyMaterials(gltf.scene); return; }
       const todo = [];
       gltf.scene.traverse(n => { if (n.isMesh && n.material) { const arr = Array.isArray(n.material) ? n.material : [n.material]; arr.forEach((mt, k) => { const sg = fixes.get(mt.name); if (sg) todo.push({ n, k, mt, sg, arr: Array.isArray(n.material) }); }); } });
       await Promise.all(todo.map(async ({ n, k, mt, sg, arr }) => {
@@ -141,7 +174,8 @@ window.ConsoleFit = (() => {
         if (mt.normalMap) nm.normalMap = mt.normalMap;
         if (arr) n.material[k] = nm; else n.material = nm;
       }));
+      solidifyMaterials(gltf.scene);
     } catch (e) { console.warn('material fix', e); }
   }
-  return { analyze, show, visibleBox, fixMaterials };
+  return { analyze, show, visibleBox, fixMaterials, solidifyMaterials };
 })();

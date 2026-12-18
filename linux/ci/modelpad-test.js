@@ -6,7 +6,7 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const R = f => fs.readFileSync(path.join(__dirname, '..', '..', 'renderer', f), 'utf8');
-const app = R('app.js'), css = R('style.css'), sm = R('shelfmodel.js'), set = R('settings.js');
+const app = R('app.js'), css = R('style.css'), sm = R('shelfmodel.js'), set = R('settings.js'), cf = R('consolefit.js');
 let fails = 0;
 const check = (name, ok, detail) => { console.log((ok ? 'PASS  ' : 'FAIL  ') + name + (ok || detail == null ? '' : '  -> ' + String(detail).slice(0, 300))); if (!ok) fails++; };
 
@@ -17,6 +17,9 @@ check('floor-anchored framing with canvas margins (no clipping)', /vis \* zoom \
 check('viewer pose eases to input target, never snaps', /tYaw/.test(sm) && /1 - Math\.exp\(-dt \* 11\)/.test(sm) && !/ArrowLeft'\) yaw -=/.test(sm));
 check('grounded console renders on demand, not every frame', /no per-frame WebGL redraw/.test(sm) && /function needRender/.test(sm));
 check('console reflection is the mirrored model in-scene, fading under the floor', /r\.scale\.y = -1/.test(sm) && /uReflectFade/.test(sm) && /gl_FragColor\.a \*= uReflectAlpha/.test(sm) && !/\.console-reflect|drawImage\(canvas/.test(sm + css));
+check('grounds on visible body, not hidden parts below it', /ConsoleFit\.visibleBox\(m\)/.test(sm));
+check('reflection discarded above the floor plane', /if \(vReflectY > 0\.001\) discard;/.test(sm));
+check('near-opaque shells solidified, clear small parts kept', /function solidifyMaterials/.test(cf) && /solid\.transparent = false; solid\.opacity = 1; solid\.depthWrite = true/.test(cf) && /opacity >= \.75/.test(cf) && /longest \* \.25/.test(cf) && /solidifyMaterials\(gltf\.scene\)/.test(cf));
 check('viewer chrome low, fades idle, wakes on input', /mv-chrome/.test(sm) && /chrome-off/.test(css) && /1700/.test(sm) && /ShelfModel\.wake/.test(app));
 check('meta/hint follow model presence', /shelfmodel-ready/.test(app) && /"View":"Add console"/.test(app));
 check('fit uses rotated projected width', /pw = mw \* Math\.abs\(Math\.cos\(yaw\)\) \+ md \* Math\.abs\(Math\.sin\(yaw\)\)/.test(sm));

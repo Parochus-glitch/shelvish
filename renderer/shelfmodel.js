@@ -47,8 +47,11 @@ window.ShelfModel = (() => {
       Object.assign(sh.uniforms, reflectUniforms);
       sh.vertexShader = 'varying float vReflectY;\n' + sh.vertexShader.replace('#include <project_vertex>',
         '#include <project_vertex>\n\tvReflectY = (modelMatrix * vec4(transformed, 1.0)).y;');
+      // Discard above the floor plane outright: the reflection lives below y=0 only, so it can
+      // never rise into the console body (the glass slab in Larry's PS2 photo) whatever the
+      // model's bounding box or hidden parts do.
       sh.fragmentShader = 'varying float vReflectY;\nuniform float uReflectFade;\nuniform float uReflectAlpha;\n' + sh.fragmentShader.replace('#include <opaque_fragment>',
-        '#include <opaque_fragment>\n\tgl_FragColor.a *= uReflectAlpha * pow(clamp(1.0 + vReflectY / max(uReflectFade, 0.001), 0.0, 1.0), 1.35);');
+        'if (vReflectY > 0.001) discard;\n#include <opaque_fragment>\n\tgl_FragColor.a *= uReflectAlpha * pow(clamp(1.0 + vReflectY / max(uReflectFade, 0.001), 0.0, 1.0), 1.35);');
     };
     m.customProgramCacheKey = () => 'shelf-console-reflect';
     return m;
@@ -144,7 +147,12 @@ window.ShelfModel = (() => {
         if (window.ConsoleFit) { try { await ConsoleFit.fixMaterials(gltf); const fa = ConsoleFit.analyze(gltf.scene, 'controller|gamepad|joystick|cable|memory.?card|wire'); ConsoleFit.show(gltf.scene, fa, {}, 'console'); } catch {} }
         const THREE = T(), m = gltf.scene;
         m.traverse(n => { if (n.isMesh) n.frustumCulled = false; });
-        const box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+        // Ground on what's visible: Box3.setFromObject includes the parts ConsoleFit.show() just
+        // hid (controller/cable/disc), so a hidden piece below the console floated the body above
+        // the floor and its reflection climbed into the lower half.
+        let box = window.ConsoleFit ? ConsoleFit.visibleBox(m) : new THREE.Box3().setFromObject(m);
+        if (box.isEmpty()) box = new THREE.Box3().setFromObject(m);
+        const size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
         const k = 1 / Math.max(size.x, size.y, size.z, .0001);
         const h = new THREE.Group(); m.scale.setScalar(k); m.position.set(-c.x * k, -box.min.y * k, -c.z * k); h.add(m); h.userData = { w: size.x * k, h: size.y * k, d: size.z * k }; // bottom at y=0: grounded
         cache.set(mine, h);
