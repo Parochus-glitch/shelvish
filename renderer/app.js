@@ -2754,7 +2754,7 @@ function qsFill(x,instant){const inn=document.createElement("div");inn.className
   x.sub.style.height=h+"px";if(instant||reduced()||document.body.classList.contains("perf-handheld"))inn.classList.add("now");inn.classList.add("in")}
 function qsPos(b){const x=qm.rows[qm.sub];if(!x||!x.lines)return null;for(let r=0;r<x.lines.length;r++){const c=x.lines[r].indexOf(b);if(c>=0)return [r,c]}return null}
 function qsFocusEl(){if(qm.sub!=null){const x=qm.rows[qm.sub];return x&&x.lines&&x.lines[qm.sr]&&x.lines[qm.sr][qm.sc]}const x=qm.rows[qm.r];if(!x)return null;return x.r.id==="acts"?x.el.children[qm.ac]:x.el}
-function qsPaint(){if(!qsEl)return;const hl=qsEl.querySelector(".qm-hl");
+function qsPaint(){if(!qsEl)return;qsEl.classList.toggle("sub-open",qm.open&&qm.sub!=null); /* (Shelvish) a pop-out is open: the hint bar fades out of its way (quickshelf.css) */const hl=qsEl.querySelector(".qm-hl");
   qm.rows.forEach((x,i)=>{if(x.r.id==="acts")return;x.el.classList.toggle("on",qm.open&&qm.sub==null&&i===qm.r);x.el.classList.toggle("open",qm.sub===i)});
   const acts=qm.rows[0]&&qm.rows[0].r.id==="acts"?qm.rows[0].el:null;if(acts)[...acts.children].forEach((b,i)=>b.classList.toggle("on",qm.open&&qm.sub==null&&qm.r===0&&i===qm.ac));
   qsEl.querySelectorAll(".qm-opt.on").forEach(b=>b.classList.remove("on"));qsEl.querySelectorAll(".qm-swname").forEach(n=>n.textContent="");
@@ -2764,7 +2764,12 @@ function qsPaint(){if(!qsEl)return;const hl=qsEl.querySelector(".qm-hl");
     hl.classList.add("soft");hl.style.opacity="1";hl.style.transform=`translateY(${qm.rows[qm.sub].el.offsetTop}px)`}
   else{const x=qm.rows[qm.r];if(x&&x.r.id!=="acts"){hl.classList.remove("soft");hl.style.opacity="1";hl.style.transform=`translateY(${x.el.offsetTop}px)`}else hl.style.opacity="0"}
   if(f)qsKeepInView(f);qsHints()}
-function qsKeepInView(el){const sc=qsEl.querySelector(".qm-scroll");if(!sc.contains(el))return;const r=el.getBoundingClientRect(),b=sc.getBoundingClientRect(),m=36;
+function qsKeepInView(el){const sc=qsEl.querySelector(".qm-scroll");if(!sc.contains(el))return;
+  // (Shelvish) with a pop-out open (Power at the foot of a long menu), keep the WHOLE pop-out in view,
+  // not just the focused pill: the wrapped second row (Restart / Shut down) sat under the hint bar.
+  let target=el;
+  if(qm.sub!=null&&qm.rows[qm.sub]&&qm.rows[qm.sub].sub){const sub=qm.rows[qm.sub].sub;if(sub.offsetHeight<sc.clientHeight-72)target=sub}
+  const r=target.getBoundingClientRect(),b=sc.getBoundingClientRect(),m=36;
   if(r.top<b.top+m)sc.scrollBy({top:r.top-b.top-m,behavior:reduced()?"auto":"smooth"});else if(r.bottom>b.bottom-m)sc.scrollBy({top:r.bottom-b.bottom+m,behavior:reduced()?"auto":"smooth"})}
 function qsHints(){if(!qsEl)return;const pad=showPad(),G=(p,k)=>pad?glyph(p):`<span class="g">${k}</span>`,out=[];
   if(qm.sub!=null){const f=qsFocusEl(),k=f&&f.dataset.k;out.push([G("x","Enter"),f&&f.dataset.hold?"Hold":k==="theme"||k==="bg"?"Keep":"Select"],[G("o","Esc"),"Back"])}
