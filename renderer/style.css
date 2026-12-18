@@ -891,8 +891,8 @@ html.reduce-motion .art-card,html.reduce-motion .ac-bar i{transition:none}
    against the slot's shelf angle so the console faces you like the cases' fronts do; it is grounded
    by its shadow. No model yet: a filled console silhouette, so the shelf still looks filled in. */
 .console-object{position:relative;width:calc(var(--bw)*1.18);height:var(--bh);margin-left:calc(var(--bw)*-.09);transform-style:preserve-3d;transition:transform .45s cubic-bezier(.25,.75,.2,1)}
-.slot.model-tile .console-object{transform:rotateY(-54deg)}
-.slot.model-tile.rside .console-object{transform:rotateY(54deg)}
+.slot.model-tile .console-object{transform:translateX(calc(var(--bw)*-.16)) rotateY(-54deg)} /* counter-turned to face you at full width, it would crowd the selected case beside it: nudged left for a balanced gap (centred again when selected) */
+.slot.model-tile.rside .console-object{transform:translateX(calc(var(--bw)*.16)) rotateY(54deg)}
 .slot.model-tile.sel .console-object{transform:rotateY(-24deg)}
 .console-stage{position:absolute;left:0;right:0;top:10%;bottom:3%}
 .shelf-model-gl{position:absolute;inset:0;width:100%;height:100%;z-index:1;opacity:0;transition:opacity .35s ease;pointer-events:none}
