@@ -13,6 +13,12 @@ window.ShelfModel = (() => {
   let tYaw = yaw, tPitch = pitch, tZoom = 1, dirty = true, chromeT = 0, chromeHideT = 0; // target pose: input moves the target, frame() eases the model to it (never snaps)
   let host = null, viewing = false, drag = null, viewEl = null, onClose = null;
   const cache = new Map(); // url -> holder (built once; shelf switches swap it back in)
+  function disposeHolder(h) { // an evicted console frees its geometry/materials/textures (reflection materials are clones; geometry/textures shared with it, freed once via the holder)
+    if (!h) return;
+    const mats = new Set();
+    h.traverse(n => { if (n.geometry) n.geometry.dispose(); (Array.isArray(n.material) ? n.material : n.material ? [n.material] : []).forEach(m => { if (!m || mats.has(m)) return; mats.add(m); for (const k in m) { const v = m[k]; if (v && v.isTexture) v.dispose(); } m.dispose(); }); });
+    if (h.userData.reflect) h.userData.reflect.traverse(n => { (Array.isArray(n.material) ? n.material : n.material ? [n.material] : []).forEach(m => { if (m && !mats.has(m)) m.dispose(); }); });
+  }
 
   function ensure() {
     if (renderer) return true;
@@ -138,7 +144,7 @@ window.ShelfModel = (() => {
     if (!u || u === url && (ready || loading)) return ready;
     url = u; ready = false; failed = false;
     setHolder(null);
-    if (cache.has(u)) { setHolder(cache.get(u)); ready = true; mark(); return true; }
+    if (cache.has(u)) { const h = cache.get(u); cache.delete(u); cache.set(u, h); setHolder(h); ready = true; mark(); return true; }
     if (!ensure()) { failed = true; mark(); return false; }
     const mine = u;
     loading = (async () => {
@@ -156,7 +162,7 @@ window.ShelfModel = (() => {
         const k = 1 / Math.max(size.x, size.y, size.z, .0001);
         const h = new THREE.Group(); m.scale.setScalar(k); m.position.set(-c.x * k, -box.min.y * k, -c.z * k); h.add(m); h.userData = { w: size.x * k, h: size.y * k, d: size.z * k }; // bottom at y=0: grounded
         cache.set(mine, h);
-        if (cache.size > 4) { const old = [...cache.keys()].find(x => x !== mine); if (old) cache.delete(old); }
+        while (cache.size > 4) { const old = [...cache.keys()].find(x => x !== mine); if (!old) break; const oh = cache.get(old); cache.delete(old); if (oh !== holder) disposeHolder(oh); } // evicted consoles used to keep their GPU geometry/textures for the whole session
         if (url !== mine) return false;
         setHolder(h); ready = true; mark(); return true;
       } catch (e) { if (url === mine) { failed = true; mark(); } return false; }

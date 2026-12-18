@@ -188,7 +188,9 @@ function iconFront(style,game,iconUrl){
     };
     im.onerror=()=>resolve(null);im.src=iconUrl;
   });
-  iconCache.set(key,p);return p;
+  iconCache.set(key,p);
+  while(iconCache.size>48){const k0=iconCache.keys().next().value;if(k0===key)break;const old=iconCache.get(k0);iconCache.delete(k0);Promise.resolve(old).then(u=>{if(u&&/^blob:/.test(u)&&!document.querySelector(`img[src="${u}"]`))URL.revokeObjectURL(u)},()=>{})} // icon covers are blob: URLs: unbounded, they accumulated all session
+  return p;
 }
 // "Surprise me" tile: a holographic card with a big question mark, in the shelf's case style
 const randomCache=new Map();

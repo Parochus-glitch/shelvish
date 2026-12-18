@@ -138,7 +138,7 @@ window.Museum = (() => {
   // pictures still waiting to be read are dropped (and forgotten, so asking again starts a fresh load); nothing is
   // uploaded for a room that's gone
   function dropQueued() { loadQ.forEach(q => { q.t.userData.dead = true; if (tex.get(q.t.userData.url) === q.t) tex.delete(q.t.userData.url); }); loadQ.length = 0; upQ.forEach(upDone); upQ.length = 0; } // decoded but not yet uploaded: marked ready (kept for a reopen, uploaded when first drawn)
-  function teardown() { glGen++; try { disposeTV(); } catch {} dropQueued(); tex.forEach(t => { t.userData.dead = true; }); roomTex.forEach(t => { try { t.dispose(); } catch {} }); roomTex = new Map(); roomObj = null; try { cancelAnimationFrame(raf); if (renderer) { renderer.dispose(); if (!renderer.getContext().isContextLost()) renderer.forceContextLoss(); } /* already lost: forcing it again only warned */ } catch {} try { canvas && canvas.remove(); } catch {} tex.forEach(t => { try { t.dispose(); } catch {} }); tex = new Map(); woodT = floorT = null; renderer = scene = camera = canvas = wall = env = null; fillL = ambL = moonL = null; rimLs = []; active = false; warmed = false; warming = null; }
+  function teardown() { glGen++; try { disposeTV(); } catch {} dropQueued(); tex.forEach(t => { t.userData.dead = true; }); roomTex.forEach(t => { try { t.dispose(); } catch {} }); roomTex = new Map(); roomObj = null; try { cancelAnimationFrame(raf); if (renderer) { renderer.dispose(); if (!renderer.getContext().isContextLost()) renderer.forceContextLoss(); } /* already lost: forcing it again only warned */ } catch {} try { canvas && canvas.remove(); } catch {} tex.forEach(t => { try { t.dispose(); } catch {} }); tex = new Map(); woodT = floorT = null; renderer = scene = camera = canvas = wall = env = null; fillL = ambL = moonL = null; rimLs = []; active = false; warmed = false; warming = null; trimModels(); }
   // the graphics card reset (driver update, sleep / wake, a GPU crash) while you're in the museum: it used to leave a black
   // screen with a wall of dead objects (A on a case then threw). Rebuild the room on a fresh surface, straight to the overview
   // (no walk-in, no opening chord); at most twice a minute, so a card that keeps failing leaves you on a black room B gets out of.
@@ -389,17 +389,21 @@ window.Museum = (() => {
      (a bundled controller, disc or cable is split off and hidden unless you switch it on), it turns to face you (the
      guessed front, or your choice saved in console.json), fills the console slot and stands on the shelf. A controller
      (one from the model, or themes\<system>\controller.glb) lies on the shelf in front of the name plate. */
-  const modelCache = new Map(); // url -> Promise<{ scene, a }>
+  const modelCache = new Map(); // url -> Promise<{ scene, a }> (bounded: preloading every console kept every model in memory all session)
+  const MODEL_KEEP = 8;
+  function dropModel(k) { const p = modelCache.get(k); if (!p) return; modelCache.delete(k); p.then(m => { try { const sc = m && (m.scene || m); if (sc && sc.traverse) sc.traverse(n => { if (n.geometry) n.geometry.dispose(); (Array.isArray(n.material) ? n.material : n.material ? [n.material] : []).forEach(mt => { for (const v of Object.values(mt)) if (v && v.isTexture) v.dispose(); mt.dispose(); }); }); } catch {} }, () => {}); }
+  // while the museum is open its rows clone these scenes (shared geometry), so trimming waits until it closes
+  function trimModels() { if (active) return; while (modelCache.size > MODEL_KEEP) dropModel(modelCache.keys().next().value); }
   function getModel(url, hide) {
     const k = url + '|' + (hide === false ? '' : hide || '');
     if (!modelCache.has(k)) {
       // a new version of the same file (its ?v= changes when it's replaced or optimised): the old one is never asked for again,
       // so let it go (its geometry and textures were kept for the whole session before)
       const base = String(url).split('?')[0];
-      for (const [k2, p2] of modelCache) if (k2 !== k && k2.split('|')[0] !== url && k2.split('|')[0].split('?')[0] === base) { modelCache.delete(k2); p2.then(m => { try { const sc = m && (m.scene || m); if (sc && sc.traverse) sc.traverse(n => { if (n.geometry) n.geometry.dispose(); (Array.isArray(n.material) ? n.material : n.material ? [n.material] : []).forEach(mt => { for (const v of Object.values(mt)) if (v && v.isTexture) v.dispose(); mt.dispose(); }); }); } catch {} }, () => {}); }
+      for (const k2 of [...modelCache.keys()]) if (k2 !== k && k2.split('|')[0] !== url && k2.split('|')[0].split('?')[0] === base) dropModel(k2);
     }
     if (!modelCache.has(k)) modelCache.set(k, new window.BS3D.GLTFLoader().loadAsync(url).then(async gltf => { if (!active) await idleStep(); await ConsoleFit.fixMaterials(gltf); if (!active) await idleStep(); /* preloading on the shelf: each step in a quiet moment */ liftMaterials(gltf.scene); gltf.scene.traverse(n => { if (n.isMesh) n.castShadow = true; }); return { scene: gltf.scene, a: ConsoleFit.analyze(gltf.scene, hide) }; }).catch(e => { modelCache.delete(k); throw e; }));
-    return modelCache.get(k);
+    const p = modelCache.get(k); modelCache.delete(k); modelCache.set(k, p); trimModels(); return p; // most-recent last
   }
   // read and analyse a console model ahead of time (the shelf does this while you're idle), so the museum opens without the wait
   function preloadModel(url, opts) { if (!url || !ensure()) return Promise.resolve(); const o = opts || {}; const t0 = performance.now(), had = modelCache.has(url + '|' + (o.hide === false ? '' : o.hide || ''));
