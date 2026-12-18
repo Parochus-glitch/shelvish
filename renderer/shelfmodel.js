@@ -12,6 +12,16 @@ window.ShelfModel = (() => {
   let url = null, loading = null, ready = false, failed = false, yaw = .5, pitch = .16, zoomFac = 1; // current pose
   let tYaw = yaw, tPitch = pitch, tZoom = 1, dirty = true, chromeT = 0, chromeHideT = 0; // target pose: input moves the target, frame() eases the model to it (never snaps)
   let host = null, viewing = false, drag = null, viewEl = null, onClose = null;
+  // Per-system saved placement (console.json shelfYaw/shelfPitch/shelfScale/shelfLift): some downloaded
+  // models face backwards/sideways by default. yaw/pitch are offsets from the grounded shelf pose.
+  let place = { yaw: 0, pitch: 0, scale: 1, lift: 0 };
+  const baseYaw = () => .5 + place.yaw, basePitch = () => .16 + place.pitch;
+  function setPlacement(p) {
+    place = { yaw: +(p && p.yaw) || 0, pitch: Math.max(-.5, Math.min(.8, +(p && p.pitch) || 0)),
+      scale: Math.max(.5, Math.min(1.8, +(p && p.scale) || 1)), lift: Math.max(-.2, Math.min(.4, +(p && p.lift) || 0)) };
+    if (!viewing) { yaw = tYaw = baseYaw(); pitch = tPitch = basePitch(); }
+    needRender();
+  }
   const cache = new Map(); // url -> holder (built once; shelf switches swap it back in)
   function disposeHolder(h) { // an evicted console frees its geometry/materials/textures (reflection materials are clones; geometry/textures shared with it, freed once via the holder)
     if (!h) return;
@@ -113,11 +123,11 @@ window.ShelfModel = (() => {
       camera.aspect = w / h; camera.updateProjectionMatrix(); dirty = true;
     }
     if (!dirty && !moving && !drag) return; // a grounded console is still: no per-frame WebGL redraw competing with cover decode / the shelf slide
-    if (holder) holder.rotation.y = yaw;
-    if (reflectHolder) reflectHolder.rotation.y = yaw; // the reflection turns with the console, same facing
+    if (holder) { holder.rotation.y = yaw; holder.scale.setScalar(place.scale); holder.position.y = place.lift; }
+    if (reflectHolder) { reflectHolder.rotation.y = yaw; reflectHolder.scale.set(place.scale, -place.scale, place.scale); reflectHolder.position.y = -place.lift; } // mirrored about the floor, same facing/size
     // Fit with real margins on every side: the old .94 fit + floor 6% from the stage foot put a wide
     // console's front/bottom corners outside the canvas, so an invisible rectangle clipped it.
-    const mh = (holder && holder.userData.h) || .6, mw = (holder && holder.userData.w) || 1, md = (holder && holder.userData.d) || .6;
+    const mh = ((holder && holder.userData.h) || .6) * place.scale, mw = ((holder && holder.userData.w) || 1) * place.scale, md = ((holder && holder.userData.d) || .6) * place.scale;
     const vis = 2 * Math.tan(camera.fov * Math.PI / 360); // visible height at distance 1
     const pw = mw * Math.abs(Math.cos(yaw)) + md * Math.abs(Math.sin(yaw)); // projected width at its facing
     const ph = mh * Math.cos(Math.min(1.1, Math.abs(pitch))) + md * Math.sin(Math.min(1.1, Math.abs(pitch))); // projected height, depth included
@@ -177,9 +187,9 @@ window.ShelfModel = (() => {
     try { dispatchEvent(new CustomEvent('shelfmodel-ready', { detail: { ready, failed } })); } catch {}
   }
   // put the canvas on the shelf stage (stageEl) and load url; false when there's no model/WebGL
-  function attach(stageEl, u) {
+  function attach(stageEl, u, placement) {
     if (!stageEl || !u || !ensure()) return false;
-    host = stageEl; if (!viewing) { yaw = tYaw = .5; pitch = tPitch = .16; zoomFac = tZoom = 1; } // back to its grounded shelf facing
+    host = stageEl; setPlacement(placement); if (!viewing) { yaw = tYaw = baseYaw(); pitch = tPitch = basePitch(); zoomFac = tZoom = 1; } // its saved grounded shelf facing
     if (canvas.parentElement !== stageEl && !viewing) stageEl.appendChild(canvas);
     needRender(); load(u); mark();
     return true;
@@ -189,9 +199,10 @@ window.ShelfModel = (() => {
     if (!viewing && canvas && canvas.parentElement === stageEl) canvas.remove();
     if (stageEl) stageEl.classList.remove('model-on');
   }
-  function view(u, title, credit, closeCb, actions) {
+  function view(u, title, credit, closeCb, actions, placement) {
     if (!ensure()) return false;
-    viewing = true; onClose = closeCb || null; tZoom = 1; tPitch = .3;
+    setPlacement(placement);
+    viewing = true; onClose = closeCb || null; tZoom = 1; yaw = tYaw = baseYaw(); pitch = tPitch = .3 + place.pitch; // viewer opens at the saved facing
     if (!viewEl) {
       viewEl = document.createElement('div'); viewEl.id = 'modelView'; viewEl.setAttribute('aria-hidden', 'true');
       viewEl.innerHTML = '<div class="mv-stage"></div><div class="mv-chrome"><div class="mv-title"></div><div class="mv-credit"></div><div class="mv-actions"></div><div class="mv-hint"></div></div>';
@@ -210,7 +221,7 @@ window.ShelfModel = (() => {
   }
   function close() {
     if (!viewing) return;
-    viewing = false; drag = null; yaw = tYaw = .5; pitch = tPitch = .16; zoomFac = tZoom = 1; clearTimeout(chromeT); // grounded again on the shelf
+    viewing = false; drag = null; yaw = tYaw = baseYaw(); pitch = tPitch = basePitch(); zoomFac = tZoom = 1; clearTimeout(chromeT); // grounded again on the shelf, saved facing
     if (viewEl) { viewEl.classList.remove('on'); viewEl.setAttribute('aria-hidden', 'true'); }
     if (host) host.appendChild(canvas); else if (canvas) canvas.remove();
     needRender(); mark();
@@ -231,6 +242,11 @@ window.ShelfModel = (() => {
   return { attach, detach, view, close, viewKey,
     padTurn: (dx, dy) => { if (!viewing) return; wakeChrome(); tYaw += dx; tPitch = Math.max(-.2, Math.min(1.2, tPitch + dy)); needRender(); },
     padZoom: d => { if (viewing) { wakeChrome(); tZoom = Math.max(.55, Math.min(1.9, tZoom * Math.exp(d))); needRender(); } },
-    wake: wakeChrome, render: needRender,
+    wake: wakeChrome, render: needRender, setPlacement,
+    // capture the pose on screen as the saved placement (offsets from the shelf/viewer defaults)
+    capturePlacement: () => ({ yaw: tYaw - .5, pitch: Math.max(-.5, Math.min(.8, tPitch - .3)), scale: place.scale, lift: place.lift }),
+    rotate90: () => { tYaw += Math.PI / 2; needRender(); },
+    nudgeScale: d => { place.scale = Math.max(.5, Math.min(1.8, place.scale + d)); needRender(); return place.scale; },
+    get placement() { return { ...place }; },
     setHint: html => { if (viewEl) viewEl.querySelector('.mv-hint').innerHTML = html; }, load: u => (ensure() ? load(u) : Promise.resolve(false)), get viewing() { return viewing; }, get ready() { return ready; }, get failed() { return failed; }, get pose() { return { yaw, pitch, zoomFac, tYaw, tPitch, tZoom }; } };
 })();

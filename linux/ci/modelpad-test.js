@@ -31,7 +31,7 @@ const poll = app.slice(app.indexOf('function pollBody(t){'));
 const padAt = poll.indexOf('if(window.ShelfModel&&ShelfModel.viewing){');
 check('pad loop has a viewer branch', padAt > 0 && padAt < poll.indexOf('if(mode==="inspect"){'));
 check('viewer pad: sticks/dpad turn, triggers zoom, B back', /ShelfModel\.padTurn\(sx/.test(app) && /ShelfModel\.padZoom\(rt/.test(app) && /edge\(gp,1,\(\)=>ShelfModel\.close\(\)\)/.test(app));
-check('viewer pad: A/X change, Y remove', /edge\(gp,0,\(\)=>\{if\(mi&&mi\.kind==="model"\)modelChange/.test(app) && /edge\(gp,3,\(\)=>\{if\(mi&&mi\.kind==="model"\)modelRemove/.test(app));
+check('viewer pad: A set facing, View rotate 90, X change, Y remove', /edge\(gp,0,\(\)=>\{if\(mi&&mi\.kind==="model"\)modelSetFacing/.test(app) && /edge\(gp,8,\(\)=>ShelfModel\.rotate90\(\)\)/.test(app) && /edge\(gp,2,\(\)=>\{if\(mi&&mi\.kind==="model"\)modelChange/.test(app) && /edge\(gp,3,\(\)=>\{if\(mi&&mi\.kind==="model"\)modelRemove/.test(app));
 check('pad loop has a picker branch', /if\(modelPick\.open\)\{/.test(app) && /modelPickStep\(mv\)/.test(app));
 check('picker pad: A download, B back, X file, bumpers page', /edge\(gp,0,\(\)=>modelPickChoose\(\)\);edge\(gp,1,\(\)=>modelPickClose\(\)\)/.test(app) && /edge\(gp,2,\(\)=>modelPickFile\(\)\)/.test(app) && /edge\(gp,4,\(\)=>modelPickStep\(-5\)\)/.test(app));
 
@@ -47,6 +47,12 @@ check('quick menu on the console slot offers View/Change/Remove', /id:"model"/.t
 check('Settings offers Change/Remove for the shelf in front', /Change console model/.test(set) && /modelChangeCurrent/.test(set) && /Remove console model/.test(set));
 check('remove asks twice and only removes a picked model', /Press Remove again to confirm/.test(app) && /if\(!ownModel\(id\)\)/.test(app) && /removeTheme\(id,"model"\)/.test(app));
 check('change reopens the picker, current model kept until install', /function modelChange\(id,name\)\{[^}]*modelPickOpen\(id,name\)\}/.test(app));
+
+// saved placement (models that face the wrong way by default)
+check('placement persisted per system in console.json', /shelfYaw/.test(app) && /saveConsoleFit\(id,patch\)/.test(app) && /placementFor\(g\.sysId\)/.test(app));
+check('viewer captures pose as shelf facing, rotate 90, reset', /capturePlacement/.test(sm) && /rotate90/.test(sm) && /Set as shelf facing/.test(app) && /Reset facing/.test(app));
+check('shelf and viewer open at saved facing', /baseYaw\(\)/.test(sm) && /viewer opens at the saved facing/.test(sm));
+check('reflection mirrors placement scale/lift', /reflectHolder\.scale\.set\(place\.scale, -place\.scale, place\.scale\)/.test(sm));
 
 console.log(fails ? `\n${fails} FAIL` : '\nall pass');
 process.exit(fails ? 1 : 0);
