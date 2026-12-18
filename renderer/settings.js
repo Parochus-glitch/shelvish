@@ -1974,7 +1974,7 @@ function caseBuild(el,title){el.innerHTML=`<div class="k"></div><div class="bsa-
   return {k:el.querySelector(".k"),turn:el.querySelector(".bsa-turn"),f:el.querySelector(".f"),s:el.querySelector(".s"),bk:el.querySelector(".bk"),disc:el.querySelector(".bsa-disc"),sb:el.querySelector(".bsa-spinebig"),what:el.querySelector(".what"),why:el.querySelector(".why"),title}}
 // (beta.9) the preview case takes the front art's shape (kept between .45 and 1.6 wide : tall), so no box is cropped;
 // no front yet: the console's usual case shape
-const CASE_AR={sw:.618,sw2:.618,psp:.578,n3ds:1.127,ps3:.789,ps4:.789,ps5:.789};
+const CASE_AR={sw:.618,sw2:.618,psp:.578,n3ds:1.127,ps3:.789,ps4:.789,ps5:.789,gb:1,gbc:1,gba:1}; // gb/gbc/gba: the square US/EU box (systems-extra.js), so the no-art preview isn't the .714 default
 function caseShape(P,sys){const c=P.f&&P.f.parentNode;if(!c)return;const im=P.f.querySelector("img");
   const set=ar=>{ar=Math.max(.45,Math.min(1.6,ar||.714));const v=ar.toFixed(3);if(c.style.getPropertyValue("--ar")!==v)c.style.setProperty("--ar",v)};
   if(!im){set(CASE_AR[sys]||.714);return}

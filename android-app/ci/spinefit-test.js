@@ -116,7 +116,11 @@ server.listen(0, async () => {
       jpSat: Shelf._regionBox('saturn', 'Game (Japan).chd'), jpSatList: Shelf._regionBox('saturn', 'Game (Japan, USA).chd'),
       usSat: Shelf._regionBox('saturn', 'Game (USA).chd'),
       jpCd: Shelf._regionBox('segacd', 'Game (Japan).chd'), jpCdList: Shelf._regionBox('segacd', 'Game (Japan, USA).chd'),
-      usCd: Shelf._regionBox('segacd', 'Game (USA).chd') }));
+      usCd: Shelf._regionBox('segacd', 'Game (USA).chd'),
+      jpGb: Shelf._regionBox('gb', 'Game (Japan).gb'), jpGbList: Shelf._regionBox('gb', 'Game (Japan, USA).gb'),
+      usGb: Shelf._regionBox('gb', 'Game (USA).gb'), euGb: Shelf._regionBox('gb', 'Game (Europe).gb'),
+      jpGbc: Shelf._regionBox('gbc', 'Game (Japan).gbc'), jpGbcList: Shelf._regionBox('gbc', 'Game (Japan, USA).gbc'),
+      usGbc: Shelf._regionBox('gbc', 'Game (USA).gbc') }));
     check('sole-(Japan) SNES and N64 boxes are portrait and taller; US and (Japan, USA) boxes landscape',
       shapes.jp.ratio < 0.6 && shapes.jp.hRel > 1.4 && shapes.jpList.ratio === shapes.us.ratio && shapes.jpList.hRel === 1 &&
       shapes.us.ratio > 1.3 && shapes.us.hRel === 1 &&
@@ -132,6 +136,16 @@ server.listen(0, async () => {
       shapes.jpSatList.ratio === shapes.usSat.ratio && shapes.usSat.ratio < 0.8 && shapes.usSat.hRel === 1 &&
       shapes.jpCd.ratio === 1 && shapes.jpCd.hRel < 0.8 && shapes.jpCd.rc <= 0.012 && shapes.jpCd.band === null &&
       shapes.jpCdList.ratio === shapes.usCd.ratio && shapes.usCd.ratio < 0.8 && shapes.usCd.hRel === 1,
+      JSON.stringify(shapes));
+    // Shelvish: US/EU Game Boy and Game Boy Color boxes are square (127mm, like GBA), not the old
+    // 0.83 portrait; a sole-(Japan) GB/GBC box is the smaller upright Japanese one (ratio .77,
+    // near the square boxes' height, spine as thick as theirs), (Japan, USA) keeps the square
+    check('GB and GBC boxes are square; sole-(Japan) GB/GBC upright, (Japan, USA) keeps the square',
+      shapes.usGb.ratio === 1 && shapes.euGb.ratio === 1 && shapes.usGbc.ratio === 1 &&
+      shapes.jpGb.ratio > 0.7 && shapes.jpGb.ratio < 0.85 && shapes.jpGb.hRel > 0.85 && shapes.jpGb.hRel < 1.05 &&
+      Math.abs(shapes.jpGb.ratio * shapes.jpGb.depth - shapes.usGb.ratio * shapes.usGb.depth) < 0.02 &&
+      shapes.jpGbc.ratio === shapes.jpGb.ratio && shapes.jpGbc.hRel === shapes.jpGb.hRel &&
+      shapes.jpGbList.ratio === 1 && shapes.jpGbList.hRel === 1 && shapes.jpGbcList.ratio === 1 && shapes.jpGbcList.hRel === 1,
       JSON.stringify(shapes));
     // Shelvish: PS1/Dreamcast jewel fronts are square (the 120x120mm insert), so square cover art
     // isn't cropped top and bottom the way the whole-case 1.136 ratio cropped it
