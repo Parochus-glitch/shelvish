@@ -630,6 +630,10 @@ function place(s,i,win,inv){
   // near/far edges now differ enough in depth to converge like a real angled plane instead of a flat strip.
   let x=0,z=bw*.58,ry=24;
   if(d!==0){x=sg*(bw*1.22+(ad-1)*(bw*.22+bd*.9));z=-bw*.39-ad*3.3;ry=-sg*54}
+  // the console is console-sized (1.62 case-widths, counter-turned to face you), so the case stack's
+  // tight spacing would run it through its neighbour: it keeps its own clear ground at the shelf's
+  // end, stepping further left as you scroll right (the stack compresses; the console doesn't clip)
+  if(s.g.kind==="model"&&d!==0)x+=sg*bw*(.74+.5*(ad-1));
   // (Android) a case already out of sight (.far, its fade-out over, or built there) that stays out of sight takes its new
   // place at once (.gone: no transform transition). Chromium runs an animation of something invisible on the main thread,
   // not the compositor, so that one hidden case made the page restyle and draw a frame every vsync for the whole slide
