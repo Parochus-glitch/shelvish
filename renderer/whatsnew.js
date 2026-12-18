@@ -8,6 +8,26 @@
 //   sections: [{ h, items: [[headline, more]] }] }; newest first.
 window.BS_WHATSNEW = [
   {
+    version: '1.14.6.0', android: '1.14.6.0', date: '2026-12-18', title: "Solid consoles, long sessions stay quick, place the console your way",
+    highlights: [
+      "Console models no longer render see-through \u2014 shells are solid and the reflection stays under the floor",
+      "Long sessions stay quick: model and cover caches are bounded and freed instead of growing all session",
+      "Place each console your way: set its shelf facing, rotate 90\u00b0, make it bigger or smaller, reset to automatic"
+    ],
+    platforms: [
+      "All platforms: Windows portable, Linux AppImage and Android builds. Downloading console models uses the desktop app."
+    ],
+    sections: [
+      { h: "Fixed", items: [
+        ["No more see-through consoles", "Some downloaded models exported with near-opaque transparent shells and rendered like glass. Structural shell materials are now solid (genuinely clear small parts like windows stay clear), grounding measures the visible body only, and the reflection is clipped below the floor so it can never rise into the console."],
+        ["Long sessions stay quick", "Shelvish used to preload every console's 3D model and keep them all in memory, evicted models never freed their graphics resources, and stale cover prefetch from the previous shelf decoded ahead of the new one \u2014 so the longer you browsed, the slower covers and models loaded. Caches are now bounded and disposed, only the current shelf's model preloads, and stale prefetch is dropped."]
+      ] },
+      { h: "New", items: [
+        ["Place the console your way", "Some models default to facing the wrong direction. Open the viewer, turn the console how you want it, and choose Set as shelf facing (gamepad A). Rotate 90\u00b0, Bigger and Smaller, and Reset facing are there too, saved per system and kept when you change the model."]
+      ] }
+    ]
+  },
+  {
     version: '1.14.5.0', android: '1.14.5.0', date: '2026-12-18', title: "Console unclipped with a real reflection, prompt covers, easing that survives Windows animation-off",
     highlights: [
       "The console model is no longer clipped by its stage, turns smoothly in the viewer, and reflects as itself under the shelf floor",
