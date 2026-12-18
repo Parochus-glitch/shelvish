@@ -50,12 +50,12 @@ window.ShelfModel = (() => {
     const mh = (holder && holder.userData.h) || .6, mw = (holder && holder.userData.w) || 1, md = (holder && holder.userData.d) || .6;
     const vis = 2 * Math.tan(camera.fov * Math.PI / 360); // visible height at distance 1
     const pw = mw * Math.abs(Math.cos(yaw)) + md * Math.abs(Math.sin(yaw)); // projected width at its facing
-    const fit = Math.max(mh / (vis * (viewing ? .88 : .94)), pw / (vis * camera.aspect * .94));
+    const fit = Math.max(mh / (vis * (viewing ? .78 : .94)), pw / (vis * camera.aspect * .94));
     const zoom = Math.max(1.1, Math.min(5, fit / (viewing ? zoomFac : 1)));
     // floor-anchored framing: the view centre sits 44% of the visible height above the floor, so
     // the console's bottom rests at the stage foot (its shadow) however wide and low it is —
     // centred framing left a wide console floating halfway up its stage
-    const cy = vis * zoom * .44;
+    const cy = vis * zoom * (viewing ? .40 : .44);
     camera.position.set(0, cy + Math.sin(pitch) * zoom, Math.cos(pitch) * zoom);
     camera.lookAt(0, cy, 0);
     renderer.render(scene, camera);
@@ -104,7 +104,7 @@ window.ShelfModel = (() => {
     if (!viewing && canvas && canvas.parentElement === stageEl) canvas.remove();
     if (stageEl) stageEl.classList.remove('model-on');
   }
-  function view(u, title, credit, closeCb) {
+  function view(u, title, credit, closeCb, actions) {
     if (!ensure()) return false;
     viewing = true; onClose = closeCb || null; zoomFac = 1; pitch = .3;
     if (!viewEl) {
@@ -113,6 +113,8 @@ window.ShelfModel = (() => {
       document.body.appendChild(viewEl);
       viewEl.addEventListener('click', e => { if (e.target === viewEl) close(); });
     }
+    const act = viewEl.querySelector('.mv-actions'); act.innerHTML = '';
+    (actions || []).forEach(a => { const b = document.createElement('button'); b.type = 'button'; b.className = 'mv-btn'; b.textContent = a.label; b.addEventListener('click', a.fn); act.appendChild(b); });
     viewEl.querySelector('.mv-title').textContent = title || '';
     viewEl.querySelector('.mv-credit').textContent = credit ? [credit.name, credit.author && 'by ' + credit.author, credit.licence, credit.source && 'via ' + credit.source].filter(Boolean).join(' · ') : '';
     viewEl.querySelector('.mv-stage').appendChild(canvas);
@@ -141,5 +143,6 @@ window.ShelfModel = (() => {
   }
   return { attach, detach, view, close, viewKey,
     padTurn: (dx, dy) => { if (!viewing) return; yaw += dx; pitch = Math.max(-.2, Math.min(1.2, pitch + dy)); },
-    padZoom: d => { if (viewing) zoomFac = Math.max(.55, Math.min(1.9, zoomFac * Math.exp(d))); }, load: u => (ensure() ? load(u) : Promise.resolve(false)), get viewing() { return viewing; }, get ready() { return ready; }, get failed() { return failed; } };
+    padZoom: d => { if (viewing) zoomFac = Math.max(.55, Math.min(1.9, zoomFac * Math.exp(d))); },
+    setHint: html => { if (viewEl) viewEl.querySelector('.mv-hint').innerHTML = html; }, load: u => (ensure() ? load(u) : Promise.resolve(false)), get viewing() { return viewing; }, get ready() { return ready; }, get failed() { return failed; } };
 })();

@@ -912,7 +912,11 @@ html.reduce-motion .art-card,html.reduce-motion .ac-bar i{transition:none}
 #modelView .shelf-model-gl{position:static;opacity:1;pointer-events:auto;cursor:grab}
 #modelView .mv-title{font-size:26px;font-weight:800}
 #modelView .mv-credit{font-size:14px;opacity:.75}
-#modelView .mv-hint{font-size:13px;opacity:.55}
+#modelView .mv-hint{font-size:13px;opacity:.75;display:flex;gap:18px;flex-wrap:wrap;justify-content:center}
+#modelView .mv-hint .g{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 5px;margin-right:6px;border:1px solid rgba(255,255,255,.35);border-radius:6px;font-size:12px;font-weight:700;vertical-align:-6px}
+#modelView .mv-actions{display:flex;gap:12px}
+#modelView .mv-btn{font:inherit;font-size:15px;font-weight:700;color:#eef1f8;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:9px 20px;cursor:pointer}
+#modelView .mv-btn:hover{background:rgba(255,255,255,.2)}
 /* (Shelvish) the in-app model picker: Sketchfab results with thumbnails, licence and author */
 #modelPick{position:fixed;inset:0;z-index:91;display:none;align-items:center;justify-content:center;background:rgba(4,6,12,.72);color:#eef1f8}
 #modelPick.on{display:flex}
@@ -930,7 +934,7 @@ html.reduce-motion .art-card,html.reduce-motion .ac-bar i{transition:none}
 .mp-name{font-weight:700}
 .mp-meta{font-size:13px;opacity:.72}
 .mp-status{font-size:14px;opacity:.85;padding:14px 4px}
-.mp-foot{display:flex;gap:8px;align-items:center;margin-top:14px}
+.mp-hints{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;opacity:.8;width:100%}.mp-hints .g{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 4px;margin-right:5px;border:1px solid rgba(255,255,255,.35);border-radius:5px;font-size:11px;font-weight:700;vertical-align:-5px}.mp-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
 .mp-foot .mp-note{flex:1;font-size:13px;opacity:.65}
 .mp-bar{height:5px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:10px;display:none}
 .mp-bar i{display:block;height:100%;background:#6b8cff;transform-origin:left;transform:scaleX(0);transition:transform .3s ease}

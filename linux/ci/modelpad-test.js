@@ -1,0 +1,44 @@
+// (Shelvish, Larry's 1.14.3 console-model feedback) The 3D console is grounded at console scale
+// with clear ground beside its neighbour, fully pad-navigable (picker + viewer), prompts follow
+// the active input, and the model can be changed or removed from the slot, quick menu and Settings.
+// Plain Node, reading the renderer sources (behaviour is exercised in the Electron harness).
+// Run: node linux/ci/modelpad-test.js
+'use strict';
+const fs = require('fs'), path = require('path');
+const R = f => fs.readFileSync(path.join(__dirname, '..', '..', 'renderer', f), 'utf8');
+const app = R('app.js'), css = R('style.css'), sm = R('shelfmodel.js'), set = R('settings.js');
+let fails = 0;
+const check = (name, ok, detail) => { console.log((ok ? 'PASS  ' : 'FAIL  ') + name + (ok || detail == null ? '' : '  -> ' + String(detail).slice(0, 300))); if (!ok) fails++; };
+
+// grounded, no auto-rotate/float, console scale, no neighbour clipping
+check('no auto-rotate anywhere in the shelf model', !/spin/.test(sm) && !/yaw \+= dt/.test(sm));
+check('bounding-box bottom rests on the floor (y=0)', /-box\.min\.y \* k/.test(sm));
+check('floor-anchored framing (wide consoles do not float)', /vis \* zoom \* \(viewing \? \.40 : \.44\)/.test(sm));
+check('fit uses rotated projected width', /pw = mw \* Math\.abs\(Math\.cos\(yaw\)\) \+ md \* Math\.abs\(Math\.sin\(yaw\)\)/.test(sm));
+check('console object is console-sized, bottom level with cases', /\.console-object\{[^}]*width:calc\(var\(--bw\)\*1\.62\)[^}]*height:calc\(var\(--bh\)\*1\.24\)/.test(css));
+check('console keeps clear ground as you scroll right (and selected)', /s\.g\.kind==="model"\)x\+=d===0\?-bw\*\.38:sg\*bw\*\(\.74\+\.5\*\(ad-1\)\)/.test(app));
+
+// gamepad: picker and viewer branches in the pad loop, before browse fallthrough
+const poll = app.slice(app.indexOf('function pollBody(t){'));
+const padAt = poll.indexOf('if(window.ShelfModel&&ShelfModel.viewing){');
+check('pad loop has a viewer branch', padAt > 0 && padAt < poll.indexOf('if(mode==="inspect"){'));
+check('viewer pad: sticks/dpad turn, triggers zoom, B back', /ShelfModel\.padTurn\(sx/.test(app) && /ShelfModel\.padZoom\(rt/.test(app) && /edge\(gp,1,\(\)=>ShelfModel\.close\(\)\)/.test(app));
+check('viewer pad: A/X change, Y remove', /edge\(gp,0,\(\)=>\{if\(mi&&mi\.kind==="model"\)modelChange/.test(app) && /edge\(gp,3,\(\)=>\{if\(mi&&mi\.kind==="model"\)modelRemove/.test(app));
+check('pad loop has a picker branch', /if\(modelPick\.open\)\{/.test(app) && /modelPickStep\(mv\)/.test(app));
+check('picker pad: A download, B back, X file, bumpers page', /edge\(gp,0,\(\)=>modelPickChoose\(\)\);edge\(gp,1,\(\)=>modelPickClose\(\)\)/.test(app) && /edge\(gp,2,\(\)=>modelPickFile\(\)\)/.test(app) && /edge\(gp,4,\(\)=>modelPickStep\(-5\)\)/.test(app));
+
+// prompts follow the active input
+check('prompts render from showPad()/glyph()', /function modelPrompts\(\)/.test(app) && /const pad=showPad\(\),K=/.test(app) && /glyph\("sq"\)/.test(app));
+check('input switch refreshes model prompts', /paintMenuGlyph\(\);modelPrompts\(\);/.test(app));
+check('placeholder hint is input-aware, not hard-coded Enter', /console-ph-hint"><\/span>/.test(app) && /\$\{okWord\(\)\} adds the console/.test(app));
+check('viewer hint is set by the prompt system, not hard-coded', /setHint:/.test(sm) && !/Drag or ←→↑↓/.test(sm));
+
+// re-select / remove discoverability
+check('viewer carries Change/Remove buttons', /label:"Change model"/.test(app) && /label:"Remove model"/.test(app) && /mv-actions/.test(sm));
+check('quick menu on the console slot offers View/Change/Remove', /id:"model"/.test(app) && /\["change","Change model…"\]/.test(app) && /\["remove",modelArm/.test(app));
+check('Settings offers Change/Remove for the shelf in front', /Change console model/.test(set) && /modelChangeCurrent/.test(set) && /Remove console model/.test(set));
+check('remove asks twice and only removes a picked model', /Press Remove again to confirm/.test(app) && /if\(!ownModel\(id\)\)/.test(app) && /removeTheme\(id,"model"\)/.test(app));
+check('change reopens the picker, current model kept until install', /function modelChange\(id,name\)\{[^}]*modelPickOpen\(id,name\)\}/.test(app));
+
+console.log(fails ? `\n${fails} FAIL` : '\nall pass');
+process.exit(fails ? 1 : 0);
