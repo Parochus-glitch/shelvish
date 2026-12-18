@@ -33,7 +33,7 @@
 .qm-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;margin:0 -14px;
   -webkit-mask-image:linear-gradient(transparent,#000 12px,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(transparent,#000 12px,#000 calc(100% - 22px),transparent)}
 .qm-scroll::-webkit-scrollbar{display:none}
-.qm-list{position:relative;display:flex;flex-direction:column;gap:2px;padding:8px 10px 56px} /* foot room: the last row's pop-out (Power) can scroll clear of the hint bar */
+.qm-list{position:relative;display:flex;flex-direction:column;gap:2px;padding:8px 10px 96px} /* foot room: the last row's pop-out (Power) can scroll well clear of the foot of the panel */
 .qm-hl{position:absolute;left:10px;right:10px;top:0;height:50px;border-radius:25px;background:#ebebf0;opacity:0;pointer-events:none;
   box-shadow:0 8px 30px -10px var(--sel-glow,rgba(120,140,255,.55));transition:transform .32s cubic-bezier(.3,.9,.25,1),opacity .2s,background .2s,box-shadow .2s;will-change:transform}
 .qm-hl.soft{background:rgba(255,255,255,.07);box-shadow:none}
@@ -93,7 +93,9 @@
 .qm-hints{flex:none;align-self:center;margin:12px 0 max(24px,env(safe-area-inset-bottom,0px));display:flex;gap:4px;padding:6px 8px;border-radius:999px;background:var(--glass);border:1px solid var(--line);transition:opacity .25s ease,transform .25s ease}
 /* (Shelvish) a pop-out open at the foot of the menu (Power: Exit / Sleep / ...): the hint bar fades
    and drops away so nothing sits over the options; it returns when the pop-out closes */
-.qm.sub-open .qm-hints{opacity:0;transform:translateY(10px);pointer-events:none}
+.qm.sub-open .qm-hints{opacity:0;transform:translateY(10px);pointer-events:none;height:0;margin:0;padding:0;border-width:0;overflow:hidden}
+/* a pop-out open: no bottom fade either — the Power pills at the foot must not sit in the mask's fade */
+.qm.sub-open .qm-scroll{-webkit-mask-image:linear-gradient(transparent,#000 12px);mask-image:linear-gradient(transparent,#000 12px)}
 .qm-hints .hint{cursor:default}
 .qm-hints .hint:hover{background:none}
 /* Reduce motion / Low */

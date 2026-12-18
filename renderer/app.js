@@ -2772,9 +2772,14 @@ function qsPaint(){if(!qsEl)return;qsEl.classList.toggle("sub-open",qm.open&&qm.
   if(f)qsKeepInView(f);qsHints()}
 function qsKeepInView(el){const sc=qsEl.querySelector(".qm-scroll");if(!sc.contains(el))return;
   // (Shelvish) with a pop-out open (Power at the foot of a long menu), keep the WHOLE pop-out in view,
-  // not just the focused pill: the wrapped second row (Restart / Shut down) sat under the hint bar.
+  // not just the focused pill, with a clear margin above the foot of the panel. The scroll lands at
+  // once (a smooth scroll could be interrupted by a re-render and leave the pills clipped by the
+  // screen's foot, as Larry's screenshot showed), and is re-asserted once the pop-out has settled.
   let target=el;
   if(qm.sub!=null&&qm.rows[qm.sub]&&qm.rows[qm.sub].sub){const sub=qm.rows[qm.sub].sub;if(sub.offsetHeight<sc.clientHeight-72)target=sub}
+  const settle=()=>{if(!qm.open||!sc.contains(target))return;const r=target.getBoundingClientRect(),b=sc.getBoundingClientRect(),m=28;
+    if(r.top<b.top+m)sc.scrollTop-=b.top+m-r.top;else if(r.bottom>b.bottom-m)sc.scrollTop+=r.bottom-(b.bottom-m)};
+  if(qm.sub!=null){settle();clearTimeout(qsKeepInView.t);qsKeepInView.t=setTimeout(settle,380);return}
   const r=target.getBoundingClientRect(),b=sc.getBoundingClientRect(),m=36;
   if(r.top<b.top+m)sc.scrollBy({top:r.top-b.top-m,behavior:reduced()?"auto":"smooth"});else if(r.bottom>b.bottom-m)sc.scrollBy({top:r.bottom-b.bottom+m,behavior:reduced()?"auto":"smooth"})}
 function qsHints(){if(!qsEl)return;const pad=showPad(),G=(p,k)=>pad?glyph(p):`<span class="g">${k}</span>`,out=[];
