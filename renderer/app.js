@@ -512,8 +512,8 @@ function mount(s){
   if(g.kind==="model"){slot.classList.add("model-tile");
     // the console hardware itself standing on the shelf: no case faces, spine or cover — a grounded
     // stage the live model renders on, with a filled console silhouette until one is downloaded
-    slot.innerHTML=`<div class="console-object"><div class="console-stage"><div class="console-ph" aria-hidden="true"><svg viewBox="0 0 220 150" role="img"><path d="M28 108 L48 62 Q52 52 66 52 L154 52 Q168 52 172 62 L192 108 Q196 120 184 120 L36 120 Q24 120 28 108 Z"/><rect x="58" y="66" width="104" height="34" rx="6" class="console-ph-screen"/><circle cx="76" cy="112" r="5"/><circle cx="144" cy="112" r="5"/><rect x="96" y="108" width="28" height="7" rx="3.5"/></svg><span class="console-ph-name"></span><span class="console-ph-hint">Enter adds the console</span></div></div><div class="console-shadow"></div></div>`;
-    slot.style.setProperty("--ph-hue",String(g.hue==null?220:g.hue));slot.querySelector(".console-ph-name").textContent=g.title;
+    slot.innerHTML=`<div class="console-object"><div class="console-stage"><div class="console-ph" aria-hidden="true"><svg viewBox="0 0 220 150" role="img"><path d="M28 108 L48 62 Q52 52 66 52 L154 52 Q168 52 172 62 L192 108 Q196 120 184 120 L36 120 Q24 120 28 108 Z"/><rect x="58" y="66" width="104" height="34" rx="6" class="console-ph-screen"/><circle cx="76" cy="112" r="5"/><circle cx="144" cy="112" r="5"/><rect x="96" y="108" width="28" height="7" rx="3.5"/></svg><span class="console-ph-name"></span><span class="console-ph-hint"></span></div></div><div class="console-shadow"></div></div>`;
+    slot.style.setProperty("--ph-hue",String(g.hue==null?220:g.hue));slot.querySelector(".console-ph-name").textContent=g.title;slot.querySelector(".console-ph-hint").textContent=`${okWord()} adds the console`;
   }else slot.innerHTML=`<div class="box"><div class="face f-front"><div class="cover-ph" aria-hidden="true"><span class="cover-ph-sys"></span><span class="cover-ph-title"></span></div><img alt="" draggable="false" decoding="async" crossorigin="anonymous"><div class="dim"></div><div class="glare"></div><div class="sheen"></div></div><div class="face f-back"></div>
       <div class="face f-left"><div class="spine-band"></div><div class="spine-title"></div></div><div class="face f-right"></div> <!-- the opening side: solid case colour, no spine (the spine is only on the left, as on a retail box) --><div class="face bev bev-fl"></div><div class="face bev bev-fr"></div><div class="face bev bev-bl"></div><div class="face bev bev-br"></div></div>`;
   const os=stOf(g);
@@ -633,7 +633,7 @@ function place(s,i,win,inv){
   // the console is console-sized (1.62 case-widths, counter-turned to face you), so the case stack's
   // tight spacing would run it through its neighbour: it keeps its own clear ground at the shelf's
   // end, stepping further left as you scroll right (the stack compresses; the console doesn't clip)
-  if(s.g.kind==="model"&&d!==0)x+=sg*bw*(.74+.5*(ad-1));
+  if(s.g.kind==="model")x+=d===0?-bw*.38:sg*bw*(.74+.5*(ad-1)); // selected too: its right corner must clear Surprise me
   // (Android) a case already out of sight (.far, its fade-out over, or built there) that stays out of sight takes its new
   // place at once (.gone: no transform transition). Chromium runs an animation of something invisible on the main thread,
   // not the compositor, so that one hidden case made the page restyle and draw a frame every vsync for the whole slide
@@ -810,7 +810,7 @@ function landSel(){
 function metaFor(g){
   const s=shelfFor(g);
   if(cur()===HOME||cur()===ALL_SHELF)return homeLine(g);
-  if(g.kind==="model")return modelUrlFor(g.sysId)?["3D console",`${okWord()} views it`]:["3D console",`${okWord()} adds the console`];
+  if(g.kind==="model")return modelUrlFor(g.sysId)?["3D console",`${okWord()} views it · Menu changes or removes it`]:["3D console",`${okWord()} adds the console`];
   if(g.kind==="emulator")return ["Emulator","Open settings"];
   if(g.kind==="setup"&&g.addGames)return ["Add games",`${okWord()} adds several at once, a whole folder, or your Playnite library`];
   if(g.kind==="setup")return [`No ${s?s.name+" ":""}games yet`,`${okWord()} opens ${s?s.name:"its"} settings to add a games folder`];
@@ -2698,6 +2698,10 @@ function qsRows(){const ui=qsUi(),r=qsAch(),g=qsGame(),out=[];
     {k:"music",l:"Menu music",opts:QM_MUSIC,cur:mmPick()},...(mmPick()!=="off"?[{k:"mvol",l:"Music volume",opts:QM_MVOL,cur:qsMvolNow()}]:[]),
     {k:"boot",l:"Boot sound",opts:QM_BOOTS,cur:ui.bootSound||"chime"},{k:"intro",l:"Startup",opts:QM_INTROS,cur:introStyle()}]});
   // the shelf's own look (its logo, 3D console, boot video): straight into Customize on this shelf (it replaced the link that sat at the foot of Customize's chips)
+  {const mi=rawItem();if(mi&&mi.kind==="model"){const sh=cur(),nm=sh?sh.name:mi.sysId,has=!!modelUrlFor(mi.sysId);
+    out.push({id:"model",icon:QS_I.cube,lbl:"3D console",val:()=>has?(ownModel(mi.sysId)?"Your model":"Built-in model"):"No model yet",
+      lines:()=>[{k:"model",opts:[...(has?[["view","View model"],["change","Change model…"]]:[["change","Add a model…"]]),
+        ...(ownModel(mi.sysId)?[["remove",modelArm.id===mi.sysId&&Date.now()<=modelArm.until?"Press again to remove":"Remove model"]]:[])],big:1}]})}}
   out.push({id:"cz3d",icon:QS_I.cube,lbl:"3D & logos",val:qsCzVal,go:1});
   out.push({id:"ach",icon:QS_I.trophy,lbl:"Trophies",val:()=>!RA.on?"Not connected":r&&r.total?`${r.earned} / ${r.total}`+(RA.profile?` · ${RA.profile.points.toLocaleString()} pts`:""):RA.profile?`${RA.profile.points.toLocaleString()} points`:"",
     lines:()=>!RA.on?[{k:"note",note:"Sign in once and Shelvish tracks every unlock."},{k:"go",opts:[["rasetup","Connect RetroAchievements ›"]],big:1}]:[{k:"achinfo",info:1},...(r&&r.total?[{k:"go",opts:[["achg","See this game's achievements ›"]],big:1}]:[])]});
@@ -2883,6 +2887,9 @@ function qsChoose(){const f=qsFocusEl();if(!f)return;const k=f.dataset.k,v=f.dat
   if(k==="artrun"){artCmd(v);return} // (beta.10) the background box art run
   if(k==="epdl"){EPDL.cmd(v);return} // (Shelvish) the Epic downloads
   if(k==="go"){qmClose(true);play_("open");if(v==="achg")openAchievements();else if(v==="rasetup")Setup.open({page:"ra"});return}
+  if(k==="model"){const mi=rawItem(),sh=cur(),nm=sh?sh.name:(mi&&mi.sysId);if(!mi||mi.kind!=="model")return;
+    if(v==="remove"){modelRemove(mi.sysId,nm).then(()=>{if(qm.open)qsSoft()});return}
+    qmClose(true);play_("open");if(v==="change")modelPickOpen(mi.sysId,nm);else openModelTile();return}
   if(k==="pow"){qmClose(true);if(v==="quit")api.quit("quick menu: Power → Exit");else if(api.power)api.power(v);return} // Windows: sleep (restart / shut down are held); Android: its own options
   if(k==="song"){if(window.Sound&&Sound.nextSong){Sound.nextSong("shelf");play_("tick",{dir:1})}qsSoft();return}
   if(k==="theme"){clearTimeout(qsThemeT);qsThemeT=0;ui.theme=v;themeOverride=null;qm.pv=null;applyTheme();updateBg();play_("open")}
@@ -3227,18 +3234,46 @@ function refreshModelTile(){
   if(u&&window.ShelfModel)ShelfModel.attach(s.el.querySelector(".console-stage"),u);
   if(rawItem()===s.g)updateInfo();
 }
+const ownModel=id=>!!(themes[id]&&themes[id].model); // a model the user picked (vs the PC shelf's built-in)
+let modelArm={id:"",until:0}; // Remove asks twice, so a stray press never deletes a model
+function modelChange(id,name){if(window.ShelfModel&&ShelfModel.viewing)ShelfModel.close();if(qm.open)qmClose(true);modelPickOpen(id,name)}
+async function modelRemove(id,name){
+  if(!ownModel(id)){toast(BUILTIN_MODEL[id]?`That is the built-in ${name} model — Change model replaces it`:`No ${name} model to remove`);play_("error");return}
+  if(modelArm.id!==id||Date.now()>modelArm.until){modelArm={id,until:Date.now()+5000};toast(`Remove the ${name} console model? Press Remove again to confirm`);play_("tick",{dir:1});modelPrompts();return}
+  modelArm={id:"",until:0};
+  try{await api.removeTheme(id,"model")}catch(e){toast(String(e&&e.message||e));play_("error");return}
+  if(window.ShelfModel&&ShelfModel.viewing)ShelfModel.close();
+  await reloadThemes();const sh=cur();if(sh&&lastLib)refresh(true,lastLib);updateInfo();
+  toast(BUILTIN_MODEL[id]?`${name} model removed — the built-in one is back`:`${name} console model removed`);play_("back");
+}
+// prompts follow the input in hand: pad glyphs while a pad drives, keys while the keyboard does
+function modelPrompts(){
+  const pad=showPad(),K=k=>`<span class="g">${k}</span>`,G=(p,k)=>pad?glyph(p):K(k);
+  document.querySelectorAll(".console-ph-hint").forEach(el=>el.textContent=`${okWord()} adds the console`);
+  if(window.ShelfModel&&ShelfModel.viewing){
+    const armed=modelArm.id&&Date.now()<=modelArm.until;
+    ShelfModel.setHint([[pad?glyph("↔")+" "+glyph("↕"):K("←→↑↓"),"Turn"],[pad?glyph("L2")+" "+glyph("R2"):K("+")+K("−"),"Zoom"],
+      [G("sq","C"),"Change model"],[G("tri","Del"),armed?"Press again to remove":"Remove model"],[G("o","Esc"),"Close"]]
+      .map(([k,t])=>`<span>${k}${t}</span>`).join(""));
+  }
+  const mh=document.querySelector("#modelPick .mp-hints");
+  if(mh&&modelPick.open)mh.innerHTML=[[pad?glyph("↕"):K("↑↓"),"Choose"],[G("x","Enter"),"Download"],[G("sq","F"),"Choose a file"],[G("o","Esc"),"Back"]]
+    .map(([k,t])=>`<span>${k}${t}</span>`).join("");
+}
 function openModelTile(){
   const g=rawItem(),sh=cur();if(!g||g.kind!=="model")return;
-  const u=modelUrlFor(g.sysId);
-  if(u&&window.ShelfModel&&ShelfModel.view(u,g.title,modelCreditFor(g.sysId))){play_("open");return}
-  modelPickOpen(g.sysId,sh?sh.name:g.sysId);
+  const u=modelUrlFor(g.sysId),name=sh?sh.name:g.sysId;
+  if(u&&window.ShelfModel&&ShelfModel.view(u,g.title,modelCreditFor(g.sysId),null,[
+    {label:"Change model",fn:()=>modelChange(g.sysId,name)},
+    ...(ownModel(g.sysId)?[{label:"Remove model",fn:()=>modelRemove(g.sysId,name)}]:[])])){play_("open");modelPrompts();return}
+  modelPickOpen(g.sysId,name);
 }
 const modelPick={open:false,i:0,id:"",name:"",list:[],hasToken:false,busy:false,status:"",query:""};
 function modelPickEl(){let el=document.getElementById("modelPick");if(!el){el=document.createElement("div");el.id="modelPick";el.setAttribute("aria-label","Add a 3D model");
   el.innerHTML=`<div class="mp-panel"><div class="mp-head"></div><div class="mp-sub"></div>
   <div class="mp-search"><input type="text" aria-label="Search Sketchfab"><button type="button" class="mp-go">Search</button></div>
   <div class="mp-list"></div><div class="mp-bar"><i></i></div>
-  <div class="mp-foot"><span class="mp-note"></span><button type="button" class="mp-file">Choose a file…</button><button type="button" class="mp-token">Sketchfab token</button><button type="button" class="mp-close">Close</button></div></div>`;
+  <div class="mp-foot"><span class="mp-hints"></span><span class="mp-note"></span><button type="button" class="mp-file">Choose a file…</button><button type="button" class="mp-token">Sketchfab token</button><button type="button" class="mp-close">Close</button></div></div>`;
   document.body.appendChild(el);
   el.querySelector(".mp-go").addEventListener("click",()=>modelPickSearch(el.querySelector("input").value));
   el.querySelector("input").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();modelPickSearch(e.target.value)}e.stopPropagation()});
@@ -3254,7 +3289,7 @@ function modelPickEl(){let el=document.getElementById("modelPick");if(!el){el=do
  }return el}
 function modelPickRender(){
   const el=modelPickEl();
-  el.querySelector(".mp-head").textContent=`${modelPick.name} console`;
+  el.querySelector(".mp-head").textContent=`${modelPick.name} console`+(ownModel(modelPick.id)?" — change model":"");
   el.querySelector(".mp-sub").textContent="Free downloadable console hardware models from Sketchfab (not game cases or box art), most-liked first. Pick one and Shelvish downloads and installs it here — no browser trip.";
   el.querySelector(".mp-note").textContent=modelPick.hasToken?"Downloads use your Sketchfab token.":"Downloading needs your free Sketchfab token (one-time paste).";
   el.querySelector(".mp-token").style.display=modelPick.hasToken?"none":"";
@@ -3273,7 +3308,7 @@ function modelPickRender(){
     row.addEventListener("click",()=>{modelPick.i=i;modelPickRender();modelPickChoose()});
     list.appendChild(row);
   });
-  const on=list.querySelector(".mp-row.on");if(on)on.scrollIntoView({block:"nearest"});
+  const on=list.querySelector(".mp-row.on");if(on)on.scrollIntoView({block:"nearest"});modelPrompts();
 }
 async function modelPickSearch(query){
   if(modelPick.busy)return;modelPick.busy=true;modelPick.status="Searching Sketchfab…";modelPick.list=[];modelPickRender();
@@ -3314,12 +3349,15 @@ async function modelPickFile(){
   try{await api.setTheme(modelPick.id,"model",f)}catch(e){toast(String(e&&e.message||e));play_("error");return}
   await modelPickDone();
 }
+function modelPickStep(d){if(!modelPick.list.length)return;modelPick.i=Math.max(0,Math.min(modelPick.list.length-1,modelPick.i+d));play_("tick",{dir:d<0?-1:1});modelPickRender()}
 function modelPickKey(e){
   const a=document.activeElement;if(a&&a.tagName==="INPUT")return false; // typing a search
   const k=e.key;
   if(k==="Escape"||k==="Backspace"){modelPickClose();return true}
   if(k==="ArrowDown"||k==="ArrowUp"){if(modelPick.list.length){modelPick.i=(modelPick.i+(k==="ArrowDown"?1:-1)+modelPick.list.length)%modelPick.list.length;play_("tick",{dir:k==="ArrowDown"?1:-1});modelPickRender()}return true}
   if(k==="Enter"||k===" "){if(!e.repeat)modelPickChoose();return true}
+  if(k==="f"||k==="F"){if(!e.repeat)modelPickFile();return true}
+  if(k==="/"){const inp=modelPickEl().querySelector("input");inp.focus();inp.select();return true}
   return true; // the picker has the screen: nothing reaches the shelf behind it
 }
 /* (beta.11) a console with no 3D model of its own: A opens "Add a 3D model": a model file from this PC, or one found on a
@@ -3981,7 +4019,7 @@ function updateSkipText(){const el=document.querySelector(".b-skip");if(el)el.te
 let kbdEver=false;
 const showPad=()=>inputMode==="pad"||(!!padSeen&&(inputMode!=="kbd"||!kbdEver));
 function renderHints(){pvGuard();
-  try{paintMenuGlyph();if(qm.open)qsHints();if(mode==="achv")achHints();if(mode==="customize")custSwitchText();if(mode==="shot")svPaint()}catch{} // the quick menu's own hint bar follows a switch between pad and keyboard too
+  try{paintMenuGlyph();modelPrompts();if(qm.open)qsHints();if(mode==="achv")achHints();if(mode==="customize")custSwitchText();if(mode==="shot")svPaint()}catch{} // the quick menu's own hint bar follows a switch between pad and keyboard too
   const usePad=showPad();const g=curGame();if(DV2&&mode==="details")dvCapGlyph(usePad); /* (upstream beta.12) */
   const es=!g&&!!emptyShelf();const sig=usePad+"|"+glyphStyle()+"|"+(g&&g.kind)+"|"+!!(g&&g.pick)+"|"+es+"|"+(mode==="details")+"|"+(mode==="details"?detailsYLab().join():"")+"|"+canInspect(rawItem());if(sig===renderHints.sig&&$("hints").childElementCount)return;renderHints.sig=sig; // only rebuilt when something it shows changed
   const h=$("hints");h.innerHTML="";
@@ -4088,7 +4126,7 @@ addEventListener("keydown",e=>{
   if(mode==="sort"){setInput("kbd");if(sortKey(e.key))e.preventDefault();return}
   if(mode==="build"){setInput("kbd");if(bpKey(e.key))e.preventDefault();return}
   if(mode==="cover"){setInput("kbd");if(cpKey(e.key))e.preventDefault();return}
-  if(window.ShelfModel&&ShelfModel.viewing){setInput("kbd");if(ShelfModel.viewKey(e.key))e.preventDefault();return}
+  if(window.ShelfModel&&ShelfModel.viewing){setInput("kbd");const g=rawItem(),sh=cur();if(g&&g.kind==="model"&&(e.key==="c"||e.key==="C")){e.preventDefault();if(!e.repeat)modelChange(g.sysId,sh?sh.name:g.sysId);return}if(g&&g.kind==="model"&&e.key==="Delete"){e.preventDefault();if(!e.repeat)modelRemove(g.sysId,sh?sh.name:g.sysId);return}if(ShelfModel.viewKey(e.key))e.preventDefault();return}
   if(modelPick.open){setInput("kbd");if(modelPickKey(e))e.preventDefault();return}
   // the lower bar's Exit, held on the keyboard (X on the shelf): the hold card stays while the key is down
   if(hx){if(e.key==="Escape")holdExitCancel();e.preventDefault();return}
@@ -4414,6 +4452,33 @@ function pollBody(t){
     const padActive=gp.buttons.some(b=>b&&b.pressed)||ax.some(a=>Math.abs(a)>.2);
     if(mode==="museum"){if(padActive)setInput("pad");museumPad(gp,t,B,ax);return}
     if(qm.open&&(mode==="browse"||mode==="details")){if(padActive)setInput("pad");const v=(B(13)||ax[1]>.6)?1:(B(12)||ax[1]<-.6)?-1:0,h=(B(15)||ax[0]>.6)?1:(B(14)||ax[0]<-.6)?-1:0;if(v){if(!prevBtn.qv){qmMove(v);prevBtn.qvT=t+380}else if(t>prevBtn.qvT){qmMove(v);prevBtn.qvT=t+120}}prevBtn.qv=!!v;if(h){if(!prevBtn.qh){qmSide(h);prevBtn.qhT=t+380}else if(t>prevBtn.qhT){qmSide(h);prevBtn.qhT=t+110}}prevBtn.qh=!!h;if(prevBtn[0]&&!B(0))qsHoldStop(); /* only letting go of A ends a hold A began: checking "A not down" every frame cancelled a held Enter / mouse press whenever a pad was plugged in */edge(gp,0,()=>qmPick());edge(gp,1,()=>qmBack());edge(gp,9,()=>qmClose());edge(gp,8,()=>qmClose());return}
+    if(window.ShelfModel&&ShelfModel.viewing){
+      if(padActive)setInput("pad");
+      const lx=ax[0]||0,ly=ax[1]||0,rx2=ax[2]||0,ry2=ax[3]||0;
+      const sx=Math.abs(rx2)>.15?rx2:Math.abs(lx)>.15?lx:0,sy=Math.abs(ry2)>.15?ry2:Math.abs(ly)>.15?ly:0;
+      if(sx||sy)ShelfModel.padTurn(sx*Math.abs(sx)*.09,-sy*Math.abs(sy)*.06);
+      edge(gp,14,()=>ShelfModel.padTurn(-.3,0));edge(gp,15,()=>ShelfModel.padTurn(.3,0));
+      edge(gp,12,()=>ShelfModel.padTurn(0,-.15));edge(gp,13,()=>ShelfModel.padTurn(0,.15));
+      const {lt,rt}=trig(gp);if(rt>.08)ShelfModel.padZoom(rt*.03);if(lt>.08)ShelfModel.padZoom(-lt*.03);
+      edge(gp,4,()=>ShelfModel.padZoom(-.18));edge(gp,5,()=>ShelfModel.padZoom(.18));
+      const mi=rawItem(),sh=cur(),nm=sh?sh.name:(mi&&mi.sysId);
+      edge(gp,0,()=>{if(mi&&mi.kind==="model")modelChange(mi.sysId,nm)});
+      edge(gp,2,()=>{if(mi&&mi.kind==="model")modelChange(mi.sysId,nm)});
+      edge(gp,3,()=>{if(mi&&mi.kind==="model")modelRemove(mi.sysId,nm)});
+      edge(gp,1,()=>ShelfModel.close());
+      prevBtn.v=!!v;prevBtn.h=!!h;return;
+    }
+    if(modelPick.open){
+      if(padActive)setInput("pad");
+      const mv=(B(13)||ax[1]>.6)?1:(B(12)||ax[1]<-.6)?-1:0;
+      if(mv){if(!prevBtn.mpv){modelPickStep(mv);prevBtn.mpvT=t+380}else if(t>prevBtn.mpvT){modelPickStep(mv);prevBtn.mpvT=t+120}}prevBtn.mpv=!!mv;
+      edge(gp,14,()=>modelPickStep(-5));edge(gp,15,()=>modelPickStep(5));
+      edge(gp,4,()=>modelPickStep(-5));edge(gp,5,()=>modelPickStep(5));
+      edge(gp,0,()=>modelPickChoose());edge(gp,1,()=>modelPickClose());
+      edge(gp,2,()=>modelPickFile());
+      edge(gp,3,()=>{const inp=modelPickEl().querySelector("input");inp.focus();inp.select();toast("Type your search words, then Enter")});
+      prevBtn.v=!!v;prevBtn.h=!!h;return;
+    }
     if(mode==="inspect"){
       if(padActive)setInput("pad");
       const lx=ax[0]||0,ly=ax[1]||0,rx2=ax[2]||0,ry2=ax[3]||0;
@@ -5312,6 +5377,8 @@ window.Shelf.bottomCmd=(c,arg)=>{if(qm.open&&c!=="menu")qmClose(true);
   if(c==="settings"){if(mode==="setup")return;if(mode==="inspect")closeInspect();play_("panel");Setup.open({});return}
   if(c==="menu"){window.Shelf.homeButton();return}};
 window.Shelf._musPlay=()=>{const c=window.Museum&&Museum.current();if(mode==="museum"&&c&&c.game)museumPlay(c.game)}; // test hook: play the case in view
+window.Shelf.modelChangeCurrent=()=>{const sh=cur();if(sh&&(sh.kind==="console"||sh.id==="pc"))modelChange(sh.id,sh.name);else toast("Open a console shelf first — its model is the one that changes")};
+window.Shelf.modelRemoveCurrent=()=>{const sh=cur();if(sh&&(sh.kind==="console"||sh.id==="pc"))modelRemove(sh.id,sh.name);else toast("Open a console shelf first — its model is the one that goes")};
 window.Shelf.quickMenu=()=>qmOpen();window.Shelf._model=()=>({themes:Object.keys(themes),gc:themes.gc||null,slot:(()=>{const x=slots.find(y=>y.g&&y.g.kind==="model");return x?{sys:x.g.sysId,el:!!x.el,url:modelUrlFor(x.g.sysId)}:null})()});window.Shelf._qs=()=>({g:(curGame()||{}).title,open:qm.open,r:qm.r,id:qm.rows[qm.r]&&qm.rows[qm.r].r.id,sub:qm.sub,sr:qm.sr,sc:qm.sc,ac:qm.ac,f:(()=>{const f=qsFocusEl();return f&&(f.dataset.v||f.dataset.k||f.className)})(),theme:themeId(),ov:themeOverride,bg:bgMode(),bgo:bgOverride,vol:curVol(),sort:sortBy,mode});window.Shelf._isp=()=>({rx:isp.rx,ry:isp.ry,tx:isp.tx,ty:isp.ty,tz:isp.tz,state:isp.state});window.Shelf._pickBuild=pickBuild; /* test hook: the Switch 2 build chooser */ // test hook: Inspect's pose (the device test checks the stick turn speed)
 window.Shelf._booklet=()=>makeBooklet(curGame());window.Shelf._rd=()=>({open:rd.open,making:rd.making,for:rd.bookletFor,state:isp.state,g:curGame()&&curGame().id});window.Shelf.customizeStep=d=>custStep(d);
 
