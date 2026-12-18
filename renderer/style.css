@@ -360,7 +360,9 @@ body.aside *,body.aside *::before,body.aside *::after{animation-play-state:pause
   .hint{padding:4px 7px;font-size:11px;gap:5px}
 }
 @media (prefers-reduced-motion:reduce){
-  .slot,.box,#scene,.bg-layer,.details{transition-duration:.01s!important}
+  /* Shelvish's own Reduce motion setting (body.reduce-motion, .12s below) governs the shelf slide:
+     Windows animation-off made Chromium report reduce and the shelf snapped despite the ease. */
+  #scene,.bg-layer,.details{transition-duration:.01s!important}
   .letter-flash.go,.info.swap .g-title,.info.swap .g-meta,.sel-halo,.slot.landed .sheen::after{animation:none}
 }
 
