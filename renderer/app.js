@@ -668,14 +668,15 @@ function glareAndroid(s,ad,sg,x,ry){
 }
 // Real covers load asynchronously; generated covers are drawn a few per frame so moving never stutters.
 let coverQ=[],coverQRunning=false;
-function setFront(s,g,url,made){if(url&&url.then){const img=s.img;s.coverP=url;url.then(u=>{if(s.img===img&&s.coverP===url&&u)setFront(s,g,u,made)});return}s.coverP=null;url=made?url:thumb(url,bh*OS);s.img.crossOrigin="anonymous";s.img.decoding="async";s.img.onerror=made?null:()=>{s.img.onerror=null;setFront(s,g,ANDROID&&Covers.frontAsync?Covers.frontAsync(stOf(g),g):Covers.front(stOf(g),g),true)};s.img.src=url} /* (a picture that won't load: the made-up cover is encoded in the worker, not on this thread mid-slide; made: never retried) */
+function setFront(s,g,url,made){if(url&&url.then){const img=s.img;s.coverP=url;url.then(u=>{if(s.img===img&&s.coverP===url&&u)setFront(s,g,u,made)});return}s.coverP=null;url=made?url:thumb(url,Math.min(bh*OS,768));s.img.crossOrigin="anonymous";s.img.decoding="async";s.img.onerror=made?null:()=>{s.img.onerror=null;setFront(s,g,ANDROID&&Covers.frontAsync?Covers.frontAsync(stOf(g),g):Covers.front(stOf(g),g),true)};s.img.src=url} /* (a picture that won't load: the made-up cover is encoded in the worker, not on this thread mid-slide; made: never retried) */
+const coverThumb=g=>thumb(g.art.front,Math.min(bh*OS,768)); // shelf fronts never need a >768px decode to look right; bigger buckets were seconds of decode on a TV
 function queueCover(s,g,dist){
   if(g.kind==="model")return; // (Shelvish) the console object: silhouette placeholder, or the live hardware model
   // (hitch pass) a real cover far from the selection joins the decode-first queue below instead of decoding
   // in the step that mounted its case; the near cases still load at once, and so does a far case whose cover
   // was already decoded by the scroll-ahead prefetch (attaching a decoded picture is the cheap part).
   // Desktop had the Android queue but only used it for arriving art, so a held scroll decoded a cover per step.
-  if(g.art&&g.art.front){if(dist>3&&!coverReady.has(thumb(g.art.front,bh*OS)))artSwapQueue(s);else setFront(s,g,g.art.front);return}
+  if(g.art&&g.art.front){if(dist>8&&!coverReady.has(coverThumb(g)))artSwapQueue(s);else setFront(s,g,g.art.front);return} // visible cases load at once (placeholder underneath); only the invisible buffer waits for decode-first
   if(dist===0){setFront(s,g,Covers.frontAsync(stOf(g),g));return}
   coverQ.push({s,g,dist});coverQ.sort((a,b)=>a.dist-b.dist);
   if(!coverQRunning){coverQRunning=true;requestAnimationFrame(drainCovers)}
@@ -693,7 +694,7 @@ function drainCovers(){
 // any move), which left the right-hand cases blank long after a scroll stopped; the placeholder front now
 // covers the wait, and one pre-decoded attach per frame is cheap enough to run through a slide.
 let launchCloud=false; /* (upstream beta.12) a RomM game downloading before it starts */
-const artQ=[];let artBusy=0,scrollDir=0; // decodes in flight (up to 6: decoding is off-thread; attaches stay 1/frame)
+const artQ=[];let artBusy=0,scrollDir=0; // buffer decodes in flight (up to 8, off-thread; visible cases bypass this queue entirely)
 const coverReady=new Set(); // thumb URLs already decoded (queue or prefetch): their cases attach at once
 function coverDecoded(u){coverReady.add(u);if(coverReady.size>400)coverReady.delete(coverReady.values().next().value)}
 // visible far cases first (about 8 a side on screen), then the buffer; a half-step towards the scroll direction
@@ -702,21 +703,20 @@ function artSwapQueue(s){if(!artQ.includes(s))artQ.push(s);artSwapNext()}
 let artAttachQ=[],artAttachRunning=false;
 function artAttach(s,g,img){artAttachQ.push({s,g,img});
   if(artAttachRunning)return;artAttachRunning=true;
-  const step=()=>{const a=artAttachQ.shift();if(!a){artAttachRunning=false;return}
-    if(a.s.img===a.img&&a.s.g===a.g&&a.s.el)setFront(a.s,a.g,a.g.art.front);
-    requestAnimationFrame(step)}; // one attach per frame, however many decodes finished together
+  const step=()=>{let n=0;while(artAttachQ.length&&n<4){const a=artAttachQ.shift();n++;if(a.s.img===a.img&&a.s.g===a.g&&a.s.el)setFront(a.s,a.g,a.g.art.front)}
+    if(!artAttachQ.length){artAttachRunning=false;return}requestAnimationFrame(step)}; // up to four attaches a frame: one/frame made a shelf of covers take seconds to land
   requestAnimationFrame(step)}
 function artSwapNext(){
-  if(artBusy>=6||!artQ.length)return;
+  if(artBusy>=8||!artQ.length)return;
   artQ.sort((a,b)=>artPrio(a)-artPrio(b));const s=artQ.shift(),g=s.g,img=s.img;
   if(!s.el||!img||!g||!g.art||!g.art.front||Math.abs(s.i-sel)>WIN()+4){artSwapNext();return} // scrolled far past: its placeholder was enough, don't spend a decode
-  artBusy++;const pre=new Image();pre.decoding="async";const u=thumb(g.art.front,bh*OS);pre.src=u;
-  const attach=()=>{coverDecoded(u);artBusy--;artAttach(s,g,img);artSwapNext()};
+  artBusy++;const pre=new Image();pre.decoding="async";const u=coverThumb(g);pre.src=u;
+  const attach=()=>{coverDecoded(u);artBusy--;artAttach(s,g,img);artSwapNext();prefetchNext()};
   // (0.4.0) decode() settles as a frame is made: on an idle page (no frame asked for: the test meter's loop used to keep
   // frames coming) it could wait for ever and hold the whole queue. One frame is asked for (not a loop), and after 1.5 s
   // the swap goes ahead anyway
   requestAnimationFrame(()=>{});
-  Promise.race([pre.decode?pre.decode():Promise.resolve(),new Promise(r=>setTimeout(r,1500))]).then(attach,attach);artSwapNext(); // fill the other decode slots // a picture that won't decode: setFront's own fallback (the generated cover) takes over
+  Promise.race([pre.decode?pre.decode():Promise.resolve(),new Promise(r=>setTimeout(r,700))]).then(attach,attach);artSwapNext(); // fill the other decode slots; 700ms cap: decode() can wait on a busy GPU, the picture itself loads fine without it // a picture that won't decode: setFront's own fallback (the generated cover) takes over
 }
 // Scroll-ahead prefetch: while you move, decode the covers just past the window in the direction of travel
 // (and both sides when a shelf is built), so cases mount with their picture already decoded and attach at
@@ -725,17 +725,17 @@ const prefetchQ=[],prefetchSeen=new Set();let prefetchBusy=0;
 function prefetchCovers(dir){
   const win=WIN(),from=dir>0?4:dir<0?-win-4:-win-2,to=dir>0?win+4:dir<0?-4:win+2;
   for(let k=from;k<=to;k++){const s=slots[sel+k],g=s&&s.g;if(!g||!g.art||!g.art.front)continue;
-    const u=thumb(g.art.front,bh*OS);if(coverReady.has(u)||prefetchSeen.has(u))continue;
+    const u=coverThumb(g);if(coverReady.has(u)||prefetchSeen.has(u))continue;
     prefetchSeen.add(u);if(prefetchSeen.size>600)prefetchSeen.delete(prefetchSeen.values().next().value);
-    prefetchQ.push(u)}
+    prefetchQ.push({u,d:Math.abs(k)})}prefetchQ.sort((a,b)=>a.d-b.d);
   prefetchNext();
 }
 function prefetchNext(){
-  while(prefetchBusy<4&&prefetchQ.length){const u=prefetchQ.shift();prefetchBusy++;
+  while(prefetchBusy<3&&prefetchQ.length&&!artQ.length&&artBusy<3){const u=prefetchQ.shift().u;prefetchBusy++; // prefetch never competes with covers actually on screen
     const im=new Image();im.decoding="async";im.src=u;
     const done=ok=>{prefetchBusy--;if(ok)coverDecoded(u);prefetchNext()};
     requestAnimationFrame(()=>{});
-    Promise.race([im.decode?im.decode():Promise.resolve(),new Promise(r=>setTimeout(r,1500))]).then(()=>done(true),()=>done(false))}
+    Promise.race([im.decode?im.decode():Promise.resolve(),new Promise(r=>setTimeout(r,700))]).then(()=>done(true),()=>done(false))}
 }
 // The back of the box is only needed once you settle on a game.
 function ensureBack(onlyReal){
@@ -3238,8 +3238,9 @@ function refreshModelTile(){
   const s=slots.find(x=>x.el&&x.g&&x.g.kind==="model");if(!s)return;
   const u=modelUrlFor(s.g.sysId);
   if(u&&window.ShelfModel)ShelfModel.attach(s.el.querySelector(".console-stage"),u);
-  if(rawItem()===s.g)updateInfo();
+  if(rawItem()&&rawItem().kind==="model")updateInfo();
 }
+addEventListener("shelfmodel-ready",()=>{if(rawItem()&&rawItem().kind==="model")updateInfo()}); // meta follows the model actually standing there, not a stale pre-theme line
 const ownModel=id=>!!(themes[id]&&themes[id].model); // a model the user picked (vs the PC shelf's built-in)
 let modelArm={id:"",until:0}; // Remove asks twice, so a stray press never deletes a model
 function modelChange(id,name){if(window.ShelfModel&&ShelfModel.viewing)ShelfModel.close();if(qm.open)qmClose(true);modelPickOpen(id,name)}
@@ -4027,11 +4028,11 @@ const showPad=()=>inputMode==="pad"||(!!padSeen&&(inputMode!=="kbd"||!kbdEver));
 function renderHints(){pvGuard();
   try{paintMenuGlyph();modelPrompts();if(qm.open)qsHints();if(mode==="achv")achHints();if(mode==="customize")custSwitchText();if(mode==="shot")svPaint()}catch{} // the quick menu's own hint bar follows a switch between pad and keyboard too
   const usePad=showPad();const g=curGame();if(DV2&&mode==="details")dvCapGlyph(usePad); /* (upstream beta.12) */
-  const es=!g&&!!emptyShelf();const sig=usePad+"|"+glyphStyle()+"|"+(g&&g.kind)+"|"+!!(g&&g.pick)+"|"+es+"|"+(mode==="details")+"|"+(mode==="details"?detailsYLab().join():"")+"|"+canInspect(rawItem());if(sig===renderHints.sig&&$("hints").childElementCount)return;renderHints.sig=sig; // only rebuilt when something it shows changed
+  const es=!g&&!!emptyShelf();const sig=usePad+"|"+glyphStyle()+"|"+(g&&g.kind)+"|"+(g&&g.kind==="model"?!!modelUrlFor(g.sysId):"")+"|"+!!(g&&g.pick)+"|"+es+"|"+(mode==="details")+"|"+(mode==="details"?detailsYLab().join():"")+"|"+canInspect(rawItem());if(sig===renderHints.sig&&$("hints").childElementCount)return;renderHints.sig=sig; // only rebuilt when something it shows changed
   const h=$("hints");h.innerHTML="";
   (usePad?PAD_HINTS:HINTS).forEach(hn=>{if(hn.when&&!hn.when(rawItem()))return;const b=document.createElement("button");b.type="button";b.className="hint"+(/Letter|Shuffle/.test(hn.label)||hn.lo?" hint-lo":"");
     const keys=(usePad?hn.pad.map(glyph):hn.kbd.map(k=>`<span class="g">${k}</span>`)).join("");
-    const label=hn.label==="Play"&&(es||(g&&g.kind==="setup"))?"Set up":hn.label==="Play"&&g&&(g.kind==="app"||g.kind==="emulator")?"Open":hn.label==="Play"&&g&&g.kind==="random"?(g.pick?"Play":"Pick a game"):hn.label;
+    const label=hn.label==="Play"&&g&&g.kind==="model"?(modelUrlFor(g.sysId)?"View":"Add console"):hn.label==="Play"&&(es||(g&&g.kind==="setup"))?"Set up":hn.label==="Play"&&g&&(g.kind==="app"||g.kind==="emulator")?"Open":hn.label==="Play"&&g&&g.kind==="random"?(g.pick?"Play":"Pick a game"):hn.label;
     const dy=hn.dy?detailsYLab():null,hold=dy?dy[1]:hn.hold,lab=dy?dy[0]:usePad?label:label==="♥ hold"?"♥ Favourite":label.replace(/ hold$/,"");
     b.innerHTML=`<span class="keys">${keys}</span>`+(lab?`<span class="lab"></span>`:"")+(usePad&&hold?`<span class="hold"><i>hold</i> </span>`:"");
     if(lab)b.querySelector(".lab").textContent=lab;if(usePad&&hold)b.querySelector(".hold").append(hold);
@@ -4132,7 +4133,7 @@ addEventListener("keydown",e=>{
   if(mode==="sort"){setInput("kbd");if(sortKey(e.key))e.preventDefault();return}
   if(mode==="build"){setInput("kbd");if(bpKey(e.key))e.preventDefault();return}
   if(mode==="cover"){setInput("kbd");if(cpKey(e.key))e.preventDefault();return}
-  if(window.ShelfModel&&ShelfModel.viewing){setInput("kbd");const g=rawItem(),sh=cur();if(g&&g.kind==="model"&&(e.key==="c"||e.key==="C")){e.preventDefault();if(!e.repeat)modelChange(g.sysId,sh?sh.name:g.sysId);return}if(g&&g.kind==="model"&&e.key==="Delete"){e.preventDefault();if(!e.repeat)modelRemove(g.sysId,sh?sh.name:g.sysId);return}if(ShelfModel.viewKey(e.key))e.preventDefault();return}
+  if(window.ShelfModel&&ShelfModel.viewing){setInput("kbd");ShelfModel.wake&&ShelfModel.wake();const g=rawItem(),sh=cur();if(g&&g.kind==="model"&&(e.key==="c"||e.key==="C")){e.preventDefault();if(!e.repeat)modelChange(g.sysId,sh?sh.name:g.sysId);return}if(g&&g.kind==="model"&&e.key==="Delete"){e.preventDefault();if(!e.repeat)modelRemove(g.sysId,sh?sh.name:g.sysId);return}if(ShelfModel.viewKey(e.key))e.preventDefault();return}
   if(modelPick.open){setInput("kbd");if(modelPickKey(e))e.preventDefault();return}
   // the lower bar's Exit, held on the keyboard (X on the shelf): the hold card stays while the key is down
   if(hx){if(e.key==="Escape")holdExitCancel();e.preventDefault();return}
@@ -4459,7 +4460,7 @@ function pollBody(t){
     if(mode==="museum"){if(padActive)setInput("pad");museumPad(gp,t,B,ax);return}
     if(qm.open&&(mode==="browse"||mode==="details")){if(padActive)setInput("pad");const v=(B(13)||ax[1]>.6)?1:(B(12)||ax[1]<-.6)?-1:0,h=(B(15)||ax[0]>.6)?1:(B(14)||ax[0]<-.6)?-1:0;if(v){if(!prevBtn.qv){qmMove(v);prevBtn.qvT=t+380}else if(t>prevBtn.qvT){qmMove(v);prevBtn.qvT=t+120}}prevBtn.qv=!!v;if(h){if(!prevBtn.qh){qmSide(h);prevBtn.qhT=t+380}else if(t>prevBtn.qhT){qmSide(h);prevBtn.qhT=t+110}}prevBtn.qh=!!h;if(prevBtn[0]&&!B(0))qsHoldStop(); /* only letting go of A ends a hold A began: checking "A not down" every frame cancelled a held Enter / mouse press whenever a pad was plugged in */edge(gp,0,()=>qmPick());edge(gp,1,()=>qmBack());edge(gp,9,()=>qmClose());edge(gp,8,()=>qmClose());return}
     if(window.ShelfModel&&ShelfModel.viewing){
-      if(padActive)setInput("pad");
+      if(padActive){setInput("pad");ShelfModel.wake&&ShelfModel.wake()}
       const lx=ax[0]||0,ly=ax[1]||0,rx2=ax[2]||0,ry2=ax[3]||0;
       const sx=Math.abs(rx2)>.15?rx2:Math.abs(lx)>.15?lx:0,sy=Math.abs(ry2)>.15?ry2:Math.abs(ly)>.15?ly:0;
       if(sx||sy)ShelfModel.padTurn(sx*Math.abs(sx)*.09,-sy*Math.abs(sy)*.06);
