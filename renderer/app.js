@@ -3252,7 +3252,9 @@ function modelPickRender(){
   if(modelPick.status&&!modelPick.list.length){const d=document.createElement("div");d.className="mp-status";d.textContent=modelPick.status;list.appendChild(d)}
   modelPick.list.forEach((m,i)=>{
     const row=document.createElement("div");row.className="mp-row"+(i===modelPick.i?" on":"");
-    const img=document.createElement("img");img.alt="";img.loading="lazy";if(m.thumb)img.src=m.thumb;
+    const img=document.createElement("img");img.alt="";img.loading="lazy";img.referrerPolicy="no-referrer";
+    img.onerror=()=>{img.onerror=null;img.removeAttribute("src");img.classList.add("mp-nothumb")}; // never a broken-image icon
+    if(m.thumb)img.src=m.thumb;else img.classList.add("mp-nothumb");
     const tx=document.createElement("div");
     const nm=document.createElement("div");nm.className="mp-name";nm.textContent=m.name;
     const mt=document.createElement("div");mt.className="mp-meta";
