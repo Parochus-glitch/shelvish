@@ -132,12 +132,13 @@ function prepare(list){
       const seed=hash("random"+s.id),style=STYLE[s.id]||STYLE.media;
       items.unshift({kind:"random",id:"rnd-"+s.id,title:"Surprise me",seed,hue:300,scene:"media",art:{front:Covers.randomFront(style)}});
     }
-    // (Shelvish) the 3D model case at the far left, before Surprise me: this console's own model
-    // (themes\<system>\console.glb, the museum's), rendered live on the case front; no model yet,
-    // a filled titled case whose Enter opens the in-app picker. Settings -> Shelf -> 3D model case.
+    // (Shelvish) the console itself at the far left, before Surprise me: this system's hardware model
+    // (themes\<system>\console.glb, the museum's) standing on the shelf as an object, not a case;
+    // no model yet, a filled console silhouette whose Enter opens the in-app picker.
+    // Settings -> Shelf -> 3D console.
     if((s.kind==="console"||s.id==="pc")&&s.games.length&&!hid.has("model-"+s.id)&&!(cfgInfo&&cfgInfo.config.ui.shelfModel===false)){
       const seed=hash("model"+s.id);
-      items.unshift({kind:"model",id:"model-"+s.id,sysId:s.id,title:`${s.name} 3D model`,seed,hue:(STYLE[s.id]&&STYLE[s.id].hue!=null?STYLE[s.id].hue:seed%360),scene:"media",art:{}});
+      items.unshift({kind:"model",id:"model-"+s.id,sysId:s.id,title:`${s.name} console`,seed,hue:(STYLE[s.id]&&STYLE[s.id].hue!=null?STYLE[s.id].hue:seed%360),scene:"media",art:{}});
     }
     return {...s,items};
   });
@@ -502,7 +503,12 @@ function qsPrebuild(){if(qsPrebuild.done||!window.requestIdleCallback)return;qsP
 function attachSpine(slot,g){const su=thumb(g.art.spine,bh*OS);slot.querySelectorAll(".f-left").forEach(face=>{const sp=new Image();sp.className="spine-img";sp.alt="";sp.draggable=false;sp.decoding="async";sp.src=su;sp.onerror=()=>sp.remove();face.appendChild(sp)})}
 function mount(s){
   const g=s.g,i=s.i,sh=st();const slot=document.createElement("div");slot.className="slot";
-  slot.innerHTML=`<div class="box"><div class="face f-front"><div class="cover-ph" aria-hidden="true"><span class="cover-ph-sys"></span><span class="cover-ph-title"></span></div><img alt="" draggable="false" decoding="async" crossorigin="anonymous"><div class="dim"></div><div class="glare"></div><div class="sheen"></div></div><div class="face f-back"></div>
+  if(g.kind==="model"){slot.classList.add("model-tile");
+    // the console hardware itself standing on the shelf: no case faces, spine or cover — a grounded
+    // stage the live model renders on, with a filled console silhouette until one is downloaded
+    slot.innerHTML=`<div class="console-object"><div class="console-stage"><div class="console-ph" aria-hidden="true"><svg viewBox="0 0 220 150" role="img"><path d="M28 108 L48 62 Q52 52 66 52 L154 52 Q168 52 172 62 L192 108 Q196 120 184 120 L36 120 Q24 120 28 108 Z"/><rect x="58" y="66" width="104" height="34" rx="6" class="console-ph-screen"/><circle cx="76" cy="112" r="5"/><circle cx="144" cy="112" r="5"/><rect x="96" y="108" width="28" height="7" rx="3.5"/></svg><span class="console-ph-name"></span><span class="console-ph-hint">Enter adds the console</span></div></div><div class="console-shadow"></div></div>`;
+    slot.style.setProperty("--ph-hue",String(g.hue==null?220:g.hue));slot.querySelector(".console-ph-name").textContent=g.title;
+  }else slot.innerHTML=`<div class="box"><div class="face f-front"><div class="cover-ph" aria-hidden="true"><span class="cover-ph-sys"></span><span class="cover-ph-title"></span></div><img alt="" draggable="false" decoding="async" crossorigin="anonymous"><div class="dim"></div><div class="glare"></div><div class="sheen"></div></div><div class="face f-back"></div>
       <div class="face f-left"><div class="spine-band"></div><div class="spine-title"></div></div><div class="face f-right"></div> <!-- the opening side: solid case colour, no spine (the spine is only on the left, as on a retail box) --><div class="face bev bev-fl"></div><div class="face bev bev-fr"></div><div class="face bev bev-bl"></div><div class="face bev bev-br"></div></div>`;
   const os=stOf(g);
   const gScale=(cfgInfo&&cfgInfo.config&&cfgInfo.config.ui&&cfgInfo.config.ui.gameScale&&cfgInfo.config.ui.gameScale[g.id])||1;
@@ -516,11 +522,11 @@ function mount(s){
   if(isFav(g))slot.classList.add("fav");
   if(g.installed===false)slot.classList.add("notinst"); // (an Epic game the account owns but isn't installed: greyed, Play offers to install it)
   if(g.romm&&g.romm.cloud)slot.classList.add("cloud"); /* (upstream beta.12) a RomM game not on this device yet: Play downloads it */
-  slot.querySelectorAll(".spine-band").forEach(band=>{band.style.background=os.spineBand.bg;band.style.color=os.spineBand.fg;band.textContent=g.kind==="emulator"?"EMU":g.kind==="setup"?"ADD":g.kind==="model"?"3D":os.spineBand.label});
+  slot.querySelectorAll(".spine-band").forEach(band=>{band.style.background=os.spineBand.bg;band.style.color=os.spineBand.fg;band.textContent=g.kind==="emulator"?"EMU":g.kind==="setup"?"ADD":os.spineBand.label});
   slot.querySelectorAll(".spine-title").forEach(t=>t.textContent=g.title);
   // the filled front under the cover picture (style.css .cover-ph): the game's hue, system and title, so a
   // case whose cover is still queued/decoding never sits blank; .filled drops it once the picture loads
-  {const ph=slot.querySelector(".cover-ph");ph.style.setProperty("--ph-hue",String(g.hue==null?220:g.hue));
+  if(g.kind!=="model"){const ph=slot.querySelector(".cover-ph");ph.style.setProperty("--ph-hue",String(g.hue==null?220:g.hue));
    ph.querySelector(".cover-ph-sys").textContent=(os.band&&os.band.label)||os.spineBand.label||"";
    ph.querySelector(".cover-ph-title").textContent=g.title||"";
    slot.querySelector(".f-front img").addEventListener("load",()=>slot.classList.add("filled"))}
@@ -534,7 +540,7 @@ function mount(s){
   if(Math.abs(i-sel)>3&&isCardBox(os)&&g.art&&g.art.front){slot.classList.add("cardbox");s.edgePending=true;
     const later=()=>{if(s.edgePending&&s.el===slot&&s.g===g){s.edgePending=false;paintEdge(slot,g,os)}};
     if(window.requestIdleCallback)requestIdleCallback(later,{timeout:1200});else setTimeout(later,400)}
-  else paintEdge(slot,g,os);
+  else if(g.kind!=="model")paintEdge(slot,g,os);
   slot.style.setProperty("--glow",hsl(g.hue,90,62));
   if(isGame(g)){
     slot.setAttribute("draggable","true");
@@ -579,7 +585,7 @@ function mount(s){
       }
     });
   }
-  if(g.kind==="model"){slot.classList.add("model-tile");const u=modelUrlFor(g.sysId);if(u&&window.ShelfModel)ShelfModel.attach(slot.querySelector(".f-front"),u)}
+  if(g.kind==="model"){const u=modelUrlFor(g.sysId);if(u&&window.ShelfModel)ShelfModel.attach(slot.querySelector(".console-stage"),u)}
   slot.addEventListener("click",()=>{if(dragMoved||(mode!=="browse"&&mode!=="details"))return; /* (beta.8: not under a note card, Sort, Achievements or Customize) */if(i===sel){if(g.kind==="model")openModelTile();else flip()}else{setInput("pointer");go(i)}});
   // keep DOM order = shelf order so stacking stays predictable
   const next=slots.slice(i+1).find(o=>o.el);track.insertBefore(slot,next?next.el:null);
@@ -587,7 +593,7 @@ function mount(s){
   slot.style.transition="none"; // appears in place; transitions resume after its first frame
   requestAnimationFrame(()=>requestAnimationFrame(()=>{if(s.el===slot)slot.style.transition=""}));
 }
-function unmount(s){if(!s.el)return;if(s.g&&s.g.kind==="model"&&window.ShelfModel)ShelfModel.detach(s.el.querySelector(".f-front"));s.img.removeAttribute("src");s.el.remove();Object.assign(s,{el:null,box:null,img:null,glare:null,back:null,drawn:false,backDrawn:false,coverP:null,edgePending:false,spinePending:false})}
+function unmount(s){if(!s.el)return;if(s.g&&s.g.kind==="model"&&window.ShelfModel)ShelfModel.detach(s.el.querySelector(".console-stage"));if(s.img)s.img.removeAttribute("src");s.el.remove();Object.assign(s,{el:null,box:null,img:null,glare:null,back:null,drawn:false,backDrawn:false,coverP:null,edgePending:false,spinePending:false})}
 const mounted=()=>slots.filter(s=>s.el);
 function layout(instant){
   const fresh=track.classList.contains("fresh"),win=WIN(),inv=(1/OS).toFixed(4);let reflow=false,later=false;
@@ -626,12 +632,12 @@ function place(s,i,win,inv){
   s.el.style.transform=`translate3d(${x}px,0,${z}px) rotateY(${ry}deg) scale(${inv})`;
   // the glare band slides with the case's angle and offset (a transform on its own layer, never a repaint); the layer is 1.2 faces wide, so % of it = faces ×83.25
   if(ANDROID)glareAndroid(s,ad,sg,x,ry);
-  else if(ad<=3||!s.glareFar){s.glareFar=ad>3;s.glare.style.transform=`translateX(${((-ry/110-x/(bw*7))*83.25).toFixed(1)}%)`} // far cases keep theirs: saves ~25 transitions per move
+  else if(s.glare&&(ad<=3||!s.glareFar)){s.glareFar=ad>3;s.glare.style.transform=`translateX(${((-ry/110-x/(bw*7))*83.25).toFixed(1)}%)`} // far cases keep theirs: saves ~25 transitions per move
   if(s.spinePending&&ad<=3){s.spinePending=false;attachSpine(s.el,s.g)}
   if(s.edgePending&&ad<=3){s.edgePending=false;paintEdge(s.el,s.g,stOf(s.g))} // near now: the deferred edge colour lands before the box is looked at
   if(!s.drawn){s.drawn=true;queueCover(s,s.g,ad)}
   else if(ad<=3&&s.g.art&&s.g.art.front&&s.img&&!s.img.getAttribute("src"))setFront(s,s.g,s.g.art.front); // scrolled to a case whose queued cover hasn't landed: load it now, not after the queue
-  if(d!==0)s.box.style.transform="";
+  if(d!==0&&s.g.kind!=="model")s.box.style.transform="";
 }
 // Build the missing invisible cases at the ends of the window, and take down the ones left far behind, one case
 // per task, nearest first, each after a frame has been drawn (rAF, then a task): never inside the step that moved the shelf
@@ -654,7 +660,7 @@ function glareAndroid(s,ad,sg,x,ry){
 let coverQ=[],coverQRunning=false;
 function setFront(s,g,url,made){if(url&&url.then){const img=s.img;s.coverP=url;url.then(u=>{if(s.img===img&&s.coverP===url&&u)setFront(s,g,u,made)});return}s.coverP=null;url=made?url:thumb(url,bh*OS);s.img.crossOrigin="anonymous";s.img.decoding="async";s.img.onerror=made?null:()=>{s.img.onerror=null;setFront(s,g,ANDROID&&Covers.frontAsync?Covers.frontAsync(stOf(g),g):Covers.front(stOf(g),g),true)};s.img.src=url} /* (a picture that won't load: the made-up cover is encoded in the worker, not on this thread mid-slide; made: never retried) */
 function queueCover(s,g,dist){
-  if(g.kind==="model")return; // (Shelvish) no generated cover: the filled titled placeholder, or the live model over it
+  if(g.kind==="model")return; // (Shelvish) the console object: silhouette placeholder, or the live hardware model
   // (hitch pass) a real cover far from the selection joins the decode-first queue below instead of decoding
   // in the step that mounted its case; the near cases still load at once, and so does a far case whose cover
   // was already decoded by the scroll-ahead prefetch (attaching a decoded picture is the cheap part).
@@ -776,7 +782,7 @@ function spinSettle(){
   const k=Math.round(spinT/360)*360;spin-=k;spinT-=k; // keep both near zero, same frame of reference
   const side=norm===90||norm===270;spinEase();if(side)sfx.flip();return side; // tells a mouse drag the flip sound already played
 }
-function applyRotation(){const s=slots[sel];if(s){s.box.style.transform=`rotateY(${(flipped?180:0)+spin}deg)`;s.el.classList.toggle("flipped",flipped)}}
+function applyRotation(){const s=slots[sel];if(s&&s.g.kind!=="model"){s.box.style.transform=`rotateY(${(flipped?180:0)+spin}deg)`;s.el.classList.toggle("flipped",flipped)}}
 let landT;
 function landSel(){
   clearTimeout(landT);if(landSel.prev&&landSel.prev.el)landSel.prev.el.classList.remove("landed");landSel.prev=slots[sel];const s=slots[sel];if(!s)return;
@@ -794,7 +800,7 @@ function landSel(){
 function metaFor(g){
   const s=shelfFor(g);
   if(cur()===HOME||cur()===ALL_SHELF)return homeLine(g);
-  if(g.kind==="model")return modelUrlFor(g.sysId)?["3D model",`${okWord()} views it`]:["3D model",`${okWord()} adds one`];
+  if(g.kind==="model")return modelUrlFor(g.sysId)?["3D console",`${okWord()} views it`]:["3D console",`${okWord()} adds the console`];
   if(g.kind==="emulator")return ["Emulator","Open settings"];
   if(g.kind==="setup"&&g.addGames)return ["Add games",`${okWord()} adds several at once, a whole folder, or your Playnite library`];
   if(g.kind==="setup")return [`No ${s?s.name+" ":""}games yet`,`${okWord()} opens ${s?s.name:"its"} settings to add a games folder`];
@@ -1034,7 +1040,7 @@ function go(i){const n=slots.length;i=Math.max(0,Math.min(n-1,i));if(i===sel)ret
 addEventListener("visibilitychange",()=>{if(document.hidden&&go.saveT){clearTimeout(go.saveT);go.saveT=0;save()}}); // a game launched straight after a step: written as Shelvish goes to the back
 addEventListener("pagehide",()=>{if(go.saveT){clearTimeout(go.saveT);go.saveT=0;save()}});
 const move=d=>{if(mode!=="browse"&&mode!=="details")return;if(!go(sel+d)&&d)bump(d)};
-function bump(d){const s=slots[sel];if(!s)return;s.box.style.transform=`translateX(${d*10}px) rotateY(${(flipped?180:0)+spin}deg)`;setTimeout(applyRotation,120)} /* +spin: a box turned to its spine stays turned during the nudge */
+function bump(d){const s=slots[sel];if(!s||s.g.kind==="model")return;s.box.style.transform=`translateX(${d*10}px) rotateY(${(flipped?180:0)+spin}deg)`;setTimeout(applyRotation,120)} /* +spin: a box turned to its spine stays turned during the nudge */
 const skip=d=>{if(mode==="browse")go(sel+d*5)};
 function letter(dir){
   if(mode!=="browse"||!cur()||!cur().items.length)return;const gs=cur().items;
@@ -3191,8 +3197,8 @@ function musFitKey(k){const f=Museum.consoleFit&&Museum.consoleFit();if(!f){musF
   play_("tick",{dir:d})}
 // Settings → Customize → Fit on shelf: open the museum on that console's shelf with the panel up
 function musFitAt(id){if(mode==="customize")closeCustomize();openMuseum(id);if(mode!=="museum")return;setTimeout(()=>{if(mode!=="museum")return;if(Museum.skipFill)Museum.skipFill();if(Museum.skipDelivery)Museum.skipDelivery(true);Museum.toConsole();if(!musFitOpen())toast("No 3D model on that shelf yet")},700)}
-/* (Shelvish) the shelf's 3D model case (far left, before Surprise me): the console's model live on
-   the case front (shelfmodel.js); Enter views it big, or — with no model yet — opens this picker:
+/* (Shelvish) the console itself at the far left, before Surprise me: the hardware model standing on
+   the shelf (shelfmodel.js); Enter views it big, or — with no model yet — opens this picker:
    Sketchfab searched and downloaded inside the app (thumbnails, licence and author on every row,
    as Sketchfab's terms require). Downloading needs the user's own free Sketchfab token
    (Settings -> Accounts & services -> Sketchfab); without one, the old browser+Downloads route and
@@ -3203,7 +3209,7 @@ const modelCreditFor=id=>(themes[id]&&themes[id].modelOpts&&themes[id].modelOpts
 function refreshModelTile(){
   const s=slots.find(x=>x.el&&x.g&&x.g.kind==="model");if(!s)return;
   const u=modelUrlFor(s.g.sysId);
-  if(u&&window.ShelfModel)ShelfModel.attach(s.el.querySelector(".f-front"),u);
+  if(u&&window.ShelfModel)ShelfModel.attach(s.el.querySelector(".console-stage"),u);
   if(rawItem()===s.g)updateInfo();
 }
 function openModelTile(){
@@ -3233,8 +3239,8 @@ function modelPickEl(){let el=document.getElementById("modelPick");if(!el){el=do
  }return el}
 function modelPickRender(){
   const el=modelPickEl();
-  el.querySelector(".mp-head").textContent=`3D model for ${modelPick.name}`;
-  el.querySelector(".mp-sub").textContent="Free downloadable models from Sketchfab, most-liked first. Pick one and Shelvish downloads and installs it here — no browser trip.";
+  el.querySelector(".mp-head").textContent=`${modelPick.name} console`;
+  el.querySelector(".mp-sub").textContent="Free downloadable console hardware models from Sketchfab (not game cases or box art), most-liked first. Pick one and Shelvish downloads and installs it here — no browser trip.";
   el.querySelector(".mp-note").textContent=modelPick.hasToken?"Downloads use your Sketchfab token.":"Downloading needs your free Sketchfab token (one-time paste).";
   el.querySelector(".mp-token").style.display=modelPick.hasToken?"none":"";
   const list=el.querySelector(".mp-list");list.innerHTML="";
@@ -3272,7 +3278,7 @@ function modelPickClose(quiet){if(!modelPick.open)return;modelPick.open=false;mo
 async function modelPickDone(){
   modelPickClose(true);await reloadThemes();
   const sh=cur();if(sh&&lastLib)refresh(true,lastLib);
-  toast(`3D model installed for ${modelPick.name}`);play_("open");
+  toast(`${modelPick.name} console installed`);play_("open");
 }
 async function modelPickChoose(){
   const m=modelPick.list[modelPick.i];if(!m||modelPick.busy)return;
