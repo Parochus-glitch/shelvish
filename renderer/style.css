@@ -72,10 +72,10 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radi
 #track.fresh .slot,#track.fresh .box,#track.fresh .glare{transition:none!important}
 .slot{--bw:var(--cw);--bh:var(--ch);--bd:var(--cd);--edge:var(--ce);--edge-in:var(--cei,var(--ce));
   position:absolute;left:calc(var(--bw)/-2);top:calc(var(--bh)/-2);transform-style:preserve-3d;
-  transition:transform .45s cubic-bezier(.25,.75,.2,1),opacity .35s;will-change:transform;cursor:pointer /* eased slide between cases: gentle start, soft landing, retargets cleanly on rapid steps */}
+  transition:transform var(--slide,.58s) cubic-bezier(.34,.1,.2,1),opacity .35s;will-change:transform;cursor:pointer /* eased slide between cases: starts at once, gathers, soft landing. The old curve (.25,.75,.2,1) did 66% of the travel in 100ms and 91% by 200ms, so the .45s read as a snap with an invisible tail; this one is ~17% at 100ms, half-way near 190ms. --slide shortens under rapid input (go() in app.js) so a held scroll never trails behind the hand */}
 .slot.far{opacity:0;pointer-events:none;will-change:auto;transition:none} /* off the shelf's ends: invisible, so no compositor layer or slide is kept for it (it snaps in when it nears, still faded out) */
 .slot.far .glare,.slot.far .dim{will-change:auto} /* (hitch pass) the invisible case's glare/dim layers go too, not just the case's own */
-.box{position:relative;width:var(--bw);height:var(--bh);transform-style:preserve-3d;transition:transform .5s cubic-bezier(.25,.75,.2,1)}
+.box{position:relative;width:var(--bw);height:var(--bh);transform-style:preserve-3d;transition:transform var(--slide,.58s) cubic-bezier(.34,.1,.2,1)} /* same clock as the slot slide, so a case turning to face you lands with its travel */
 .box.free{transition:none}
 .face{position:absolute;backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .f-front,.f-back{inset:0;background:var(--case);padding:var(--edge);overflow:hidden}
@@ -106,14 +106,14 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radi
    band in the same place: p% of the new gradient line plus (p-50%) of the width taken off (1.8 faces × sin 104°). */
 .f-front::after,.f-back::after{content:"";position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.04) 18%,transparent 34%),linear-gradient(90deg,rgba(0,0,0,.14),transparent 10%,transparent 88%,rgba(0,0,0,.18))}
-.glare{position:absolute;inset:0;pointer-events:none;z-index:1;transition:transform .55s cubic-bezier(.22,.9,.25,1);
+.glare{position:absolute;inset:0;pointer-events:none;z-index:1;transition:transform var(--slide,.58s) cubic-bezier(.34,.1,.2,1);
   background:linear-gradient(104deg,transparent calc(41.3% - var(--bw)*.151948),rgba(255,255,255,.07) calc(46.3% - var(--bw)*.064622),rgba(255,255,255,.34) calc(49.7% - var(--bw)*.00524),rgba(255,255,255,.30) calc(50.3% + var(--bw)*.00524),rgba(255,255,255,.06) calc(53.3% + var(--bw)*.057636),transparent calc(58% + var(--bw)*.139723)),linear-gradient(104deg,transparent calc(54.7% + var(--bw)*.082087),rgba(255,255,255,.12) calc(56.7% + var(--bw)*.117018),transparent calc(58.3% + var(--bw)*.144962));
   left:-10%;right:-10%;will-change:transform} /* will-change keeps its picture: without it the band was drawn again at the end of every slide (new size on screen) */
 .slot:not(.sel) .f-front::after,.slot:not(.sel) .f-back::after,.slot:not(.sel) .glare{opacity:.55}
 /* side cases sit a little darker. Done with a black film whose opacity fades (the compositor does that for free), not
    a CSS filter on the cover: filters fading on a dozen big covers at once had to be re-drawn every frame, and when
    scrolling quickly some covers blinked blank for a frame */
-.dim{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:1;transition:opacity .45s;will-change:opacity}
+.dim{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:1;transition:opacity var(--slide,.58s);will-change:opacity}
 .slot:not(.sel) .dim{opacity:.34} /* the same darkness the old filter + film gave */
 .f-left,.f-right{top:0;height:100%;width:var(--bd);left:calc(50% - var(--bd)/2)}
 /* a spine is the printed sheet (--paper) inside the case's border (the padding), as on the 3D case it turns into */
@@ -890,7 +890,7 @@ html.reduce-motion .art-card,html.reduce-motion .ac-bar i{transition:none}
    shelf as an object (shelfmodel.js) — no case, spine or cover around it. The stage counter-turns
    against the slot's shelf angle so the console faces you like the cases' fronts do; it is grounded
    by its shadow. No model yet: a filled console silhouette, so the shelf still looks filled in. */
-.console-object{position:relative;width:calc(var(--bw)*1.62);height:calc(var(--bh)*1.24);margin-left:calc(var(--bw)*-.31);margin-top:calc(var(--bh)*-.24);transform-style:preserve-3d;transition:transform .45s cubic-bezier(.25,.75,.2,1)} /* console scale, not case scale: wider and taller than the cases, bottom level with theirs (the shelf floor) */
+.console-object{position:relative;width:calc(var(--bw)*1.62);height:calc(var(--bh)*1.24);margin-left:calc(var(--bw)*-.31);margin-top:calc(var(--bh)*-.24);transform-style:preserve-3d;transition:transform var(--slide,.58s) cubic-bezier(.34,.1,.2,1)} /* console scale, not case scale: wider and taller than the cases, bottom level with theirs (the shelf floor) */
 .slot.model-tile .console-object{transform:translateX(calc(var(--bw)*-.16)) rotateY(-54deg)} /* counter-turned to face you at full width, it would crowd the selected case beside it: nudged left for a balanced gap (centred again when selected) */
 .slot.model-tile.rside .console-object{transform:translateX(calc(var(--bw)*.16)) rotateY(54deg)}
 .slot.model-tile.sel .console-object{transform:rotateY(-24deg)}

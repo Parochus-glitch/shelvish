@@ -29,5 +29,9 @@ check('rescan refresh yields before rebuilding', /if\(keepPlace\)await new Promi
 check('far spine picture defers until near', /spinePending=true/.test(app) && /s\.spinePending&&ad<=3/.test(app));
 check('oversampling unchanged at rest (no quality cut)', /OS=fxOn\?1\.4:1\.15/.test(app));
 
+check('shelf slide eases (not the old front-loaded snap curve)', /transition:transform var\(--slide,\.58s\) cubic-bezier\(\.34,\.1,\.2,1\)/.test(css) && !/cubic-bezier\(\.25,\.75,\.2,1\)/.test(css));
+check('rapid steps shorten the slide so held scroll keeps up', /slideMs=gap<300\?Math\.max\(240,Math\.min\(430,gap\*2\.4\)\):580/.test(app));
+check('reduce motion still overrides the slide duration', /body\.reduce-motion \.slot,body\.reduce-motion \.box\{transition-duration:\.12s!important\}/.test(css));
+
 console.log(fails ? `\n${fails} check(s) failed` : '\nAll checks passed');
 process.exit(fails ? 1 : 0);
