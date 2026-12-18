@@ -637,7 +637,7 @@ function place(s,i,win,inv){
   // (Android) a case already out of sight (.far, its fade-out over, or built there) that stays out of sight takes its new
   // place at once (.gone: no transform transition). Chromium runs an animation of something invisible on the main thread,
   // not the compositor, so that one hidden case made the page restyle and draw a frame every vsync for the whole slide
-  if(ANDROID){const far=ad>win-2,was=s.el.classList.contains("far"),now=performance.now();if(far&&!was)s.farAt=s.fresh?0:now+450;s.fresh=false;s.el.classList.toggle("gone",far&&was&&now>=(s.farAt||0))}
+  if(ANDROID){const far=ad>win-2,was=s.el.classList.contains("far"),now=performance.now();if(far&&!was)s.farAt=s.fresh?0:now+slideMs;s.fresh=false;s.el.classList.toggle("gone",far&&was&&now>=(s.farAt||0))}
   s.el.classList.toggle("far",ad>win-2);s.el.classList.toggle("sel",d===0);s.el.classList.toggle("rside",d>0);if(ANDROID)s.el.classList.toggle("near",ad<=1);
   s.el.style.transform=`translate3d(${x}px,0,${z}px) rotateY(${ry}deg) scale(${inv})`;
   // the glare band slides with the case's angle and offset (a transform on its own layer, never a repaint); the layer is 1.2 faces wide, so % of it = faces ×83.25
@@ -796,7 +796,7 @@ function applyRotation(){const s=slots[sel];if(s&&s.g.kind!=="model"){s.box.styl
 let landT;
 function landSel(){
   clearTimeout(landT);if(landSel.prev&&landSel.prev.el)landSel.prev.el.classList.remove("landed");landSel.prev=slots[sel];const s=slots[sel];if(!s)return;
-  landT=setTimeout(()=>{if(s.el){s.el.classList.add("landed");ensureBack(true);if(!ANDROID)prepBack(s,curGame())}},380);qsFreshSoon(); // (Android: its handheld budget keeps backs to the flip)
+  landT=setTimeout(()=>{if(s.el){s.el.classList.add("landed");ensureBack(true);if(!ANDROID)prepBack(s,curGame())}},Math.max(160,slideMs-60));qsFreshSoon(); // the sheen/back prep land with the slide, not mid-glide // (Android: its handheld budget keeps backs to the flip)
   const g=curGame(),gh0=themeOf().halo(shelfHue(g),shelfPos()),gh=window.bsPlatform&&bsPlatform.os==="android"?Math.round(gh0/3)*3:gh0,glow=hsl(gh,95,62,.62); /* Android: the hue in 3° steps (invisible), so most shelf steps don't repaint the halo, floor and tab bar */glowEls=glowEls||[...document.querySelectorAll(".floor,.sel-halo,#tabs")];if(glow!==lastGlow){lastGlow=glow;
     // a step along the shelf only walks the hue by a degree or so: the tab bar takes that at once instead of fading it in
     // over .6 s (a colour fade the compositor can't do, so it was a repaint every frame for as long as you kept moving);
@@ -1045,8 +1045,14 @@ function renderTabs(){
 /* ---------- actions ---------- */
 // moving along the shelf: idle-time jobs (perf.js) hold off until everything has settled (the slide is .55 s, the
 // backdrop's cross-fade ends ~.9 s after the last move) and you've paused a moment
-let shelfMovedAt=-1e9;window.BS_BUSY=()=>performance.now()-shelfMovedAt<1500;window.BS_SLIDING=()=>performance.now()-shelfMovedAt<650; // (upstream beta.12) just the slide itself and a frame or two (Find a game waits it out)
-function go(i){const n=slots.length;i=Math.max(0,Math.min(n-1,i));if(i===sel)return false;shelfMovedAt=performance.now();const dir=i>sel?1:-1;const prev=slots[sel];if(prev)prev.box.classList.remove("free");sel=i;flipped=false;spin=0;spinT=0;cancelAnimationFrame(spinRaf);spinRaf=0;scrollDir=dir;layout();prefetchCovers(dir);sfx.tick(dir);clearTimeout(go.saveT);go.saveT=setTimeout(save,700);return true} /* the place is written once you stop, not on every step of a held stick (Android first; desktop's localStorage write per step was the same waste) */
+let shelfMovedAt=-1e9,slideMs=580;window.BS_BUSY=()=>performance.now()-shelfMovedAt<1500;window.BS_SLIDING=()=>performance.now()-shelfMovedAt<slideMs+70; // (upstream beta.12) just the slide itself and a frame or two (Find a game waits it out)
+function go(i){const n=slots.length;i=Math.max(0,Math.min(n-1,i));if(i===sel)return false;const now=performance.now(),gap=now-shelfMovedAt;shelfMovedAt=now;
+  // (Shelvish) one step glides for .58s; steps arriving in quick succession (a held stick repeats every
+  // 45-130ms, held keys similar) shorten the slide towards the input rate, so the shelf keeps up with the
+  // hand instead of trailing a queue of half-finished glides, and a reverse mid-flight retargets from
+  // wherever the cases actually are (CSS transitions do that natively; nothing here restarts them)
+  slideMs=gap<300?Math.max(240,Math.min(430,gap*2.4)):580;track.style.setProperty("--slide",(slideMs/1000).toFixed(3)+"s");
+  const dir=i>sel?1:-1;const prev=slots[sel];if(prev)prev.box.classList.remove("free");sel=i;flipped=false;spin=0;spinT=0;cancelAnimationFrame(spinRaf);spinRaf=0;scrollDir=dir;layout();prefetchCovers(dir);sfx.tick(dir);clearTimeout(go.saveT);go.saveT=setTimeout(save,700);return true} /* the place is written once you stop, not on every step of a held stick (Android first; desktop's localStorage write per step was the same waste) */
 addEventListener("visibilitychange",()=>{if(document.hidden&&go.saveT){clearTimeout(go.saveT);go.saveT=0;save()}}); // a game launched straight after a step: written as Shelvish goes to the back
 addEventListener("pagehide",()=>{if(go.saveT){clearTimeout(go.saveT);go.saveT=0;save()}});
 const move=d=>{if(mode!=="browse"&&mode!=="details")return;if(!go(sel+d)&&d)bump(d)};
