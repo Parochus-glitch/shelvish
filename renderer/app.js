@@ -67,12 +67,18 @@ function boxTint(g,base){const pc=cfgInfo&&cfgInfo.config&&cfgInfo.config.pc;if(
 // the US box is 1.4x wider than tall), not the sideways US one. Saturn and Mega CD went the other
 // way in Japan: standard CD jewel cases (square 120x120mm insert, like PS1/Dreamcast) instead of
 // the tall US longbox/clamshell, so ratio 1 at jewel height (hRel .72) with jewel corners/edge and
-// no front band (the art carries its own). The filename says so, but only "(Japan)" as the sole
+// no front band (the art carries its own). Game Boy and Game Boy Color went upright in Japan too:
+// the US/EU box is square (127mm, see systems-extra.js) but the Japanese one is a smaller portrait
+// box (~9.5 x 12 cm, about 1.3x taller than wide, ratio .77), so hRel .95 (its ~120mm height
+// against the square neighbours' 127mm: tops near level, width .77 x .95 = .73 of theirs) and
+// depth .25, so the spine (.77 x .25 = .19 of the box height) stays as thick as a square box's.
+// The filename says so, but only "(Japan)" as the sole
 // region: a multi-region "(Japan, USA)" release keeps the default shape (Larry's library has one),
 // so any list naming another region is unchanged. hRel: its height against the shelf's box height;
 // depth is thickness/width as everywhere, so the spine stays about as thick as its neighbours'.
 const JP_JEWEL={ratio:1,hRel:.72,depth:.058,rc:.012,re:.06,edge:.02,band:null};
-const JP_SHAPE={snes:{ratio:.55,hRel:1.52,depth:.44},n64:{ratio:.71,hRel:1.45,depth:.39},saturn:JP_JEWEL,segacd:JP_JEWEL};
+const JP_GB={ratio:.77,hRel:.95,depth:.25};
+const JP_SHAPE={snes:{ratio:.55,hRel:1.52,depth:.44},n64:{ratio:.71,hRel:1.45,depth:.39},saturn:JP_JEWEL,segacd:JP_JEWEL,gb:JP_GB,gbc:JP_GB};
 const regionBox=(g,base,sysId)=>{const o=JP_SHAPE[sysId];return o&&g&&/\(japan\s*\)/i.test(String(g.file||""))?{...base,...o}:base};
 const stOf=g=>{
   const sh=shelfFor(g)||{};
