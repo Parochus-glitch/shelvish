@@ -8,6 +8,29 @@
 //   sections: [{ h, items: [[headline, more]] }] }; newest first.
 window.BS_WHATSNEW = [
   {
+    version: '1.14.5.0', android: '1.14.5.0', date: '2026-12-18', title: "Console unclipped with a real reflection, prompt covers, easing that survives Windows animation-off",
+    highlights: [
+      "The console model is no longer clipped by its stage, turns smoothly in the viewer, and reflects as itself under the shelf floor",
+      "Viewer text and prompts sit low and fade away while you look at the console",
+      "Case covers load promptly again instead of taking a second or three",
+      "Moving between cases eases even when Windows animations are turned off"
+    ],
+    platforms: [
+      "All platforms: Windows portable, Linux AppImage and Android builds. Downloading console models uses the desktop app."
+    ],
+    sections: [
+      { h: "Fixed", items: [
+        ["Console no longer clipped", "The model's stage cut off its edges on the shelf and in the viewer. The fit now leaves real margins and accounts for perspective, so wide and tall consoles show whole."],
+        ["Smooth viewer turn", "Turning the console in the viewer snapped from pose to pose; it now eases toward where you point it, like inspecting a case."],
+        ["A real reflection", "The grey blob under the console is gone. The console now reflects as a mirrored copy of itself under the floor line, fading down like the case reflections \u2014 on the shelf and in the viewer."],
+        ["Viewer chrome fades", "Title, credit, buttons and prompts are one compact block low on the screen that fades out after a moment idle and wakes on any input, so the console gets the screen."],
+        ["Covers load promptly", "The console was re-rendering every frame and visible covers waited in a queue, so pictures took a second or three. The console now renders on demand and on-screen covers load immediately."],
+        ["Easing survives Windows animation-off", "With Windows animations off, the shelf slide was forced to snap. Shelvish's own Reduce motion setting now governs the shelf; the system setting still tones down background motion."],
+        ["Model labels tell the truth", "With a model installed the shelf says Enter views it (not adds it), and the hint follows suit."]
+      ] }
+    ]
+  },
+  {
     version: '1.14.4.0', android: '1.14.4.0', date: '2026-12-18', title: "Grounded console, gamepad models, square Game Boy boxes, real easing",
     highlights: [
       "The console model sits grounded on the shelf at console scale \u2014 no rotating, no floating \u2014 and can be changed or removed",
