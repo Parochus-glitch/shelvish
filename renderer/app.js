@@ -591,7 +591,7 @@ function mount(s){
       }
     });
   }
-  if(g.kind==="model"){const u=modelUrlFor(g.sysId);if(u&&window.ShelfModel)ShelfModel.attach(slot.querySelector(".console-stage"),u)}
+  if(g.kind==="model"){const u=modelUrlFor(g.sysId);if(u&&window.ShelfModel)ShelfModel.attach(slot.querySelector(".console-stage"),u,placementFor(g.sysId))}
   slot.addEventListener("click",()=>{if(dragMoved||(mode!=="browse"&&mode!=="details"))return; /* (beta.8: not under a note card, Sort, Achievements or Customize) */if(i===sel){if(g.kind==="model")openModelTile();else flip()}else{setInput("pointer");go(i)}});
   // keep DOM order = shelf order so stacking stays predictable
   const next=slots.slice(i+1).find(o=>o.el);track.insertBefore(slot,next?next.el:null);
@@ -3233,11 +3233,26 @@ function musFitAt(id){if(mode==="customize")closeCustomize();openMuseum(id);if(m
    choosing a file stay available. */
 const modelUrlFor=id=>(themes[id]&&themes[id].model)||BUILTIN_MODEL[id]||null;
 const modelCreditFor=id=>(themes[id]&&themes[id].modelOpts&&themes[id].modelOpts.modelCredit)||null;
+// saved console placement (console.json): facing offset for models that default the wrong way, plus size/lift
+const placementFor=id=>{const o=modelOpts(id),r=Math.PI/180;return {yaw:(+o.shelfYaw||0)*r,pitch:(+o.shelfPitch||0)*r,scale:+o.shelfScale||1,lift:+o.shelfLift||0}};
+async function savePlacement(id,patch,msg){
+  const t=themes[id]||(themes[id]={});const mo=Object.assign({},t.modelOpts||{});
+  Object.entries(patch).forEach(([k,v])=>{if(v==null)delete mo[k];else mo[k]=v});t.modelOpts=mo;
+  if(window.ShelfModel)ShelfModel.setPlacement(placementFor(id));
+  try{await api.saveConsoleFit(id,patch)}catch(e){toast("Couldn't save placement: "+e.message);return}
+  if(msg)toast(msg);play_("tick",{dir:1});
+}
+function modelSetFacing(id,name){
+  if(!window.ShelfModel)return;const p=ShelfModel.capturePlacement(),d=180/Math.PI;
+  const yaw=Math.round(((p.yaw*d)%360+360)%360),pitch=Math.round(p.pitch*d);
+  savePlacement(id,{shelfYaw:yaw,shelfPitch:pitch},`${name} console will face this way on the shelf`);
+}
+function modelResetFacing(id,name){savePlacement(id,{shelfYaw:null,shelfPitch:null,shelfScale:null,shelfLift:null},`${name} console back to automatic facing`);if(window.ShelfModel){const g=rawItem();ShelfModel.setPlacement(placementFor(id))}}
 // themes can land after the shelf is built (boot): put the model on its case then, and refresh the meta line
 function refreshModelTile(){
   const s=slots.find(x=>x.el&&x.g&&x.g.kind==="model");if(!s)return;
   const u=modelUrlFor(s.g.sysId);
-  if(u&&window.ShelfModel)ShelfModel.attach(s.el.querySelector(".console-stage"),u);
+  if(u&&window.ShelfModel)ShelfModel.attach(s.el.querySelector(".console-stage"),u,placementFor(s.g.sysId));
   if(rawItem()&&rawItem().kind==="model")updateInfo();
 }
 addEventListener("shelfmodel-ready",()=>{if(rawItem()&&rawItem().kind==="model")updateInfo()}); // meta follows the model actually standing there, not a stale pre-theme line
@@ -3260,7 +3275,7 @@ function modelPrompts(){
   if(window.ShelfModel&&ShelfModel.viewing){
     const armed=modelArm.id&&Date.now()<=modelArm.until;
     ShelfModel.setHint([[pad?glyph("↔")+" "+glyph("↕"):K("←→↑↓"),"Turn"],[pad?glyph("L2")+" "+glyph("R2"):K("+")+K("−"),"Zoom"],
-      [G("sq","C"),"Change model"],[G("tri","Del"),armed?"Press again to remove":"Remove model"],[G("o","Esc"),"Close"]]
+      [G("x","S"),"Set shelf facing"],[pad?`<span class="g">View</span>`:K("R"),"Rotate 90°"],[G("sq","C"),"Change model"],[G("tri","Del"),armed?"Press again to remove":"Remove model"],[G("o","Esc"),"Close"]]
       .map(([k,t])=>`<span>${k}${t}</span>`).join(""));
   }
   const mh=document.querySelector("#modelPick .mp-hints");
@@ -3271,8 +3286,13 @@ function openModelTile(){
   const g=rawItem(),sh=cur();if(!g||g.kind!=="model")return;
   const u=modelUrlFor(g.sysId),name=sh?sh.name:g.sysId;
   if(u&&window.ShelfModel&&ShelfModel.view(u,g.title,modelCreditFor(g.sysId),null,[
+    {label:"Set as shelf facing",fn:()=>modelSetFacing(g.sysId,name)},
+    {label:"Rotate 90°",fn:()=>ShelfModel.rotate90()},
+    {label:"Bigger",fn:()=>savePlacement(g.sysId,{shelfScale:Math.round(ShelfModel.nudgeScale(.1)*100)/100})},
+    {label:"Smaller",fn:()=>savePlacement(g.sysId,{shelfScale:Math.round(ShelfModel.nudgeScale(-.1)*100)/100})},
+    {label:"Reset facing",fn:()=>modelResetFacing(g.sysId,name)},
     {label:"Change model",fn:()=>modelChange(g.sysId,name)},
-    ...(ownModel(g.sysId)?[{label:"Remove model",fn:()=>modelRemove(g.sysId,name)}]:[])])){play_("open");modelPrompts();return}
+    ...(ownModel(g.sysId)?[{label:"Remove model",fn:()=>modelRemove(g.sysId,name)}]:[])],placementFor(g.sysId))){play_("open");modelPrompts();return}
   modelPickOpen(g.sysId,name);
 }
 const modelPick={open:false,i:0,id:"",name:"",list:[],hasToken:false,busy:false,status:"",query:""};
@@ -4135,7 +4155,7 @@ addEventListener("keydown",e=>{
   if(mode==="sort"){setInput("kbd");if(sortKey(e.key))e.preventDefault();return}
   if(mode==="build"){setInput("kbd");if(bpKey(e.key))e.preventDefault();return}
   if(mode==="cover"){setInput("kbd");if(cpKey(e.key))e.preventDefault();return}
-  if(window.ShelfModel&&ShelfModel.viewing){setInput("kbd");ShelfModel.wake&&ShelfModel.wake();const g=rawItem(),sh=cur();if(g&&g.kind==="model"&&(e.key==="c"||e.key==="C")){e.preventDefault();if(!e.repeat)modelChange(g.sysId,sh?sh.name:g.sysId);return}if(g&&g.kind==="model"&&e.key==="Delete"){e.preventDefault();if(!e.repeat)modelRemove(g.sysId,sh?sh.name:g.sysId);return}if(ShelfModel.viewKey(e.key))e.preventDefault();return}
+  if(window.ShelfModel&&ShelfModel.viewing){setInput("kbd");ShelfModel.wake&&ShelfModel.wake();const g=rawItem(),sh=cur();if(g&&g.kind==="model"&&(e.key==="s"||e.key==="S"||e.key==="Enter")){e.preventDefault();if(!e.repeat)modelSetFacing(g.sysId,sh?sh.name:g.sysId);return}if(g&&g.kind==="model"&&(e.key==="r"||e.key==="R")){e.preventDefault();if(!e.repeat)ShelfModel.rotate90();return}if(g&&g.kind==="model"&&e.key==="0"){e.preventDefault();if(!e.repeat)modelResetFacing(g.sysId,sh?sh.name:g.sysId);return}if(g&&g.kind==="model"&&(e.key==="["||e.key==="]")){e.preventDefault();savePlacement(g.sysId,{shelfScale:Math.round(ShelfModel.nudgeScale(e.key==="]"?.1:-.1)*100)/100});return}if(g&&g.kind==="model"&&(e.key==="c"||e.key==="C")){e.preventDefault();if(!e.repeat)modelChange(g.sysId,sh?sh.name:g.sysId);return}if(g&&g.kind==="model"&&e.key==="Delete"){e.preventDefault();if(!e.repeat)modelRemove(g.sysId,sh?sh.name:g.sysId);return}if(ShelfModel.viewKey(e.key))e.preventDefault();return}
   if(modelPick.open){setInput("kbd");if(modelPickKey(e))e.preventDefault();return}
   // the lower bar's Exit, held on the keyboard (X on the shelf): the hold card stays while the key is down
   if(hx){if(e.key==="Escape")holdExitCancel();e.preventDefault();return}
@@ -4471,7 +4491,8 @@ function pollBody(t){
       const {lt,rt}=trig(gp);if(rt>.08)ShelfModel.padZoom(rt*.03);if(lt>.08)ShelfModel.padZoom(-lt*.03);
       edge(gp,4,()=>ShelfModel.padZoom(-.18));edge(gp,5,()=>ShelfModel.padZoom(.18));
       const mi=rawItem(),sh=cur(),nm=sh?sh.name:(mi&&mi.sysId);
-      edge(gp,0,()=>{if(mi&&mi.kind==="model")modelChange(mi.sysId,nm)});
+      edge(gp,0,()=>{if(mi&&mi.kind==="model")modelSetFacing(mi.sysId,nm)});
+      edge(gp,8,()=>ShelfModel.rotate90());
       edge(gp,2,()=>{if(mi&&mi.kind==="model")modelChange(mi.sysId,nm)});
       edge(gp,3,()=>{if(mi&&mi.kind==="model")modelRemove(mi.sysId,nm)});
       edge(gp,1,()=>ShelfModel.close());
