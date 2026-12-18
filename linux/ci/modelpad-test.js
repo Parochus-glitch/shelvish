@@ -13,7 +13,12 @@ const check = (name, ok, detail) => { console.log((ok ? 'PASS  ' : 'FAIL  ') + n
 // grounded, no auto-rotate/float, console scale, no neighbour clipping
 check('no auto-rotate anywhere in the shelf model', !/spin/.test(sm) && !/yaw \+= dt/.test(sm));
 check('bounding-box bottom rests on the floor (y=0)', /-box\.min\.y \* k/.test(sm));
-check('floor-anchored framing (wide consoles do not float)', /vis \* zoom \* \(viewing \? \.40 : \.44\)/.test(sm));
+check('floor-anchored framing with canvas margins (no clipping)', /vis \* zoom \* \(viewing \? \.32 : \.40\)/.test(sm) && /pd \/ 2/.test(sm) && /\.console-stage\{[^}]*left:-14%[^}]*overflow:visible/.test(css));
+check('viewer pose eases to input target, never snaps', /tYaw/.test(sm) && /1 - Math\.exp\(-dt \* 11\)/.test(sm) && !/ArrowLeft'\) yaw -=/.test(sm));
+check('grounded console renders on demand, not every frame', /no per-frame WebGL redraw/.test(sm) && /function needRender/.test(sm));
+check('console reflection like cases, no blob shadow', /console-reflect/.test(css) && /drawImage\(canvas/.test(sm) && /scaleY\(-1\)/.test(css));
+check('viewer chrome low, fades idle, wakes on input', /mv-chrome/.test(sm) && /chrome-off/.test(css) && /1700/.test(sm) && /ShelfModel\.wake/.test(app));
+check('meta/hint follow model presence', /shelfmodel-ready/.test(app) && /"View":"Add console"/.test(app));
 check('fit uses rotated projected width', /pw = mw \* Math\.abs\(Math\.cos\(yaw\)\) \+ md \* Math\.abs\(Math\.sin\(yaw\)\)/.test(sm));
 check('console object is console-sized, bottom level with cases', /\.console-object\{[^}]*width:calc\(var\(--bw\)\*1\.62\)[^}]*height:calc\(var\(--bh\)\*1\.24\)/.test(css));
 check('console keeps clear ground as you scroll right (and selected)', /s\.g\.kind==="model"\)x\+=d===0\?-bw\*\.38:sg\*bw\*\(\.74\+\.5\*\(ad-1\)\)/.test(app));
