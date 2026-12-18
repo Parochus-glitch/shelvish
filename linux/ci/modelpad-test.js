@@ -13,10 +13,10 @@ const check = (name, ok, detail) => { console.log((ok ? 'PASS  ' : 'FAIL  ') + n
 // grounded, no auto-rotate/float, console scale, no neighbour clipping
 check('no auto-rotate anywhere in the shelf model', !/spin/.test(sm) && !/yaw \+= dt/.test(sm));
 check('bounding-box bottom rests on the floor (y=0)', /-box\.min\.y \* k/.test(sm));
-check('floor-anchored framing with canvas margins (no clipping)', /vis \* zoom \* \(viewing \? \.32 : \.40\)/.test(sm) && /pd \/ 2/.test(sm) && /\.console-stage\{[^}]*left:-14%[^}]*overflow:visible/.test(css));
+check('floor-anchored framing with canvas margins (no clipping)', /vis \* zoom \* \(viewing \? \.27 : \.236\)/.test(sm) && /pd \/ 2/.test(sm) && /\.console-stage\{[^}]*left:-14%[^}]*bottom:-38%[^}]*overflow:visible/.test(css));
 check('viewer pose eases to input target, never snaps', /tYaw/.test(sm) && /1 - Math\.exp\(-dt \* 11\)/.test(sm) && !/ArrowLeft'\) yaw -=/.test(sm));
 check('grounded console renders on demand, not every frame', /no per-frame WebGL redraw/.test(sm) && /function needRender/.test(sm));
-check('console reflection like cases, no blob shadow', /console-reflect/.test(css) && /drawImage\(canvas/.test(sm) && /scaleY\(-1\)/.test(css));
+check('console reflection is the mirrored model in-scene, fading under the floor', /r\.scale\.y = -1/.test(sm) && /uReflectFade/.test(sm) && /gl_FragColor\.a \*= uReflectAlpha/.test(sm) && !/\.console-reflect|drawImage\(canvas/.test(sm + css));
 check('viewer chrome low, fades idle, wakes on input', /mv-chrome/.test(sm) && /chrome-off/.test(css) && /1700/.test(sm) && /ShelfModel\.wake/.test(app));
 check('meta/hint follow model presence', /shelfmodel-ready/.test(app) && /"View":"Add console"/.test(app));
 check('fit uses rotated projected width', /pw = mw \* Math\.abs\(Math\.cos\(yaw\)\) \+ md \* Math\.abs\(Math\.sin\(yaw\)\)/.test(sm));

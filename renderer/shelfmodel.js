@@ -7,7 +7,8 @@
 // No model yet: a filled console silhouette (never blank); Enter opens the picker (app.js).
 window.ShelfModel = (() => {
   const T = () => window.BS3D && window.BS3D.THREE;
-  let renderer, scene, camera, canvas, reflect, holder, raf = 0, lastT = 0;
+  let renderer, scene, camera, canvas, holder, reflectHolder = null, raf = 0, lastT = 0;
+  const reflectUniforms = { uReflectFade: { value: .3 }, uReflectAlpha: { value: .4 } };
   let url = null, loading = null, ready = false, failed = false, yaw = .5, pitch = .16, zoomFac = 1; // current pose
   let tYaw = yaw, tPitch = pitch, tZoom = 1, dirty = true, chromeT = 0, chromeHideT = 0; // target pose: input moves the target, frame() eases the model to it (never snaps)
   let host = null, viewing = false, drag = null, viewEl = null, onClose = null;
@@ -17,7 +18,6 @@ window.ShelfModel = (() => {
     if (renderer) return true;
     const THREE = T(); if (!THREE) return false;
     canvas = document.createElement('canvas'); canvas.className = 'shelf-model-gl';
-    reflect = document.createElement('canvas'); reflect.className = 'console-reflect'; reflect.setAttribute('aria-hidden', 'true');
     try { renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true }); }
     catch { return false; }
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -33,6 +33,48 @@ window.ShelfModel = (() => {
     canvas.addEventListener('wheel', e => { if (!viewing) return; e.preventDefault(); wakeChrome(); tZoom = Math.max(.55, Math.min(1.9, tZoom * (e.deltaY < 0 ? 1.12 : .89))); needRender(); }, { passive: false });
     if (window.ResizeObserver) new ResizeObserver(() => needRender()).observe(canvas);
     return true;
+  }
+  // The reflection is the console itself mirrored in the same scene (scale y=-1 about the
+  // floor plane y=0), not a snapshot: it stays aligned with the model's x, width, facing and
+  // perspective at every pose, like the cases' floor reflection. A shader fade takes it from
+  // full strength at the contact line to nothing a short way below, so it never ends in a
+  // rectangular crop. (The old mirrored snapshot showed the empty strip below the floor.)
+  function reflectMaterial(src, seen) {
+    if (seen.has(src)) return seen.get(src);
+    const m = src.clone(); seen.set(src, m);
+    m.transparent = true; m.depthWrite = false;
+    m.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, reflectUniforms);
+      sh.vertexShader = 'varying float vReflectY;\n' + sh.vertexShader.replace('#include <project_vertex>',
+        '#include <project_vertex>\n\tvReflectY = (modelMatrix * vec4(transformed, 1.0)).y;');
+      sh.fragmentShader = 'varying float vReflectY;\nuniform float uReflectFade;\nuniform float uReflectAlpha;\n' + sh.fragmentShader.replace('#include <opaque_fragment>',
+        '#include <opaque_fragment>\n\tgl_FragColor.a *= uReflectAlpha * pow(clamp(1.0 + vReflectY / max(uReflectFade, 0.001), 0.0, 1.0), 1.35);');
+    };
+    m.customProgramCacheKey = () => 'shelf-console-reflect';
+    return m;
+  }
+  function reflectionOf(h) {
+    if (h.userData.reflect) return h.userData.reflect;
+    const r = h.clone(true), seen = new Map();
+    r.scale.y = -1; // mirror about the floor the console stands on
+    r.traverse(n => {
+      if (n.isMesh) {
+        n.frustumCulled = false; n.renderOrder = 2;
+        n.material = Array.isArray(n.material) ? n.material.map(m => reflectMaterial(m, seen)) : reflectMaterial(n.material, seen);
+      } else if (n !== r) n.visible = n.visible && !n.isSprite && !n.isLine && !n.isPoints;
+    });
+    h.userData.reflect = r;
+    return r;
+  }
+  function setHolder(h) {
+    if (holder && holder !== h) scene.remove(holder);
+    if (reflectHolder && (!h || reflectHolder !== h.userData.reflect)) { scene.remove(reflectHolder); reflectHolder = null; }
+    holder = h || null;
+    if (holder) {
+      if (!holder.parent) scene.add(holder);
+      reflectHolder = reflectionOf(holder);
+      if (!reflectHolder.parent) scene.add(reflectHolder);
+    }
   }
   function needRender() { dirty = true; startLoop(); }
   function wakeChrome() {
@@ -63,6 +105,7 @@ window.ShelfModel = (() => {
     }
     if (!dirty && !moving && !drag) return; // a grounded console is still: no per-frame WebGL redraw competing with cover decode / the shelf slide
     if (holder) holder.rotation.y = yaw;
+    if (reflectHolder) reflectHolder.rotation.y = yaw; // the reflection turns with the console, same facing
     // Fit with real margins on every side: the old .94 fit + floor 6% from the stage foot put a wide
     // console's front/bottom corners outside the canvas, so an invisible rectangle clipped it.
     const mh = (holder && holder.userData.h) || .6, mw = (holder && holder.userData.w) || 1, md = (holder && holder.userData.d) || .6;
@@ -70,19 +113,19 @@ window.ShelfModel = (() => {
     const pw = mw * Math.abs(Math.cos(yaw)) + md * Math.abs(Math.sin(yaw)); // projected width at its facing
     const ph = mh * Math.cos(Math.min(1.1, Math.abs(pitch))) + md * Math.sin(Math.min(1.1, Math.abs(pitch))); // projected height, depth included
     const pd = mw * Math.abs(Math.sin(yaw)) + md * Math.abs(Math.cos(yaw)); // depth extent: its front corners are nearer the camera and project larger
-    const fit = Math.max(ph / (vis * (viewing ? .58 : .70)), pw / (vis * camera.aspect * (viewing ? .70 : .82))) + pd / 2; // +pd/2 cancels that perspective magnification
-    const zoom = Math.max(1.1, Math.min(6, fit / (viewing ? zoomFac : 1)));
-    // Floor line 10% (shelf) / 18% (viewer) above the stage foot: room for the front-bottom edge in
-    // perspective and for the reflection below it, so nothing touches the canvas bounds.
-    const cy = vis * zoom * (viewing ? .32 : .40);
+    const fit = Math.max(ph / (vis * (viewing ? .54 : .70)), pw / (vis * camera.aspect * (viewing ? .70 : .82))) + pd / 2; // +pd/2 cancels that perspective magnification
+    // The shelf stage reaches further below the console than above it (style.css .console-stage
+    // bottom:-38%) so the reflection has room to fade out inside the canvas. That taller canvas
+    // would shrink and drop the console, so the shelf zoom grows by the same ratio (1.54/1.26)
+    // and the floor line moves up the canvas by it: console size and shelf position unchanged,
+    // reflection room gained below.
+    const zoom = Math.max(1.1, Math.min(7.5, fit / (viewing ? zoomFac : 1) * (viewing ? 1 : 1.222)));
+    const cy = vis * zoom * (viewing ? .27 : .236); // floor line ~74% (shelf) / 77% (viewer) down the canvas
     camera.position.set(0, cy + Math.sin(pitch) * zoom, Math.cos(pitch) * zoom);
     camera.lookAt(0, cy, 0);
+    reflectUniforms.uReflectFade.value = Math.max(.16, Math.min(.34, mh * .9)); // fade length under the floor, world units
+    reflectUniforms.uReflectAlpha.value = viewing ? .34 : .42; // comparable to the selected case's reflection
     renderer.render(scene, camera);
-    if (reflect && reflect.isConnected && ready) { // the console's own reflection: a mirrored snapshot under the floor line, faded by CSS
-      const rw = Math.max(2, Math.round(canvas.width / 2)), rh = Math.max(2, Math.round(canvas.height / 2));
-      if (reflect.width !== rw || reflect.height !== rh) { reflect.width = rw; reflect.height = rh; }
-      try { reflect.getContext('2d').drawImage(canvas, 0, 0, rw, rh); } catch {}
-    }
     dirty = false;
     if (viewing && (moving || drag)) raf = requestAnimationFrame(frame);
   }
@@ -91,8 +134,8 @@ window.ShelfModel = (() => {
   async function load(u) {
     if (!u || u === url && (ready || loading)) return ready;
     url = u; ready = false; failed = false;
-    if (holder) { scene.remove(holder); holder = null; }
-    if (cache.has(u)) { holder = cache.get(u); scene.add(holder); ready = true; mark(); return true; }
+    setHolder(null);
+    if (cache.has(u)) { setHolder(cache.get(u)); ready = true; mark(); return true; }
     if (!ensure()) { failed = true; mark(); return false; }
     const mine = u;
     loading = (async () => {
@@ -107,7 +150,7 @@ window.ShelfModel = (() => {
         cache.set(mine, h);
         if (cache.size > 4) { const old = [...cache.keys()].find(x => x !== mine); if (old) cache.delete(old); }
         if (url !== mine) return false;
-        holder = h; scene.add(holder); ready = true; mark(); return true;
+        setHolder(h); ready = true; mark(); return true;
       } catch (e) { if (url === mine) { failed = true; mark(); } return false; }
       finally { if (loading && url === mine) loading = null; }
     })();
@@ -122,7 +165,7 @@ window.ShelfModel = (() => {
   // put the canvas on the shelf stage (stageEl) and load url; false when there's no model/WebGL
   function attach(stageEl, u) {
     if (!stageEl || !u || !ensure()) return false;
-    host = stageEl; if (reflect && stageEl) stageEl.appendChild(reflect); if (!viewing) { yaw = tYaw = .5; pitch = tPitch = .16; zoomFac = tZoom = 1; } // back to its grounded shelf facing
+    host = stageEl; if (!viewing) { yaw = tYaw = .5; pitch = tPitch = .16; zoomFac = tZoom = 1; } // back to its grounded shelf facing
     if (canvas.parentElement !== stageEl && !viewing) stageEl.appendChild(canvas);
     needRender(); load(u); mark();
     return true;
@@ -146,7 +189,7 @@ window.ShelfModel = (() => {
     (actions || []).forEach(a => { const b = document.createElement('button'); b.type = 'button'; b.className = 'mv-btn'; b.textContent = a.label; b.addEventListener('click', a.fn); act.appendChild(b); });
     viewEl.querySelector('.mv-title').textContent = title || '';
     viewEl.querySelector('.mv-credit').textContent = credit ? [credit.name, credit.author && 'by ' + credit.author, credit.licence, credit.source && 'via ' + credit.source].filter(Boolean).join(' · ') : '';
-    const mvStage=viewEl.querySelector('.mv-stage');mvStage.appendChild(canvas);if(reflect)mvStage.appendChild(reflect);
+    viewEl.querySelector('.mv-stage').appendChild(canvas);
     viewEl.classList.add('on'); viewEl.setAttribute('aria-hidden', 'false');
     wakeChrome(); needRender(); load(u); mark();
     return true;
@@ -155,7 +198,7 @@ window.ShelfModel = (() => {
     if (!viewing) return;
     viewing = false; drag = null; yaw = tYaw = .5; pitch = tPitch = .16; zoomFac = tZoom = 1; clearTimeout(chromeT); // grounded again on the shelf
     if (viewEl) { viewEl.classList.remove('on'); viewEl.setAttribute('aria-hidden', 'true'); }
-    if (host) { host.appendChild(canvas); if (reflect) host.appendChild(reflect); } else if (canvas) { canvas.remove(); if (reflect) reflect.remove(); }
+    if (host) host.appendChild(canvas); else if (canvas) canvas.remove();
     needRender(); mark();
     const cb = onClose; onClose = null; if (cb) cb();
   }
