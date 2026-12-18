@@ -1,5 +1,5 @@
 // (Shelvish) main/modeldl.js: Sketchfab search rows (licence/author kept), the archive reader, glTF
-// embedding (buffers/textures become data: URIs), and download -> install with a pretend Sketchfab.
+// packing into one binary .glb, and download -> install with a pretend Sketchfab.
 // Run: node linux/ci/modeldl-test.js
 'use strict';
 const path = require('path'), zlib = require('zlib');
@@ -42,9 +42,14 @@ const archive = zipOf([
   const entries = M.unzipEntries(archive);
   check('archive entries read (stored + deflated)', entries.get('scene.bin').length === 4 && entries.has('textures/skin.png'));
   check('path-escaping entries are skipped', !entries.has('../evil.txt'));
-  const embedded = M.embedGltf(entries), doc = JSON.parse(embedded.data.toString('utf8'));
-  check('glTF buffers/textures embedded as data URIs', embedded.ext === 'gltf' && /^data:application\/octet-stream;base64,/.test(doc.buffers[0].uri) && /^data:image\/png;base64,/.test(doc.images[0].uri));
-  const glb = M.embedGltf(new Map([['model.glb', Buffer.from('glTFxxxx')]]));
+  const embedded = M.embedGltf(entries);
+  const jl = embedded.data.readUInt32LE(12), doc = JSON.parse(embedded.data.toString('utf8', 20, 20 + jl));
+  check('glTF archive packs into one binary .glb', embedded.ext === 'glb' && embedded.data.toString('latin1', 0, 4) === 'glTF' && embedded.data.readUInt32LE(8) === embedded.data.length);
+  check('glb JSON: one buffer, image in a bufferView, no external uris', doc.buffers.length === 1 && doc.images[0].bufferView != null && !doc.images[0].uri && doc.images[0].mimeType === 'image/png', JSON.stringify(doc));
+  let missing = ''; try { M.embedGltf(new Map([['scene.gltf', Buffer.from(JSON.stringify(gltfDoc))]])); } catch (e) { missing = e.message; }
+  check('a glTF missing its parts is refused in words', /missing a part/.test(missing), missing);
+  const rawGlb = Buffer.alloc(20); rawGlb.write('glTF', 0, 'latin1'); rawGlb.writeUInt32LE(2, 4); rawGlb.writeUInt32LE(20, 8);
+  const glb = M.embedGltf(new Map([['model.glb', rawGlb]]));
   check('a .glb in the archive passes through', glb.ext === 'glb' && glb.data.toString().startsWith('glTF'));
   let threw = ''; try { M.embedGltf(new Map([['readme.txt', Buffer.from('x')]])); } catch (e) { threw = e.message; }
   check('an archive with no model is refused in words', /no \.glb or \.gltf/.test(threw), threw);
@@ -69,7 +74,7 @@ const archive = zipOf([
   let installed = null; const stages = [];
   const r = await M.download('snes', s.list[0], async (sysId, ext, data, credit) => { installed = { sysId, ext, data, credit }; return 'console.' + ext; },
     p => stages.push(p.stage));
-  check('download installs a self-contained gltf with credit', r.ok && installed.ext === 'gltf' && installed.credit.author === 'Bo' && installed.credit.source === 'Sketchfab');
+  check('download installs a binary .glb with credit', r.ok && installed.ext === 'glb' && installed.data.toString('latin1', 0, 4) === 'glTF' && installed.credit.author === 'Bo' && installed.credit.source === 'Sketchfab');
   check('progress stages reported', stages.includes('downloading') && stages[stages.length - 1] === 'done', stages.join(','));
   check('token sent only to the Sketchfab download call', seen.filter(([, a]) => a).every(([u, a]) => u.startsWith('https://api.sketchfab.com/') && a === 'Token sekrit-token'), JSON.stringify(seen));
 })().then(() => { console.log(fails ? `\n${fails} check(s) failed` : '\nAll checks passed'); process.exit(fails ? 1 : 0); },

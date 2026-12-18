@@ -2256,8 +2256,20 @@ handle('reading:import', async ({ root }) => {
 });
 handle('reading:importStop', () => { if (readingCopy) readingCopy.stop = true; return true; });
 handle('library:open', ({ kind }) => { const d = library.folder(kind); fs.mkdirSync(d, { recursive: true }); return shell.openPath(d); });
+// (Shelvish) models install as .glb, the format that loads everywhere; a .gltf picked or downloaded
+// earlier (which never showed) is packed into console.glb in place, once, keeping console.json/credit.
+function healGltfModels(ids) {
+  for (const id of ids) { const t = themes.list([id])[id]; for (const k of ['model', 'controller', 'media']) {
+    const p = t && t[k]; if (!p || !/\.gltf$/i.test(p)) continue;
+    try { const glb = modeldl.modelFileToGlb(p); const dest = p.replace(/\.gltf$/i, '.glb');
+      fs.writeFileSync(dest + '.tmp', glb); fs.renameSync(dest + '.tmp', dest); fs.unlinkSync(p);
+      log('3D model packed as .glb:', id, k, Math.round(glb.length / 1024) + ' KB');
+    } catch (e) { log('3D model .gltf could not be packed:', id, k, e && e.message); }
+  } }
+}
 handle('themes:list', () => {
   const ids = [...CONSOLES.map(c => c.id), 'pc', 'media'];
+  healGltfModels(ids);
   const raw = themes.list(ids);
   const out = {};
   // theme files keep the same name when replaced, so the URL carries the file's mtime: a new file is a new URL (serveFile ignores the query)
@@ -2292,7 +2304,19 @@ handle('models:saveOptimized', ({ systemId, kind, bytes }) => {
   log('3D model optimized:', systemId, kind, Math.round(st.size / 1048576) + ' MB ->', Math.round(b.length / 1048576) + ' MB');
   return true;
 });
-handle('themes:set', ({ systemId, kind, file }) => { if (['model', 'controller', 'media'].includes(kind)) dropOptimized(systemId, kind); themes.set(systemId, kind, file); return true; });
+handle('themes:set', ({ systemId, kind, file }) => {
+  if (['model', 'controller', 'media'].includes(kind)) {
+    dropOptimized(systemId, kind);
+    // a picked .gltf (parts beside it) or .glb: packed/checked into one .glb, or refused in words —
+    // a bare .gltf installed as-is never showed on the shelf
+    const glb = modeldl.modelFileToGlb(String(file || ''));
+    const dir = path.join(app.getPath('userData'), 'model-download'); fs.mkdirSync(dir, { recursive: true });
+    const tmp = path.join(dir, `picked-${process.pid}.glb`);
+    try { fs.writeFileSync(tmp, glb); themes.set(systemId, kind, tmp); } finally { try { fs.unlinkSync(tmp); } catch {} }
+    return true;
+  }
+  themes.set(systemId, kind, file); return true;
+});
 handle('themes:fit', ({ systemId, patch }) => themes.saveFit(systemId, patch));
 handle('themes:remove', ({ systemId, kind }) => { if (['model', 'controller', 'media'].includes(kind)) dropOptimized(systemId, kind); themes.remove(systemId, kind); return true; });
 // Customize → Logo → Find a logo (main/logofind.js: a hand-picked list of official logos on Wikimedia Commons, no account). The

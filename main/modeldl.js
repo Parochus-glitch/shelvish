@@ -3,8 +3,8 @@
 // user, and must show each model's licence + author). So: browse/search/thumbnails/licences in-app
 // with no account; downloading uses the token from Settings -> Accounts & services -> Sketchfab,
 // sent only to api.sketchfab.com and never logged. The archive (glTF + .bin + textures) is folded
-// into one self-contained .gltf (buffers/images as data: URIs) so it installs exactly like a picked
-// console.glb/console.gltf and the bsfile:// loader needs no relative files.
+// into one binary .glb — the format the old app proved loads everywhere (shelf, viewer, museum,
+// insert); a self-contained .gltf installed instead simply never showed up for Larry.
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
@@ -95,30 +95,78 @@ function unzipEntries(buf) {
 }
 
 const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', ktx2: 'image/ktx2', bin: 'application/octet-stream' };
-// fold a glTF + its external buffers/images into one self-contained .gltf document (data: URIs)
+// Pack a glTF document + its external buffers/images into one binary .glb (single BIN chunk).
+// resolve(uri) -> Buffer | null for external parts; data: URIs are decoded here.
+function docToGlb(doc, resolve) {
+  if (!doc || typeof doc !== 'object' || !doc.asset) throw new ModelError('zip', 'That model file is damaged');
+  const parts = []; let binLen = 0;
+  const push = data => { const off = binLen; parts.push(data); binLen += data.length; const pad = (4 - (binLen % 4)) % 4; if (pad) { parts.push(Buffer.alloc(pad)); binLen += pad; } return off; };
+  const uriData = uri => {
+    const u = String(uri || '');
+    const m = /^data:([^;,]*)(;base64)?,([\s\S]*)$/.exec(u);
+    if (m) return m[2] ? Buffer.from(m[3], 'base64') : Buffer.from(decodeURIComponent(m[3]), 'utf8');
+    const data = resolve && resolve(u);
+    if (!data) throw new ModelError('zip', 'That model is missing a part (' + path.posix.basename(u.replace(/\\/g, '/')) + ') — a .glb has everything in one file');
+    return data;
+  };
+  // original buffers first, in order, so bufferViews only need their offset shifted
+  const bufOff = (Array.isArray(doc.buffers) ? doc.buffers : []).map(b => {
+    if (!b || !b.uri) return 0; // already the GLB binary chunk (re-packing a .glb's JSON): nothing to add
+    let data = uriData(b.uri);
+    if (+b.byteLength && data.length > +b.byteLength) data = data.subarray(0, +b.byteLength);
+    return push(Buffer.from(data));
+  });
+  (Array.isArray(doc.bufferViews) ? doc.bufferViews : []).forEach(v => {
+    if (!v) return; const src = v.buffer || 0; v.byteOffset = (v.byteOffset || 0) + (bufOff[src] || 0); v.buffer = 0;
+  });
+  doc.bufferViews = Array.isArray(doc.bufferViews) ? doc.bufferViews : [];
+  (Array.isArray(doc.images) ? doc.images : []).forEach(im => {
+    if (!im || !im.uri) return;
+    const data = uriData(im.uri);
+    const ext = path.posix.extname(String(im.uri).split(/[?#]/)[0]).slice(1).toLowerCase();
+    im.mimeType = im.mimeType || MIME[ext] || 'image/png';
+    im.bufferView = doc.bufferViews.push({ buffer: 0, byteOffset: push(Buffer.from(data)), byteLength: data.length }) - 1;
+    delete im.uri;
+  });
+  doc.buffers = [{ byteLength: binLen }];
+  const json = Buffer.from(JSON.stringify(doc), 'utf8');
+  const jsonPad = (4 - (json.length % 4)) % 4;
+  const total = 12 + 8 + json.length + jsonPad + (binLen ? 8 + binLen : 0);
+  const head = Buffer.alloc(12 + 8); head.write('glTF', 0, 'latin1'); head.writeUInt32LE(2, 4); head.writeUInt32LE(total, 8);
+  head.writeUInt32LE(json.length + jsonPad, 12); head.write('JSON', 16, 'latin1');
+  const out = [head, json, Buffer.alloc(jsonPad, 0x20)];
+  if (binLen) { const bh = Buffer.alloc(8); bh.writeUInt32LE(binLen, 0); bh.write('BIN\0', 4, 'latin1'); out.push(bh, ...parts); }
+  return Buffer.concat(out, total);
+}
+// a downloaded archive -> the .glb to install (a .glb inside passes through, checked)
 function embedGltf(entries) {
   const names = [...entries.keys()];
   const glb = names.filter(n => /\.glb$/i.test(n)).sort((a, b) => entries.get(b).length - entries.get(a).length)[0];
-  if (glb) return { ext: 'glb', data: entries.get(glb) };
+  if (glb) { const data = entries.get(glb); if (data.length < 20 || data.toString('latin1', 0, 4) !== 'glTF') throw new ModelError('zip', 'That model file is damaged'); return { ext: 'glb', data }; }
   const gltfName = names.filter(n => /\.gltf$/i.test(n)).sort((a, b) => entries.get(b).length - entries.get(a).length)[0];
   if (!gltfName) throw new ModelError('zip', 'That archive held no .glb or .gltf model');
   let doc; try { doc = JSON.parse(entries.get(gltfName).toString('utf8')); } catch { throw new ModelError('zip', 'That model file is damaged'); }
   const dir = path.posix.dirname(gltfName);
-  const find = uri => {
+  const resolve = uri => {
     const clean = decodeURIComponent(String(uri)).replace(/\\/g, '/');
     const joined = path.posix.normalize(path.posix.join(dir === '.' ? '' : dir, clean));
-    return entries.get(joined) || entries.get(clean) || entries.get(names.find(n => n.toLowerCase() === joined.toLowerCase()) || '');
+    return entries.get(joined) || entries.get(clean) || entries.get(names.find(n => n.toLowerCase() === joined.toLowerCase()) || '') || null;
   };
-  const embed = (list, fallbackMime) => (Array.isArray(list) ? list : []).forEach(item => {
-    if (!item || !item.uri || /^data:/i.test(item.uri)) return;
-    const data = find(item.uri);
-    if (!data) throw new ModelError('zip', 'That model archive is missing a part (' + path.posix.basename(String(item.uri)) + ')');
-    const ext = path.posix.extname(String(item.uri)).slice(1).toLowerCase();
-    item.uri = `data:${item.mimeType || MIME[ext] || fallbackMime};base64,` + data.toString('base64');
-  });
-  embed(doc.buffers, 'application/octet-stream');
-  embed(doc.images, 'image/png');
-  return { ext: 'gltf', data: Buffer.from(JSON.stringify(doc), 'utf8') };
+  return { ext: 'glb', data: docToGlb(doc, resolve) };
+}
+// a .gltf file the user picked (its .bin/textures beside it) -> one .glb; a .glb passes through checked
+function modelFileToGlb(file) {
+  const data = fs.readFileSync(file);
+  if (/\.glb$/i.test(file)) { if (data.length < 20 || data.toString('latin1', 0, 4) !== 'glTF') throw new ModelError('zip', 'That .glb file is damaged'); return data; }
+  let doc; try { doc = JSON.parse(data.toString('utf8')); } catch { throw new ModelError('zip', 'That .gltf file is damaged'); }
+  const dir = path.dirname(path.resolve(file));
+  const resolve = uri => {
+    const clean = decodeURIComponent(String(uri)).replace(/\\/g, '/');
+    const p = path.resolve(dir, clean);
+    if (!p.toLowerCase().startsWith(dir.toLowerCase() + path.sep)) return null; // parts live beside the model, nowhere else
+    try { return fs.readFileSync(p); } catch { return null; }
+  };
+  return docToGlb(doc, resolve);
 }
 
 // download one model and install it as sysId's console model. install(sysId, tmpFile, credit) does the
@@ -156,4 +204,4 @@ async function download(sysId, item, install, onProgress) {
   return { ok: true, sysId, file: path.basename(String(dest || ('console.' + ext))), credit };
 }
 
-module.exports = { init, search, download, parseResult, isHardwareModel, unzipEntries, embedGltf, QUERY, ModelError };
+module.exports = { init, search, download, parseResult, isHardwareModel, unzipEntries, embedGltf, docToGlb, modelFileToGlb, QUERY, ModelError };
