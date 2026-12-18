@@ -491,7 +491,7 @@ const paperOf=os=>window.Inspect3D?Inspect3D.paperOf({sys:os.id,caseColor:os.cas
 // drift past WIN+4 are taken down again, so a 500-game shelf costs the same as a 30-game one.
 const WIN=()=>(fxOn?11:9)+2; // (hitch pass) fx 13->11: at 1080p about 8 cases a side are on screen, so 11 still keeps 3 invisible cases of buffer a side; 4 fewer mounted cases (layers, decodes) than 13, nothing visible changes
 function build(){
-  track.innerHTML="";slots=[];coverQ=[];artQ.length=0;artAttachQ=[]; /* queued cover swaps belong to the old shelf's cases (detached now): dropped, as coverQ is; a swap already decoding finishes and finds nothing queued */
+  track.innerHTML="";slots=[];coverQ=[];artQ.length=0;artAttachQ=[];prefetchQ.length=0; /* stale prefetch belonged to the old shelf: it used to decode ahead of the new shelf's covers */ /* queued cover swaps belong to the old shelf's cases (detached now): dropped, as coverQ is; a swap already decoding finishes and finds nothing queued */
   shelves.forEach(sh=>sh.items.forEach(g=>{if(g.kind==="random"&&(g.revealed||g.pick)){g.revealed=false;g.pick=null;clearTimeout(g.revealT)}}));
   const has=shelves.length>0;$("empty").hidden=has;$("info").hidden=!has;$("hints").hidden=!has;
   if(!has){renderTabs();return}
@@ -727,7 +727,7 @@ function prefetchCovers(dir){
   for(let k=from;k<=to;k++){const s=slots[sel+k],g=s&&s.g;if(!g||!g.art||!g.art.front)continue;
     const u=coverThumb(g);if(coverReady.has(u)||prefetchSeen.has(u))continue;
     prefetchSeen.add(u);if(prefetchSeen.size>600)prefetchSeen.delete(prefetchSeen.values().next().value);
-    prefetchQ.push({u,d:Math.abs(k)})}prefetchQ.sort((a,b)=>a.d-b.d);
+    prefetchQ.push({u,d:Math.abs(k)})}prefetchQ.sort((a,b)=>a.d-b.d);if(prefetchQ.length>64)prefetchQ.length=64;
   prefetchNext();
 }
 function prefetchNext(){
@@ -3929,7 +3929,9 @@ async function optimizeModels(){
 async function preloadModels(){
   await optimizeModels();
   if(!(window.Museum&&Museum.preloadModel))return;
-  for(const sh of allShelves.filter(x=>x.kind==="console"||x.kind==="steam")){const t=themes[sh.id]||{},url=t.model||BUILTIN_MODEL[sh.id];if(!url)continue;while(!idleNow())await wait(1500);try{const ms=await Museum.preloadModel(url,modelOpts(sh.id));if(ms)api.log&&api.log(`museum: ${sh.id} console model ready ahead of time (${ms} ms)`)}catch{}await wait(400)}
+  // only the shelf you're on: preloading every console's model kept them all in memory (geometry + textures)
+  // for the whole session, and the app got slower the longer it ran. Other consoles load when the museum opens.
+  const sh=cur();if(!sh||(sh.kind!=="console"&&sh.kind!=="steam"))return;const t=themes[sh.id]||{},url=t.model||BUILTIN_MODEL[sh.id];if(!url)return;while(!idleNow())await wait(1500);try{const ms=await Museum.preloadModel(url,modelOpts(sh.id));if(ms)api.log&&api.log(`museum: ${sh.id} console model ready ahead of time (${ms} ms)`)}catch{}
 }
 addEventListener("pointermove",()=>{if(attract)wake()},{capture:true,passive:true});
 // (beta.7) in Details the bar shows only what Details does (Play, Inspect, moving along, Back), not the shelf's whole list
