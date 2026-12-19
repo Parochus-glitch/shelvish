@@ -300,13 +300,21 @@ async function storeGames(pc = {}) {
 // the biggest .exe that isn't a helper (crash reporters, installers, redistributables, uninstallers, updaters), two
 // folders deep at most: recomps ship as one program beside its DLLs, some in a bin\ folder
 const HELPER = /^(unins.*|uninstall.*|setup.*|install.*|vc_?redist.*|dxsetup.*|dotnet.*|crash.*|.*crashhandler.*|.*updater.*|update\.exe|unitycrashhandler.*|ue4prereq.*|easyanticheat.*|.*_launcher_setup.*|7z.*|cmd\.exe|notification_helper.*)$/i;
+// (Shelvish, Linux) a native Linux port is an extensionless executable, an .AppImage or a shell script,
+// not a .exe — Ports detection must accept those there (a .exe still counts: Wine/Proton launches it)
+const isProgram = p => { const n = path.basename(String(p || ''));
+  if (/\.exe$/i.test(n)) return true;
+  if (process.platform !== 'linux') return false;
+  if (/\.(appimage|sh)$/i.test(n)) return true;
+  if (/\.[a-z0-9]{1,5}$/i.test(n)) return false;
+  try { return !!(fs.statSync(p).mode & 0o111); } catch { return false; } };
 function mainExe(dir, depth = 2) {
   let best = null, size = -1;
   const walk = (d, left) => {
     let ents = []; try { ents = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
     for (const e of ents) {
       const p = path.join(d, e.name);
-      if (e.isFile() && /\.exe$/i.test(e.name) && !HELPER.test(e.name)) { let s = 0; try { s = fs.statSync(p).size; } catch { continue; } if (s > size) { best = p; size = s; } }
+      if (e.isFile() && isProgram(p) && !HELPER.test(e.name)) { let s = 0; try { s = fs.statSync(p).size; } catch { continue; } if (s > size) { best = p; size = s; } }
       else if (e.isDirectory() && left > 0 && !/^(_?redist|_commonredist|directx|vcredist|support|tools?|mods?|saves?|config|logs?|.*_original|backups?)$/i.test(e.name)) walk(p, left - 1); // (_Redist: installers; bin_original: a modded game's untouched copy)
     }
   };
@@ -316,9 +324,14 @@ function mainExe(dir, depth = 2) {
 // ---------- Quiver Launcher ----------
 // A Quiver folder is one holding apps.json (Quiver 3) or installs.json (Quiver 4). Where it usually is, then the folder
 // chosen in Settings (a portable copy can be anywhere)
+// (Shelvish, Linux) Tauri apps keep state under XDG config/data, not %APPDATA%
+const xdgDirs = () => { const H = process.env.HOME || '';
+  return [process.env.XDG_CONFIG_HOME || (H && path.join(H, '.config')), process.env.XDG_DATA_HOME || (H && path.join(H, '.local', 'share'))].filter(Boolean); };
 function quiverStd() {
   const A = process.env.APPDATA || '', L = process.env.LOCALAPPDATA || '';
-  return [process.env.QUIVER_DATA || '', path.join(A, 'com.quiverlauncher.app'), path.join(L, 'com.quiverlauncher.app'), path.join(A, 'QuiverLauncher'), path.join(L, 'QuiverLauncher'), path.join(L, 'QuiverLauncher', 'current')].filter(Boolean);
+  const win = [path.join(A, 'com.quiverlauncher.app'), path.join(L, 'com.quiverlauncher.app'), path.join(A, 'QuiverLauncher'), path.join(L, 'QuiverLauncher'), path.join(L, 'QuiverLauncher', 'current')];
+  const linux = xdgDirs().flatMap(d => [path.join(d, 'com.quiverlauncher.app'), path.join(d, 'QuiverLauncher')]);
+  return [process.env.QUIVER_DATA || '', ...(process.platform === 'linux' ? [...linux, ...win] : win)].filter(Boolean); // win paths kept on Linux: a Windows copy on an external drive still reads
 }
 const isQuiver = d => isFile(path.join(d, 'apps.json')) || isFile(path.join(d, 'installs.json'));
 // (Shelvish) a portable Quiver 4 keeps its state in data\ beside the program: the chosen folder, its data\
@@ -334,6 +347,12 @@ function quiverRoots(chosen) { const r = []; if (chosen) { r.push(chosen); r.pus
 const FIND_SKIP = /^(node_modules|\$recycle\.bin|windows|appdata|system volume information|steamapps|\.git|cache|temp|program files( \(x86\))?|programdata|recovery)$/i;
 const FIND_FIRST = /quiver|recomp|launcher|games?|apps|portable|emulat|ports?|decomp/i;
 function findStarts() {
+  if (process.platform === 'linux') { // (Shelvish) home folders + where external drives mount
+    const H = process.env.HOME || '';
+    const starts = ['Downloads', 'Desktop', 'Documents', 'Games'].map(d => H && path.join(H, d)).filter(s => s && isDir(s)).map(dir => ({ dir, depth: 4 }));
+    for (const r of ['/media', '/run/media', '/mnt']) if (isDir(r)) starts.push({ dir: r, depth: 3 });
+    return starts;
+  }
   const H = process.env.USERPROFILE || '', L = process.env.LOCALAPPDATA || '';
   const starts = [path.join(H, 'Downloads'), path.join(H, 'Desktop'), path.join(H, 'Documents'), path.join(H, 'OneDrive', 'Desktop'), path.join(H, 'OneDrive', 'Documents'), path.join(L, 'Programs')].filter(s => s && isDir(s)).map(dir => ({ dir, depth: 4 }));
   if (process.platform === 'win32') for (let c = 67; c <= 90; c++) { const r = String.fromCharCode(c) + ':\\'; if (isDir(r)) starts.push({ dir: r, depth: 3 }); }
@@ -362,7 +381,7 @@ function findLauncher(isIt, opts = {}) {
 }
 function quiverFind(opts) {
   return findLauncher((d, files) => {
-    if (!files.some(f => /^quiverlauncher(\.desktop)?\.exe$/i.test(f))) return '';
+    if (!files.some(f => /^quiverlauncher(\.desktop)?(\.exe)?$/i.test(f))) return '';
     for (const r of [path.join(d, 'data'), d]) for (const f of ['installs.json', 'apps.json']) if (isFile(path.join(r, f))) return path.join(r, f);
     return '';
   }, opts);
@@ -435,7 +454,7 @@ function quiver4(root, data) {
     let exe = typeof i.program === 'string' && i.program ? (path.isAbsolute(i.program) ? i.program : path.join(dir, i.program)) : '';
     if (!exe && Array.isArray(i.executables) && i.executables.length) { const e = String(i.executables[0]); exe = path.isAbsolute(e) ? e : path.join(dir, e); }
     if (!exe || !isFile(exe)) exe = dir && isDir(dir) ? mainExe(dir) : null;
-    if (!exe || !/\.exe$/i.test(exe)) continue;
+    if (!exe || !isProgram(exe)) continue;
     const it = byId.get(String(id)) || {}, ov = it.overrides || {}, ce = cat[String(id)] || {}; // (issue 16: the catalog's name, as Quiver shows it)
     const title = cleanPortTitle(ov.name || (it.custom && it.custom.name) || (it.local && it.local.name) || ce.name || it.slug || ce.slug || i.folder || path.basename(path.dirname(exe)));
     const orig = catOrig(ce); if (!orig.artTitle) orig.artTitle = title; out.push({ key: String(id), title, exe, icon: typeof ov.cover === 'string' && /^https:\/\//.test(ov.cover) ? ov.cover : catIcon(ce), coverUrl: catIcon(ce), tags: Array.isArray(ce.tags) ? ce.tags.map(String).slice(0, 20) : [], ...orig, shelf: /^(emulators|tools)$/i.test(grp[0] || '') ? '' : orig.shelf });
@@ -560,6 +579,7 @@ function quiverGames(chosen) {
 // catalog (cache\pc-catalog.json) names the original game (apps[].game) and console (apps[].origin) for the cover.
 function recompStd() {
   const A = process.env.APPDATA || '', L = process.env.LOCALAPPDATA || '';
+  if (process.platform === 'linux') return [...xdgDirs().map(d => path.join(d, 'com.recomplauncher.app')), path.join(A, 'com.recomplauncher.app'), path.join(L, 'com.recomplauncher.app')].filter(Boolean);
   return [path.join(A, 'com.recomplauncher.app'), path.join(L, 'com.recomplauncher.app')].filter(Boolean);
 }
 const isRecomp = d => { const j = readJson(path.join(d, 'library.json')); return !!(j && typeof j === 'object' && j.installed && typeof j.installed === 'object'); };
@@ -568,7 +588,7 @@ function recompRoots(chosen) { const r = []; if (chosen) { r.push(chosen); r.pus
 // library.json with an installed map in a recomp-named folder (or beside a recomp-named program)
 function recompFind(opts) {
   return findLauncher((d, files) => {
-    if (!/recomp/i.test(path.basename(d)) && !files.some(f => /recomp.*\.exe$/i.test(f))) return '';
+    if (!/recomp/i.test(path.basename(d)) && !files.some(f => /recomp.*(\.exe)?$/i.test(f))) return '';
     for (const r of [d, path.join(d, 'data')]) if (isRecomp(r)) return path.join(r, 'library.json');
     return '';
   }, opts);
@@ -589,7 +609,7 @@ function recompGames(chosen) {
       const dir = typeof i.path === 'string' ? i.path : '';
       let exe = typeof i.exe === 'string' && i.exe ? (path.isAbsolute(i.exe) ? i.exe : path.join(dir, i.exe)) : '';
       if ((!exe || !isFile(exe)) && dir && isDir(dir)) exe = mainExe(dir) || '';
-      if (!exe || !/\.exe$/i.test(exe) || !isFile(exe)) continue; // listed but its program isn't there: not downloaded (or moved)
+      if (!exe || !isProgram(exe) || !isFile(exe)) continue; // listed but its program isn't there: not downloaded (or moved)
       const a = cat.apps.get(String(id)) || {}, t = a.title ? cat.titles.get(String(a.title)) : null;
       const title = cleanPortTitle(i.name || a.name || id);
       const artTitle = String(a.game || (t && t.name) || i.game || '').trim() || title;
