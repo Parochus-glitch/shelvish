@@ -190,7 +190,9 @@ function build(){
     {t:"dyn",fn:linuxPcRows}, // (Linux) Wine / Proton and the Epic Games account
   ]},
   // (beta.4) Custom games: the Ports launchers (Quiver, RecompLauncher) and any program added by hand
-  {g:"Games",id:"custom",name:"Custom games",ic:"pc",lead:"Quiver Launcher and RecompLauncher games go on the Ports shelf. Programs you add yourself go on Custom, or on PC or a console's shelf if you choose their Platform.",rows:[{t:"dyn",fn:customRows}]},
+  // (Shelvish) desktop only: on Android a port installs as a normal app beside the others, and
+  // Settings → Games → Ports & custom APKs puts it on Custom — no Quiver folder to detect
+  ...(ANDROID?[]:[{g:"Games",id:"custom",name:"Custom games",ic:"pc",lead:"Quiver Launcher and RecompLauncher games go on the Ports shelf. Programs you add yourself go on Custom, or on PC or a console's shelf if you choose their Platform.",rows:[{t:"dyn",fn:customRows}]},]),
   {g:"Look & sound",id:"display",name:"Display",ic:"display",lead:"How the shelf looks from the couch.",rows:[
     // (1.78) no peek: the page stays put and takes on the theme's colour at once; the shelf behind switches once you stop on a
     // theme (stepping through them quickly used to fade the page out and in and cross-fade the shelf on every step)
