@@ -8,6 +8,21 @@
 //   sections: [{ h, items: [[headline, more]] }] }; newest first.
 window.BS_WHATSNEW = [
   {
+    version: '1.14.8.0', android: '1.14.8.0', date: '2026-12-18', title: "Console viewer opens clean",
+    highlights: [
+      "The console viewer opens clean \u2014 just the console and its reflection, no block of controls up front",
+      "Placement controls stay hidden until you call them up (gamepad Menu, keyboard H, or the Controls pill)"
+    ],
+    platforms: [
+      "All platforms: Windows portable, Linux AppImage and Android builds. Downloading console models uses the desktop app."
+    ],
+    sections: [
+      { h: "Changed", items: [
+        ["Controls hidden until called", "The console placement buttons (Set as shelf facing, Rotate 90\u00b0, Bigger/Smaller, Reset facing) no longer show as soon as you open a console model. Call them up with gamepad Menu, keyboard H or the small Controls pill, and dismiss them the same way \u2014 B or Esc dismisses the controls first, a second press closes the viewer. Shown controls fade after a few idle seconds, and turning or zooming never summons them. Direct shortcuts still work while they are hidden."]
+      ] }
+    ]
+  },
+  {
     version: '1.14.7.0', android: '1.14.7.0', date: '2026-12-18', title: "A simpler S icon",
     highlights: [
       "New app icon: a simple S monogram, less cartoony and readable at small sizes",
