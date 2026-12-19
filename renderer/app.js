@@ -506,7 +506,7 @@ function build(){
 // one (built on the press, its first slide-in flickered on the Thor while the panel was created, styled and drawn)
 function qsPrebuild(){if(qsPrebuild.done||!window.requestIdleCallback)return;qsPrebuild.done=true;
   requestIdleCallback(()=>{try{if(qsEl||qm.open)return;qsBuild();if(cfgInfo)qsRender();qsEl.getBoundingClientRect()}catch{}},{timeout:4000})}
-function attachSpine(slot,g){const su=thumb(g.art.spine,bh*OS);slot.querySelectorAll(".f-left").forEach(face=>{const sp=new Image();sp.className="spine-img";sp.alt="";sp.draggable=false;sp.decoding="async";sp.src=su;sp.onerror=()=>sp.remove();face.appendChild(sp)})}
+function attachSpine(slot,g){const su=thumb(g.art.spine,Math.min(bh*OS,512));slot.querySelectorAll(".f-left").forEach(face=>{const sp=new Image();sp.className="spine-img";sp.alt="";sp.draggable=false;sp.decoding="async";sp.src=su;sp.onerror=()=>sp.remove();face.appendChild(sp)})}
 function mount(s){
   const g=s.g,i=s.i,sh=st();const slot=document.createElement("div");slot.className="slot";
   if(g.kind==="model"){slot.classList.add("model-tile");
@@ -746,7 +746,7 @@ function ensureBack(onlyReal){
   const g=curGame(),img=new Image();img.alt="";img.draggable=false;img.decoding="async";img.onerror=()=>{img.onerror=null;img.src=Covers.back(stOf(g),g,infoRows(g).slice(0,5),g.info&&g.info.overview)};
   // (beta.9) a made-up back not ready yet: its JPEG is encoded in the worker and the picture goes in a moment later
   // (the flip never waits for it; prepBack usually made it while you were resting on the game)
-  if(g.art&&g.art.back)img.src=thumb(g.art.back,bh*OS); /* the back at the size it's drawn, like the front (Inspect still asks full-size) */
+  if(g.art&&g.art.back)img.src=thumb(g.art.back,Math.min(bh*OS,768)); /* the back at the size it's drawn, like the front (Inspect still asks full-size) */
   else if(!Covers.backAsync||Covers.hasBack(stOf(g),g))img.src=backUrl(g);
   else Covers.backAsync(stOf(g),g,infoRows(g).slice(0,5),g.info&&g.info.overview).then(u=>{if(u&&!img.src)img.src=u}).catch(()=>{img.src=backUrl(g)});
   s.back.appendChild(img);
@@ -3038,7 +3038,7 @@ function reveal(tile,tileG,pk,on){
   tile.el.querySelectorAll(".spine-title").forEach(t=>t.textContent=g.title);
   tile.el.querySelectorAll(".spine-band").forEach(b=>{b.style.background=style.spineBand.bg;b.style.color=style.spineBand.fg;b.textContent=style.spineBand.label});
   tile.el.querySelectorAll(".spine-img").forEach(x=>x.remove());
-  if(on&&g.art&&g.art.spine)tile.el.querySelectorAll(".f-left").forEach(face=>{const sp=new Image();sp.className="spine-img";sp.alt="";sp.draggable=false;sp.src=thumb(g.art.spine,bh*OS);sp.onerror=()=>sp.remove();face.appendChild(sp)});
+  if(on&&g.art&&g.art.spine)tile.el.querySelectorAll(".f-left").forEach(face=>{const sp=new Image();sp.className="spine-img";sp.alt="";sp.draggable=false;sp.src=thumb(g.art.spine,Math.min(bh*OS,512));sp.onerror=()=>sp.remove();face.appendChild(sp)});
   {tile.el.style.removeProperty("--edge-color");delete tile.el.dataset.edgeFor;tile.el.classList.remove("cardbox");if(on)paintEdge(tile.el,g,style)}
   tile.back.innerHTML="";tile.backDrawn=false;if(rawItem()===tileG)ensureBack(); // draw the back right away so a flip is never blank
   updateInfo();
@@ -3953,6 +3953,10 @@ async function preloadModels(){
   // only the shelf you're on: preloading every console's model kept them all in memory (geometry + textures)
   // for the whole session, and the app got slower the longer it ran. Other consoles load when the museum opens.
   const sh=cur();if(!sh||(sh.kind!=="console"&&sh.kind!=="steam"))return;const t=themes[sh.id]||{},url=t.model||BUILTIN_MODEL[sh.id];if(!url)return;while(!idleNow())await wait(1500);try{const ms=await Museum.preloadModel(url,modelOpts(sh.id));if(ms)api.log&&api.log(`museum: ${sh.id} console model ready ahead of time (${ms} ms)`)}catch{}
+  // the neighbouring shelves' console models too, one at a time while idle, into the bounded shelf
+  // cache (4, disposed on eviction): stepping to the next console used to parse its GLB and upload
+  // its textures on the spot, freezing the shelf. Not every console — that was the old leak.
+  if(window.ShelfModel&&ShelfModel.load){const i=shelves.indexOf(sh);for(const d of [1,-1]){const n=shelves[i+d];if(!n||(n.kind!=="console"&&n.kind!=="pc"))continue;const u=modelUrlFor(n.id);if(!u)continue;while(!idleNow())await wait(1500);if(cur()!==sh)return;try{await ShelfModel.load(u)}catch{}}}
 }
 addEventListener("pointermove",()=>{if(attract)wake()},{capture:true,passive:true});
 // (beta.7) in Details the bar shows only what Details does (Play, Inspect, moving along, Back), not the shelf's whole list
@@ -5279,7 +5283,7 @@ window.Shelf={
   // the cases in view swap their cover in place, nothing is rebuilt; cases not built yet pick it up when they are
   artUpdated:ids=>{const want=new Set((ids||[]).map(String));let n=0;for(const s of slots){if(!s.el||!s.g||!want.has(String(s.g.id)))continue;const g=s.g;
     // a spine that arrived after the case was made (Android's full box art, or one picked in Art Studio): onto its left side as mount() puts it
-    if(g.art&&g.art.spine){const su=thumb(g.art.spine,bh*OS),have=s.el.querySelectorAll(".spine-img");if(have.length)have.forEach(sp=>{if(sp.getAttribute("src")!==su)sp.src=su});
+    if(g.art&&g.art.spine){const su=thumb(g.art.spine,Math.min(bh*OS,512)),have=s.el.querySelectorAll(".spine-img");if(have.length)have.forEach(sp=>{if(sp.getAttribute("src")!==su)sp.src=su});
       else s.el.querySelectorAll(".f-left").forEach(face=>{const sp=new Image();sp.className="spine-img";sp.alt="";sp.draggable=false;sp.decoding="async";sp.src=su;sp.onerror=()=>sp.remove();face.appendChild(sp)})}
     if(!s.img||!(g.art&&g.art.front))continue;paintEdge(s.el,g,stOf(g));artSwapQueue(s);n++} /* decoded first, one swap per frame, never mid-slide (Android first; desktop's burst of swaps was the same hitch when a scan's covers landed) */
     // a case still waiting for its generated cover would otherwise paint that over the real picture a moment later
