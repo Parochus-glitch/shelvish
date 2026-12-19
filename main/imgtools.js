@@ -31,69 +31,50 @@ function findBinary() {
   return null;
 }
 
-let worker = null;
+// A small pool: one worker shrank covers one at a time (~180 ms each for a big scan), so a shelf of
+// seventeen covers took 3-5 s to appear. Four workers in parallel bring that under a second; each is
+// a tiny native process and idle ones cost nothing.
+const POOL = 4;
+let workers = [];
 let reqId = 1;
 const pending = new Map();
-let stdoutBuf = '';
 
 function startWorker() {
   const bin = findBinary();
   if (!bin) return null;
-  if (worker && !worker.killed) return worker;
-
+  workers = workers.filter(w => w.proc && !w.proc.killed);
+  if (workers.length >= POOL) return workers.reduce((a, b) => (a.busy <= b.busy ? a : b));
   try {
-    worker = spawn(bin, ['--worker'], {
-      windowsHide: true,
-      stdio: ['pipe', 'pipe', 'inherit'],
-    });
-
-    stdoutBuf = '';
-
-    worker.stdout.on('data', chunk => {
-      stdoutBuf += chunk.toString('utf8');
+    const proc = spawn(bin, ['--worker'], { windowsHide: true, stdio: ['pipe', 'pipe', 'inherit'] });
+    const w = { proc, busy: 0, buf: '' };
+    proc.stdout.on('data', chunk => {
+      w.buf += chunk.toString('utf8');
       let nl;
-      while ((nl = stdoutBuf.indexOf('\n')) >= 0) {
-        const line = stdoutBuf.slice(0, nl).trim();
-        stdoutBuf = stdoutBuf.slice(nl + 1);
+      while ((nl = w.buf.indexOf('\n')) >= 0) {
+        const line = w.buf.slice(0, nl).trim(); w.buf = w.buf.slice(nl + 1);
         if (!line) continue;
         try {
           const resp = JSON.parse(line);
           if (resp.id != null && pending.has(resp.id)) {
-            const { resolve, timer } = pending.get(resp.id);
-            clearTimeout(timer);
-            pending.delete(resp.id);
+            const { resolve, timer, owner } = pending.get(resp.id);
+            clearTimeout(timer); pending.delete(resp.id); if (owner) owner.busy = Math.max(0, owner.busy - 1);
             resolve(resp);
           }
         } catch {}
       }
     });
-
-    worker.on('error', () => {
-      stopWorker();
-    });
-
-    worker.on('exit', () => {
-      stopWorker();
-    });
-
-    return worker;
-  } catch {
-    worker = null;
-    return null;
-  }
+    const gone = () => { workers = workers.filter(x => x !== w); for (const [id, j] of pending) if (j.owner === w) { clearTimeout(j.timer); pending.delete(id); j.resolve({ ok: false, err: 'worker stopped' }); } };
+    proc.on('error', gone); proc.on('exit', gone);
+    workers.push(w);
+    return w;
+  } catch { return workers[0] || null; }
 }
 
 function stopWorker() {
-  if (worker) {
-    try { worker.kill(); } catch {}
-    worker = null;
-  }
-  for (const [, { reject, timer }] of pending) {
-    clearTimeout(timer);
-    reject(new Error('worker stopped'));
-  }
+  for (const w of workers) { try { w.proc.kill(); } catch {} }
+  workers = [];
+  for (const [, { reject, timer }] of pending) { clearTimeout(timer); reject(new Error('worker stopped')); }
   pending.clear();
-  stdoutBuf = '';
 }
 
 function sendJob(req, timeoutMs = 30000) {
@@ -106,15 +87,17 @@ function sendJob(req, timeoutMs = 30000) {
 
     const timer = setTimeout(() => {
       if (pending.has(id)) {
+        const j = pending.get(id); if (j.owner) j.owner.busy = Math.max(0, j.owner.busy - 1);
         pending.delete(id);
         resolve({ ok: false, err: 'timeout' });
       }
     }, timeoutMs);
 
-    pending.set(id, { resolve, reject, timer });
+    w.busy++;
+    pending.set(id, { resolve, reject, timer, owner: w });
 
     try {
-      w.stdin.write(JSON.stringify(req) + '\n');
+      w.proc.stdin.write(JSON.stringify(req) + '\n');
     } catch (e) {
       clearTimeout(timer);
       pending.delete(id);

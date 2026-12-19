@@ -18,7 +18,6 @@ const linux = require('./main/linux'); // (Linux / Steam Deck only)
 const steamdeck = require('./main/steamdeck'); // (beta.8) Steam Deck: where Shelvish runs, Add Shelvish to Steam
 const linuxpad = require('./main/linuxpad'); // (beta.9) Linux: hold Select + Start to close the game
 paths.setAppRoot(linux.isLinux ? linux.appRoot(app.isPackaged, __dirname) : app.isPackaged ? (process.env.PORTABLE_EXECUTABLE_DIR || path.dirname(process.execPath)) : __dirname);
-
 const config = require('./main/config');
 const windowmode = require('./main/windowmode'); // (a PC game's own window mode: Details → Window)
 const presence = require('./main/presence'); // (Discord Rich Presence while a game runs: Settings → Display)
@@ -274,29 +273,30 @@ const MIME = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg
 
 // Covers are asked for at the size they're shown (bsfile://…?t=<height>): big scans (Steam's are 1200×1800) are
 // scaled once, kept in data\thumbs and served from there, so the shelf never decodes or holds full-size images.
-const THUMB_EXT = /\.(jpe?g|png)$/i; // (not webp: nativeImage can't decode it, so it was retried on every request)
+const THUMB_EXT = /\.(jpe?g|png|webp)$/i; // webp too: the Rust shrinker decodes it now (served full-size before, seconds of renderer decode)
 let thumbQ = Promise.resolve(); const thumbTurn = () => { const p = thumbQ.then(() => new Promise(r => setTimeout(r, 4))); thumbQ = p; return p; };
 let thumbTmpN = 0, thumbHelperFails = 0; const thumbOriginal = new Set(), thumbBusy = new Map(); // covers already small enough (no decode next time); decodes in flight
+const thumbMem = new Map(); let thumbMemBytes = 0; // made thumbnails kept in memory (bounded): re-reading them from disk on every shelf visit was part of the seconds-long cover wait
+function thumbMemPut(key, buf) { if (!buf || buf.length > 4 * 1024 * 1024) return; const old = thumbMem.get(key); if (old) thumbMemBytes -= old.length; thumbMem.delete(key); thumbMem.set(key, buf); thumbMemBytes += buf.length; while (thumbMemBytes > 96 * 1024 * 1024 && thumbMem.size > 1) { const k = thumbMem.keys().next().value; thumbMemBytes -= thumbMem.get(k).length; thumbMem.delete(k); } }
 function thumbFor(file, stat, h) {
   const key = file + '|' + Math.floor(stat.mtimeMs) + '|' + stat.size + '|' + h;
+  if (thumbMem.has(key)) { const b = thumbMem.get(key); thumbMem.delete(key); thumbMem.set(key, b); return Promise.resolve(b); }
   if (thumbOriginal.has(key)) return Promise.resolve(null);
   if (thumbBusy.has(key)) return thumbBusy.get(key); // two cases asking for the same cover share one decode
   const p = (async () => {
     const dir = path.join(app.getPath('userData'), 'thumbs');
     const out = path.join(dir, crypto.createHash('sha1').update(file + '|' + Math.floor(stat.mtimeMs) + '|' + h).digest('hex').slice(0, 24) + '.jpg');
-    try { return await fs.promises.readFile(out); } catch {}
+    try { const b = await fs.promises.readFile(out); thumbMemPut(key, b); return b; } catch {}
     // the size check reads only the file header; the decode + scale happens off this thread where Windows can (shell thumbnailer)
     const sz = await spreads.sizeOfAsync(file); /* (beta.10: async, art on a NAS) */ if (sz && sz[1] <= h * 1.2) { if (thumbOriginal.size > 5000) thumbOriginal.clear(); thumbOriginal.add(key); return null; } // already about the right size: serve the original
-    let img = null;
-    if (process.platform === 'win32' && sz) { try { img = await nativeImage.createThumbnailFromPath(file, { width: Math.max(1, Math.round(sz[0] * h / sz[1])), height: h }); if (img && img.getSize().height < h * .9) img = null; /* a cached smaller shell thumbnail would look blurry */ } catch { img = null; } }
-    // (beta.10) no shell thumbnailer (Linux): scaled in a hidden image window of its own (img-tools 'shrink', its own queue,
-    // never behind a manual), off this thread; the decode here below is only what's left when that fails
-    let buf = null;
-    if (process.platform !== 'win32' && sz && sz[1] > 0) {
-      if (imgtools.isAvailable()) {
-        try { buf = await imgtools.shrink(file, Math.max(1, Math.round(sz[0] * h / sz[1]))); } catch {}
-      }
-      if (!buf && thumbHelperFails < 3) {
+    let img = null, buf = null;
+    // The Rust shrinker first, on every platform, in its worker pool: the Windows shell thumbnailer
+    // plus the synchronous nativeImage fallback below used to serialise a shelf of new covers into
+    // seconds (and freeze the app while it decoded on this thread).
+    if (sz && sz[1] > 0 && imgtools.isAvailable()) { try { buf = await imgtools.shrink(file, Math.max(1, Math.round(sz[0] * h / sz[1]))); } catch {} }
+    if (!buf && process.platform === 'win32' && sz) { try { img = await nativeImage.createThumbnailFromPath(file, { width: Math.max(1, Math.round(sz[0] * h / sz[1])), height: h }); if (img && img.getSize().height < h * .9) img = null; /* a cached smaller shell thumbnail would look blurry */ } catch { img = null; } }
+    if (!buf && process.platform !== 'win32' && sz && sz[1] > 0) {
+      if (thumbHelperFails < 3) {
         const r = await helperJob('img-tools.html', async () => { const b = await fs.promises.readFile(file); return { data: new Uint8Array(b.buffer, b.byteOffset, b.length), mode: 'shrink', w: Math.max(1, Math.round(sz[0] * h / sz[1])) }; }, 15000, false, 'thumbs');
         const m = !r.err && /^data:image\/jpeg;base64,(.+)$/.exec(String((r.pages || [])[0] || '')); if (m) buf = Buffer.from(m[1], 'base64'); else if (r.err && /timed out|gone|did not load/.test(r.err) && ++thumbHelperFails >= 3) log('thumbnails: the image window keeps failing (' + r.err + '), scaling them here from now on');
       }
@@ -305,6 +305,7 @@ function thumbFor(file, stat, h) {
     if (!img || img.isEmpty()) await thumbTurn(); // decoding here blocks the app: one at a time, with a breath in between (a burst of new art used to hold it up)
     if (!img || img.isEmpty()) { img = nativeImage.createFromPath(file); const s2 = img.isEmpty() ? null : img.getSize(); if (!s2 || s2.height <= h * 1.2) { if (thumbOriginal.size > 5000) thumbOriginal.clear(); thumbOriginal.add(key); return null; } /* undecodable: serve the original from now on */ img = img.resize({ height: h, quality: 'best' }); }
     buf = img.toJPEG(90); }
+    thumbMemPut(key, buf);
     const tmp = out + '.' + process.pid + '-' + (++thumbTmpN) + '.tmp'; // temp + rename: a crash mid-write left a cut-off thumbnail that was served from then on
     fs.promises.mkdir(dir, { recursive: true }).then(() => fs.promises.writeFile(tmp, buf)).then(() => fs.promises.rename(tmp, out)).catch(() => { fs.promises.unlink(tmp).catch(() => {}); });
     return buf;

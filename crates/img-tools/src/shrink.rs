@@ -10,6 +10,6 @@ pub fn shrink(img: &DynamicImage, target_width: u32) -> DynamicImage {
     img.resize_exact(
         target_width,
         target_height.max(1),
-        image::imageops::FilterType::Lanczos3,
+        image::imageops::FilterType::Triangle /* shelf thumbnails: Triangle is several times faster and indistinguishable at case size */,
     )
 }

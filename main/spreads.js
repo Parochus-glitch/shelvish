@@ -16,10 +16,19 @@ function jpegSize(h) {
   for (let o = 2; o + 9 < h.length;) { if (h[o] !== 0xFF) { o++; continue; } const m = h[o + 1]; if (m === 0xD8 || m === 0x01 || (m >= 0xD0 && m <= 0xD7)) { o += 2; continue; } const len = h.readUInt16BE(o + 2); if (m >= 0xC0 && m <= 0xCF && m !== 0xC4 && m !== 0xC8 && m !== 0xCC) return [h.readUInt16BE(o + 7), h.readUInt16BE(o + 5)]; o += 2 + len; }
   return null;
 }
+function webpSize(h) {
+  if (h.length < 30 || h.toString('latin1', 0, 4) !== 'RIFF' || h.toString('latin1', 8, 12) !== 'WEBP') return null;
+  const f = h.toString('latin1', 12, 16);
+  if (f === 'VP8X') return [1 + (h[24] | h[25] << 8 | h[26] << 16), 1 + (h[27] | h[28] << 8 | h[29] << 16)];
+  if (f === 'VP8L' && h[20] === 0x2f) { const b = h.readUInt32LE(21); return [1 + (b & 0x3fff), 1 + ((b >> 14) & 0x3fff)]; }
+  if (f === 'VP8 ' && h.length >= 30) return [h.readUInt16LE(26) & 0x3fff, h.readUInt16LE(28) & 0x3fff];
+  return null;
+}
 function sizeOf(file) {
   let fd; try {
     fd = fs.openSync(file, 'r'); const n = fs.readSync(fd, HEAD, 0, HEAD.length, 0); let h = HEAD.subarray(0, n);
     if (n >= 24 && h[0] === 0x89 && h.toString('latin1', 1, 4) === 'PNG') return [h.readUInt32BE(16), h.readUInt32BE(20)];
+    const wz = webpSize(h); if (wz) return wz;
     if (h[0] === 0xFF && h[1] === 0xD8) {
       const z = jpegSize(h); if (z || n < HEAD.length) return z;
       const b = Buffer.alloc(65536); h = b.subarray(0, fs.readSync(fd, b, 0, b.length, 0)); return jpegSize(h);
@@ -32,6 +41,7 @@ async function sizeOfAsync(file) {
   let fh; try {
     fh = await fs.promises.open(file, 'r'); const b = Buffer.alloc(4096), n = (await fh.read(b, 0, b.length, 0)).bytesRead; let h = b.subarray(0, n);
     if (n >= 24 && h[0] === 0x89 && h.toString('latin1', 1, 4) === 'PNG') return [h.readUInt32BE(16), h.readUInt32BE(20)];
+    const wz = webpSize(h); if (wz) return wz;
     if (h[0] === 0xFF && h[1] === 0xD8) {
       const z = jpegSize(h); if (z || n < b.length) return z;
       const b2 = Buffer.alloc(65536); h = b2.subarray(0, (await fh.read(b2, 0, b2.length, 0)).bytesRead); return jpegSize(h);

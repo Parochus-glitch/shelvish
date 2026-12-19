@@ -170,6 +170,7 @@ window.ShelfModel = (() => {
     camera.lookAt(0, cy, 0);
     reflectUniforms.uReflectFade.value = Math.max(.16, Math.min(.34, mh * .9)); // fade length under the floor, world units
     reflectUniforms.uReflectAlpha.value = viewing ? .34 : .42; // comparable to the selected case's reflection
+    if (holder && !holder.userData.compiled && renderer.compileAsync) { holder.userData.compiled = true; renderer.compileAsync(scene, camera).then(() => needRender()).catch(() => {}); }
     renderer.render(scene, camera);
     dirty = false;
     if (viewing && (moving || drag)) raf = requestAnimationFrame(frame);
@@ -185,7 +186,9 @@ window.ShelfModel = (() => {
     const mine = u;
     loading = (async () => {
       try {
+        await new Promise(r => setTimeout(r, 0)); // let the shelf slide/input land before the parse below holds this thread
         const gltf = await new window.BS3D.GLTFLoader().loadAsync(u);
+        await capTextures(gltf.scene);
         if (window.ConsoleFit) { try { await ConsoleFit.fixMaterials(gltf); const fa = ConsoleFit.analyze(gltf.scene, 'controller|gamepad|joystick|cable|memory.?card|wire'); ConsoleFit.show(gltf.scene, fa, {}, 'console'); } catch {} }
         const THREE = T(), m = gltf.scene;
         m.traverse(n => { if (n.isMesh) n.frustumCulled = false; });
@@ -205,6 +208,15 @@ window.ShelfModel = (() => {
       finally { if (loading && url === mine) loading = null; }
     })();
     return loading;
+  }
+  // Downloaded models bring 2K-4K textures; uploading them at full size on first draw froze the
+  // shelf. Cap at 1024 (the console is ~600px on screen) via an off-thread bitmap resize.
+  async function capTextures(root) {
+    const seen = new Set(), jobs = [];
+    root.traverse(n => { (Array.isArray(n.material) ? n.material : n.material ? [n.material] : []).forEach(m => { for (const k in m) { const t = m[k]; if (!t || !t.isTexture || seen.has(t)) continue; seen.add(t); const im = t.image; if (!im || !im.width || Math.max(im.width, im.height) <= 1024 || typeof createImageBitmap === 'undefined') continue;
+      const sc = 1024 / Math.max(im.width, im.height);
+      jobs.push(createImageBitmap(im, { resizeWidth: Math.max(1, Math.round(im.width * sc)), resizeHeight: Math.max(1, Math.round(im.height * sc)), resizeQuality: 'medium' }).then(bm => { t.image = bm; t.needsUpdate = true; }).catch(() => {})); } }); });
+    if (jobs.length) await Promise.all(jobs);
   }
   function mark() { // the silhouette shows until the console model is really standing there
     if (host) host.classList.toggle('model-on', ready);
