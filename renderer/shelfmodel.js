@@ -10,7 +10,7 @@ window.ShelfModel = (() => {
   let renderer, scene, camera, canvas, holder, reflectHolder = null, raf = 0, lastT = 0;
   const reflectUniforms = { uReflectFade: { value: .3 }, uReflectAlpha: { value: .4 } };
   let url = null, loading = null, ready = false, failed = false, yaw = .5, pitch = .16, zoomFac = 1; // current pose
-  let tYaw = yaw, tPitch = pitch, tZoom = 1, dirty = true, chromeT = 0, chromeHideT = 0; // target pose: input moves the target, frame() eases the model to it (never snaps)
+  let tYaw = yaw, tPitch = pitch, tZoom = 1, dirty = true, chromeT = 0, callT = 0, controls = false, btnFocus = 0; // controls hidden until called up (Menu/H or the subtle Controls pill) // target pose: input moves the target, frame() eases the model to it (never snaps)
   let host = null, viewing = false, drag = null, viewEl = null, onClose = null;
   // Per-system saved placement (console.json shelfYaw/shelfPitch/shelfScale/shelfLift): some downloaded
   // models face backwards/sideways by default. yaw/pitch are offsets from the grounded shelf pose.
@@ -43,10 +43,10 @@ window.ShelfModel = (() => {
     camera = new THREE.PerspectiveCamera(30, 1, .05, 50);
     const key = new THREE.DirectionalLight(0xffffff, 1.4); key.position.set(2.5, 4, 3); scene.add(key);
     const fill = new THREE.DirectionalLight(0x9fb4ff, .4); fill.position.set(-3, 1.5, 1); scene.add(fill);
-    canvas.addEventListener('pointerdown', e => { if (!viewing) return; wakeChrome(); drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
-    canvas.addEventListener('pointermove', e => { if (!viewing) return; wakeChrome(); if (!drag) return; tYaw += (e.clientX - drag.x) * .01; tPitch = Math.max(-.2, Math.min(1.2, tPitch + (e.clientY - drag.y) * .008)); drag = { x: e.clientX, y: e.clientY }; needRender(); });
+    canvas.addEventListener('pointerdown', e => { if (!viewing) return; activity(); drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener('pointermove', e => { if (!viewing) return; if (!drag) return; activity(); tYaw += (e.clientX - drag.x) * .01; tPitch = Math.max(-.2, Math.min(1.2, tPitch + (e.clientY - drag.y) * .008)); drag = { x: e.clientX, y: e.clientY }; needRender(); });
     canvas.addEventListener('pointerup', () => drag = null);
-    canvas.addEventListener('wheel', e => { if (!viewing) return; e.preventDefault(); wakeChrome(); tZoom = Math.max(.55, Math.min(1.9, tZoom * (e.deltaY < 0 ? 1.12 : .89))); needRender(); }, { passive: false });
+    canvas.addEventListener('wheel', e => { if (!viewing) return; e.preventDefault(); activity(); tZoom = Math.max(.55, Math.min(1.9, tZoom * (e.deltaY < 0 ? 1.12 : .89))); needRender(); }, { passive: false });
     if (window.ResizeObserver) new ResizeObserver(() => needRender()).observe(canvas);
     return true;
   }
@@ -96,11 +96,37 @@ window.ShelfModel = (() => {
     }
   }
   function needRender() { dirty = true; startLoop(); }
-  function wakeChrome() {
-    if (!viewEl || !viewing) return;
-    viewEl.classList.remove('chrome-off', 'chrome-gone');
-    clearTimeout(chromeT); clearTimeout(chromeHideT);
-    chromeT = setTimeout(() => { if (viewEl && viewing && !drag) { viewEl.classList.add('chrome-off'); chromeHideT = setTimeout(() => { if (viewEl && viewing) viewEl.classList.add('chrome-gone'); }, 520); } }, 1700);
+  // Controls are hidden until called up: the viewer opens as model + reflection only, with a
+  // subtle Controls pill that fades back. Menu/Start, H, or clicking the pill toggles the full
+  // control bar; B/Esc dismisses it first (a second press closes). Shown controls idle-fade
+  // after 4s; ordinary input never wakes them — only the toggle does.
+  function paintControls() {
+    if (!viewEl) return;
+    viewEl.classList.toggle('controls-on', controls);
+    viewEl.querySelectorAll('.mv-btn').forEach((b, i) => b.classList.toggle('pad-focus', controls && i === btnFocus));
+  }
+  function activity() { // input while controls are shown keeps them up a little longer; it never summons them
+    if (!viewing || !controls) return;
+    clearTimeout(chromeT);
+    chromeT = setTimeout(() => { if (viewing && controls && !drag) setControls(false); }, 4000);
+  }
+  function setControls(on) {
+    controls = !!on && viewing;
+    clearTimeout(chromeT);
+    if (controls) { btnFocus = 0; activity(); }
+    paintControls();
+    return controls;
+  }
+  const toggleControls = () => setControls(!controls);
+  function focusBtn(d) {
+    if (!controls || !viewEl) return false;
+    const n = viewEl.querySelectorAll('.mv-btn').length; if (!n) return false;
+    btnFocus = (btnFocus + d + n) % n; paintControls(); activity(); return true;
+  }
+  function activateBtn() {
+    if (!controls || !viewEl) return false;
+    const b = viewEl.querySelectorAll('.mv-btn')[btnFocus]; if (!b) return false;
+    activity(); b.click(); return true;
   }
   function frame(now) {
     raf = 0;
@@ -205,10 +231,10 @@ window.ShelfModel = (() => {
     viewing = true; onClose = closeCb || null; tZoom = 1; yaw = tYaw = baseYaw(); pitch = tPitch = .3 + place.pitch; // viewer opens at the saved facing
     if (!viewEl) {
       viewEl = document.createElement('div'); viewEl.id = 'modelView'; viewEl.setAttribute('aria-hidden', 'true');
-      viewEl.innerHTML = '<div class="mv-stage"></div><div class="mv-chrome"><div class="mv-title"></div><div class="mv-credit"></div><div class="mv-actions"></div><div class="mv-hint"></div></div>';
+      viewEl.innerHTML = '<div class="mv-stage"></div><button type="button" class="mv-call" aria-label="Show controls">Controls</button><div class="mv-chrome"><div class="mv-title"></div><div class="mv-credit"></div><div class="mv-actions"></div><div class="mv-hint"></div></div>';
       document.body.appendChild(viewEl);
       viewEl.addEventListener('click', e => { if (e.target === viewEl) close(); });
-      viewEl.addEventListener('pointermove', wakeChrome); viewEl.addEventListener('pointerdown', wakeChrome);
+      viewEl.querySelector('.mv-call').addEventListener('click', () => toggleControls());
     }
     const act = viewEl.querySelector('.mv-actions'); act.innerHTML = '';
     (actions || []).forEach(a => { const b = document.createElement('button'); b.type = 'button'; b.className = 'mv-btn'; b.textContent = a.label; b.addEventListener('click', a.fn); act.appendChild(b); });
@@ -216,12 +242,15 @@ window.ShelfModel = (() => {
     viewEl.querySelector('.mv-credit').textContent = credit ? [credit.name, credit.author && 'by ' + credit.author, credit.licence, credit.source && 'via ' + credit.source].filter(Boolean).join(' · ') : '';
     viewEl.querySelector('.mv-stage').appendChild(canvas);
     viewEl.classList.add('on'); viewEl.setAttribute('aria-hidden', 'false');
-    wakeChrome(); needRender(); load(u); mark();
+    controls = false; paintControls(); // opens clean: model + reflection, controls only when called
+    viewEl.classList.remove('call-dim'); clearTimeout(callT);
+    callT = setTimeout(() => { if (viewEl && viewing) viewEl.classList.add('call-dim'); }, 2600); // the pill fades back, hover/click still finds it
+    needRender(); load(u); mark();
     return true;
   }
   function close() {
     if (!viewing) return;
-    viewing = false; drag = null; yaw = tYaw = baseYaw(); pitch = tPitch = basePitch(); zoomFac = tZoom = 1; clearTimeout(chromeT); // grounded again on the shelf, saved facing
+    viewing = false; drag = null; yaw = tYaw = baseYaw(); pitch = tPitch = basePitch(); zoomFac = tZoom = 1; clearTimeout(chromeT); clearTimeout(callT); controls = false; paintControls(); // grounded again on the shelf, saved facing
     if (viewEl) { viewEl.classList.remove('on'); viewEl.setAttribute('aria-hidden', 'true'); }
     if (host) host.appendChild(canvas); else if (canvas) canvas.remove();
     needRender(); mark();
@@ -229,8 +258,9 @@ window.ShelfModel = (() => {
   }
   function viewKey(k) {
     if (!viewing) return false;
-    wakeChrome();
-    if (k === 'Escape' || k === 'Backspace') { close(); return true; }
+    if (k === 'h' || k === 'H') { toggleControls(); return true; }
+    if (k === 'Escape' || k === 'Backspace') { if (controls) setControls(false); else close(); return true; }
+    activity();
     if (k === 'ArrowLeft') tYaw -= .3; else if (k === 'ArrowRight') tYaw += .3;
     else if (k === 'ArrowUp') tPitch = Math.max(-.2, tPitch - .15);
     else if (k === 'ArrowDown') tPitch = Math.min(1.2, tPitch + .15);
@@ -240,13 +270,13 @@ window.ShelfModel = (() => {
     needRender(); return true;
   }
   return { attach, detach, view, close, viewKey,
-    padTurn: (dx, dy) => { if (!viewing) return; wakeChrome(); tYaw += dx; tPitch = Math.max(-.2, Math.min(1.2, tPitch + dy)); needRender(); },
-    padZoom: d => { if (viewing) { wakeChrome(); tZoom = Math.max(.55, Math.min(1.9, tZoom * Math.exp(d))); needRender(); } },
-    wake: wakeChrome, render: needRender, setPlacement,
+    padTurn: (dx, dy) => { if (!viewing) return; activity(); tYaw += dx; tPitch = Math.max(-.2, Math.min(1.2, tPitch + dy)); needRender(); },
+    padZoom: d => { if (viewing) { activity(); tZoom = Math.max(.55, Math.min(1.9, tZoom * Math.exp(d))); needRender(); } },
+    toggleControls, setControls, focusBtn, activateBtn, get controls() { return controls; }, render: needRender, setPlacement,
     // capture the pose on screen as the saved placement (offsets from the shelf/viewer defaults)
     capturePlacement: () => ({ yaw: tYaw - .5, pitch: Math.max(-.5, Math.min(.8, tPitch - .3)), scale: place.scale, lift: place.lift }),
     rotate90: () => { tYaw += Math.PI / 2; needRender(); },
     nudgeScale: d => { place.scale = Math.max(.5, Math.min(1.8, place.scale + d)); needRender(); return place.scale; },
     get placement() { return { ...place }; },
-    setHint: html => { if (viewEl) viewEl.querySelector('.mv-hint').innerHTML = html; }, load: u => (ensure() ? load(u) : Promise.resolve(false)), get viewing() { return viewing; }, get ready() { return ready; }, get failed() { return failed; }, get pose() { return { yaw, pitch, zoomFac, tYaw, tPitch, tZoom }; } };
+    setHint: html => { if (viewEl) viewEl.querySelector('.mv-hint').innerHTML = html; }, setCall: html => { if (viewEl) viewEl.querySelector('.mv-call').innerHTML = html; }, load: u => (ensure() ? load(u) : Promise.resolve(false)), get viewing() { return viewing; }, get ready() { return ready; }, get failed() { return failed; }, get pose() { return { yaw, pitch, zoomFac, tYaw, tPitch, tZoom }; } };
 })();

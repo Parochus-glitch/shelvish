@@ -20,7 +20,11 @@ check('console reflection is the mirrored model in-scene, fading under the floor
 check('grounds on visible body, not hidden parts below it', /ConsoleFit\.visibleBox\(m\)/.test(sm));
 check('reflection discarded above the floor plane', /if \(vReflectY > 0\.001\) discard;/.test(sm));
 check('near-opaque shells solidified, clear small parts kept', /function solidifyMaterials/.test(cf) && /solid\.transparent = false; solid\.opacity = 1; solid\.depthWrite = true/.test(cf) && /opacity >= \.75/.test(cf) && /longest \* \.25/.test(cf) && /solidifyMaterials\(gltf\.scene\)/.test(cf));
-check('viewer chrome low, fades idle, wakes on input', /mv-chrome/.test(sm) && /chrome-off/.test(css) && /1700/.test(sm) && /ShelfModel\.wake/.test(app));
+check('viewer opens clean, controls hidden until called', /controls = false; paintControls\(\); \/\/ opens clean/.test(sm) && /#modelView \.mv-chrome\{[^}]*opacity:0;visibility:hidden/.test(css) && /#modelView\.controls-on \.mv-chrome\{opacity:1/.test(css));
+check('subtle Controls pill, fades back, click toggles', /mv-call/.test(sm) && /call-dim/.test(css) && /2600/.test(sm) && /querySelector\('\.mv-call'\)\.addEventListener\('click', \(\) => toggleControls\(\)\)/.test(sm));
+check('Menu/Start and H toggle controls, input never wakes them', /edge\(gp,9,\(\)=>\{ShelfModel\.toggleControls\(\);modelPrompts\(\)\}\)/.test(app) && /e\.key==="h"\|\|e\.key==="H"/.test(app) && !/wakeChrome|ShelfModel\.wake/.test(sm + app));
+check('B/Esc dismisses controls first, then closes; idle fade 4s', /if\(ShelfModel\.controls\)ShelfModel\.setControls\(false\);else ShelfModel\.close\(\)/.test(app) && /if \(controls\) setControls\(false\); else close\(\);/.test(sm) && /4000/.test(sm));
+check('pad navigates buttons while shown, direct shortcuts while hidden', /ShelfModel\.controls\?ShelfModel\.focusBtn\(-1\):ShelfModel\.padTurn/.test(app) && /if\(ShelfModel\.controls\)ShelfModel\.activateBtn\(\);else if\(mi&&mi\.kind==="model"\)modelSetFacing/.test(app));
 check('meta/hint follow model presence', /shelfmodel-ready/.test(app) && /"View":"Add console"/.test(app));
 check('fit uses rotated projected width', /pw = mw \* Math\.abs\(Math\.cos\(yaw\)\) \+ md \* Math\.abs\(Math\.sin\(yaw\)\)/.test(sm));
 check('console object is console-sized, bottom level with cases', /\.console-object\{[^}]*width:calc\(var\(--bw\)\*1\.62\)[^}]*height:calc\(var\(--bh\)\*1\.24\)/.test(css));
@@ -30,8 +34,8 @@ check('console keeps clear ground as you scroll right (and selected)', /s\.g\.ki
 const poll = app.slice(app.indexOf('function pollBody(t){'));
 const padAt = poll.indexOf('if(window.ShelfModel&&ShelfModel.viewing){');
 check('pad loop has a viewer branch', padAt > 0 && padAt < poll.indexOf('if(mode==="inspect"){'));
-check('viewer pad: sticks/dpad turn, triggers zoom, B back', /ShelfModel\.padTurn\(sx/.test(app) && /ShelfModel\.padZoom\(rt/.test(app) && /edge\(gp,1,\(\)=>ShelfModel\.close\(\)\)/.test(app));
-check('viewer pad: A set facing, View rotate 90, X change, Y remove', /edge\(gp,0,\(\)=>\{if\(mi&&mi\.kind==="model"\)modelSetFacing/.test(app) && /edge\(gp,8,\(\)=>ShelfModel\.rotate90\(\)\)/.test(app) && /edge\(gp,2,\(\)=>\{if\(mi&&mi\.kind==="model"\)modelChange/.test(app) && /edge\(gp,3,\(\)=>\{if\(mi&&mi\.kind==="model"\)modelRemove/.test(app));
+check('viewer pad: sticks/dpad turn, triggers zoom, B back', /ShelfModel\.padTurn\(sx/.test(app) && /ShelfModel\.padZoom\(rt/.test(app) && /edge\(gp,1,\(\)=>\{if\(ShelfModel\.controls\)/.test(app));
+check('viewer pad: A set facing, View rotate 90, X change, Y remove', /else if\(mi&&mi\.kind==="model"\)modelSetFacing/.test(app) && /edge\(gp,8,\(\)=>ShelfModel\.rotate90\(\)\)/.test(app) && /edge\(gp,2,\(\)=>\{if\(mi&&mi\.kind==="model"\)modelChange/.test(app) && /edge\(gp,3,\(\)=>\{if\(mi&&mi\.kind==="model"\)modelRemove/.test(app));
 check('pad loop has a picker branch', /if\(modelPick\.open\)\{/.test(app) && /modelPickStep\(mv\)/.test(app));
 check('picker pad: A download, B back, X file, bumpers page', /edge\(gp,0,\(\)=>modelPickChoose\(\)\);edge\(gp,1,\(\)=>modelPickClose\(\)\)/.test(app) && /edge\(gp,2,\(\)=>modelPickFile\(\)\)/.test(app) && /edge\(gp,4,\(\)=>modelPickStep\(-5\)\)/.test(app));
 
