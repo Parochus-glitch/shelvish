@@ -27,16 +27,58 @@ everyone.
 
 ## What's different in Shelvish
 
+Shelvish is a full rebrand of the fork — name, logo, icons, app identity and data folders
+(`~/Shelvish`, with older `~/TrustyShelf` / `~/Boxshelf` folders migrated on first run) — plus the
+changes below, current as of **v1.14.6.0**.
+
+**Cases and box shapes**
+
 - **Spines only on the left side.** As boxes scroll and turn, the spine appears only when the box
   rotates to reveal its left side, the side the spine is on on a real retail box. The right side is
   solid: the case colour for CD/DVD and plastic cartridge cases, and for printed cardboard boxes
   (N64, SNES, NES, the Game Boy family and the like) the dominant colour of the right edge of the
   front cover — so Super Mario 64's right side is solid red.
+- **Fully solid cases.** No transparency in any case style (glare and sheen over the solid case are
+  kept), and no disc-case seam or shading line on cartridge/cardboard boxes.
+- **Real box shapes per region.** Game Boy, Game Boy Color and Game Boy Advance boxes are square, as
+  the real US/EU boxes are. A sole `(Japan)` in the filename gets the Japanese shape: portrait
+  Super Famicom and Nintendo 64 boxes, upright Game Boy / Game Boy Color boxes, and square jewel
+  cases for Saturn and Sega CD. Multi-region names like `(Japan, USA)` keep the default shape.
+  PlayStation and Dreamcast fronts are square jewel-case inserts, so square cover art is no longer
+  cropped.
+
+**The shelf**
+
+- **A 3D console beside the games.** Each shelf can start with the console itself as a downloadable
+  3D model, grounded on the shelf with a real reflection, larger than the cases. Models are found
+  and downloaded in-app through a Sketchfab picker (your own free Sketchfab API token, entered once
+  in Settings; models install as `.glb`), or chosen from a file. You can change or remove a model,
+  set its shelf facing, rotate it 90°, resize it and reset it — saved per system. The viewer is
+  fully gamepad-controlled, prompts follow the input in hand, and its text fades away while you
+  look.
+- **A shelf that always looks filled.** Every case carries a filled placeholder front until its
+  cover lands, and visible covers load first, so scrolling never leaves blank cases waiting on art.
+- **Easing that feels like easing.** Moving between cases glides with a balanced, velocity-aware
+  ease — perceptible on a single step, keeping up under a held stick, retargeting cleanly in
+  reverse — and it works even when Windows animation is turned off. (Shelvish's own Reduce motion
+  setting still governs the shelf.)
+- **Long sessions stay quick.** Console models and cover caches are bounded and disposed of
+  properly instead of accumulating, so the shelf doesn't get more sluggish the longer it runs.
+
+**Library**
+
+- **A Ports shelf for Quiver and RecompLauncher.** Installed Quiver Launcher and RecompLauncher
+  games (ports and static recompilations) get their own shelf, wearing the original game's box
+  art. Only actually-downloaded installs with a real executable appear; machine-formatted names
+  are cleaned up for display and art matching. Portable installs are found too — Settings → Find
+  Quiver / RecompLauncher searches your drives (including external ones), and if the drive is
+  unplugged the shelf fills in when it returns. Quiver tools, emulators and launchers, and
+  hand-added programs, stay on the Custom shelf.
 - **A museum of magazines and TV.** The Museum no longer has shelves of games. Entering it gives you
   the magazine and guide racks and the Retro TV, and navigation only ever lands on a rack or the TV.
   The TV is always there.
-- **Square Game Boy Advance boxes**, as the real US/EU boxes are, instead of the rectangle shared
-  with Game Boy and Game Boy Color.
+- **Tidier menus.** The quick menu opens on the game's actions and has a Rescan row; settings are
+  grouped and labelled consistently; the Stremio and Nuvio options are removed from Settings.
 
 ## Features
 
@@ -48,10 +90,11 @@ everyone.
   Game.com, arcade, DOS and more) through their emulators — Dolphin, Cemu, Eden, PPSSPP, PCSX2, RPCS3,
   shadPS4, xemu, Xenia, Azahar, Vita3K, RetroArch, MAME and others. The setup wizard finds your
   emulators and games folders for you.
-- **PC games too.** Steam games sit on the PC shelf next to everything else. On Linux, Windows games
-  run through Wine or Proton, your Epic Games library comes in through legendary, and a PC games
-  folder treats every folder as a game. On Windows, HoYoPlay games are found automatically. Each
-  game's size can be shown on the shelf.
+- **PC games too.** Steam games sit on the PC shelf next to everything else, and installed
+  Quiver Launcher / RecompLauncher ports sit on the Ports shelf in the original game's box. On
+  Linux, Windows games run through Wine or Proton, your Epic Games library comes in through
+  legendary, and a PC games folder treats every folder as a game. On Windows, HoYoPlay games are
+  found automatically. Each game's size can be shown on the shelf.
 - **Art, manuals and game info fetched for you.** Fronts, backs, spines, labels, descriptions,
   release dates, ratings and manuals come from the libretro thumbnail library, the LaunchBox Games
   Database, GameTDB, GamesDatabase.org and the Internet Archive — with a list to tick through before
@@ -70,9 +113,10 @@ everyone.
 - **The Museum.** Magazine and guide racks to browse and read, movie/show shelves, and the Retro TV
   playing period commercials — tube set, 70s wood console or flat panel, with sound from where it
   stands.
-- **Make it yours.** Themes, backgrounds, sounds and your own menu music, custom console and media
-  3D models (`themes\<system>\console.glb`), per-system launch options, and a phone companion that
-  turns your phone into a remote, manual reader and keyboard.
+- **Make it yours.** Themes, backgrounds, sounds and your own menu music, a downloadable 3D model
+  of each console on its shelf (Sketchfab picker or your own `themes\<system>\console.glb`, with
+  per-system facing and size), per-system launch options, and a phone companion that turns your
+  phone into a remote, manual reader and keyboard.
 - **Private by default.** No accounts, ads or telemetry; everything stays in the app's own folder, and
   it goes online only for the look-ups you ask for (art, manuals, trailers, achievements).
 
