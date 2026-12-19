@@ -73,7 +73,7 @@ module.exports = async function screensPass({ browser, base, check, OUT }) {
   ];
   for (const t of TS) {
     const ctx = await browser.newContext({ viewport: { width: t.w, height: t.h }, deviceScaleFactor: t.dpr, isMobile: true, hasTouch: true });
-    await ctx.addInitScript(o => { try { if (o.pref) localStorage.setItem('bs-textsize', o.pref); if (o.fs) localStorage.setItem('bs-fontscale', o.fs); } catch {} }, { pref: t.pref, fs: t.fs });
+    await ctx.addInitScript(o => { try { if (o.pref) localStorage.setItem('bs-textsize', o.pref); if (o.fs) localStorage.setItem('bs-fontscale', o.fs); if (o.ui) localStorage.setItem('bs-uiscale', o.ui); } catch {} }, { pref: t.pref, fs: t.fs, ui: t.ui });
     const page = await ctx.newPage();
     try {
       await page.goto(base + '?fakeNative=1'); await page.waitForFunction(() => window.Shelf, null, { timeout: 90000, polling: 250 });

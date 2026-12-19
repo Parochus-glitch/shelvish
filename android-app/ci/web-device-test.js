@@ -107,7 +107,7 @@ server.listen(0, async () => {
       await page.screenshot({ path: path.join(OUT, '1-fresh-install.png') });
       check('Android code starts on the device (real Capacitor bridge)', /^active/.test(st.status), st.status || 'no status');
       check('Fresh install opens the setup wizard', st.wizard && /setup not done/.test(st.status), st.wizard ? 'wizard shown' : 'no wizard');
-      check('Platform is android, layout 1440 px wide', st.os === 'android' && st.w === 1440, `${st.os}, ${st.w}px`);
+      check('Platform is android, layout 1280 px wide (Automatic handheld default)', st.os === 'android' && st.w === 1280, `${st.os}, ${st.w}px`);
       check('Talks to the native side', st.calls > 0, st.calls + ' calls');
       // this stand-in has no second screen: the shelf must not send the bottom screen anything (no wasted work per game)
       const bpost = await page.evaluate(() => (window.__calls || []).filter(c => /bottomPost/.test(c)).length);
@@ -262,7 +262,7 @@ server.listen(0, async () => {
         for (let i = 0; i < 20; i++) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); await wait(120); }
         on = false; out.worst = Math.round(worst); return out;
       });
-      check('Pixel ratio matches the scaled layout (1920 / 1440)', Math.abs(pf.dpr - 1920 / 1440) < .02 && pf.real > 2, `page ${pf.dpr}x, device ${pf.real}x`);
+      check('Pixel ratio matches the scaled layout (1920 / 1280)', Math.abs(pf.dpr - 1920 / 1280) < .02 && pf.real > 2, `page ${pf.dpr}x, device ${pf.real}x`);
       // this runner draws in software, where Automatic correctly picks Low; on the Thor's GPU it picks Handheld
       const want = /software/.test(pf.why) ? 'low' : 'handheld';
       check('Automatic performance level for Android, effects mode off', pf.level === want && !pf.fx, `${pf.level} (${pf.why}), effects ${pf.fx ? 'on' : 'off'}`);

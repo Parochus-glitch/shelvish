@@ -50,6 +50,8 @@
     // (beta.11) Text size: android-early.js reads it from localStorage, so the saved choice is copied back in case the
     // WebView's storage was cleared; it's used from the next start
     { const ts = st.config.ui.textSize; if (/^(auto|normal|large|larger)$/.test(ts || '')) try { if (localStorage.getItem('bs-textsize') !== ts) localStorage.setItem('bs-textsize', ts); } catch {} }
+    // (Shelvish) Interface size counts on the Android shelf too (android-early.js narrows the layout by it)
+    { const us = String([1, 1.15, 1.3].includes(+st.config.ui.uiScale) ? +st.config.ui.uiScale : 1); try { if (localStorage.getItem('bs-uiscale') !== us) localStorage.setItem('bs-uiscale', us); } catch {} }
     if (st.config.ui.fullArt === undefined) st.config.ui.fullArt = true; // backs and spines too, where a source has them
     art.db = Object.assign({ v: 1, games: {}, miss: {}, ids: {} }, await load('art.json', {}));
     art.db.studio = Object.assign({ styles: {}, games: {} }, art.db.studio || {});
