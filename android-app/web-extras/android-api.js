@@ -1925,7 +1925,7 @@ window.BS_QUIET = () => ({ running: !!running, artPaused: !!art.paused, hidden: 
   // the manual studio (inside Art Studio, and the shelf's "Choose manual…") has no Android backing yet: the demo's pretend
   // manuals must not show up as real ones. Everything that shows it checks for manualStudio
   // (Shelvish) console models + Quiver/Recomp have no Android backing: strip the demo picker/finders so no fake UI shows
-  for (const k of ['modelSearch', 'modelDownload', 'onModelProgress', 'saveConsoleFit', 'removeTheme', 'findModel', 'cancelFindModel', 'onModelInstalled', 'findQuiver', 'findRecomp']) delete api[k];
+  for (const k of ['modelSearch', 'modelDownload', 'onModelProgress', 'saveConsoleFit', 'removeTheme', 'findModel', 'cancelFindModel', 'onModelInstalled', 'findQuiver', 'findRecomp', 'pcStatus', 'pcCoverMissing', 'launchPc']) delete api[k];
   for (const k of ['manualStudio', 'manualGames', 'manualCands', 'manualUse', 'manualUndo', 'manualLock', 'manualOwn', 'manualPref', 'manualCancel', 'onManualCand', 'onManualJob']) delete api[k];
   Object.assign(api, over, studioApi, { thumbFor }); // (thumbFor: the shelf's smaller copies, 0.3.3)
   const ALIASES = { gc: ['gamecube', 'ngc'], wii: [], wiiu: ['wii u'], sw: ['switch', 'nsw'], n3ds: ['3ds'], nds: ['ds'], ps2: ['playstation 2'], psp: [], psx: ['ps1', 'psx', 'playstation'],
