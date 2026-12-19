@@ -8,6 +8,28 @@
 //   sections: [{ h, items: [[headline, more]] }] }; newest first.
 window.BS_WHATSNEW = [
   {
+    version: '1.14.10.0', android: '1.14.10.0', date: '2026-12-19', title: "Android shelf fixed, readable size, Linux Ports",
+    highlights: [
+      "Android: a slow first scan no longer leaves the shelf invisible with a dead controller",
+      "Android interface lettering is readable on handhelds, and Extra large now reaches the shelf",
+      "Linux: Ports detection finds Quiver/RecompLauncher in XDG folders and counts native Linux programs"
+    ],
+    platforms: [
+      "All platforms: Windows portable, Linux AppImage and Android builds. Downloading console models uses the desktop app."
+    ],
+    sections: [
+      { h: "Fixed", items: [
+        ["Android slow start", "If the first scan took longer than the splash safety timer, the shelf hid itself waiting for covers and never came back \u2014 cases existed and artwork downloaded, but nothing showed and the controller was dead on the shelf while touch and Settings still worked. The shelf now reveals properly however slow the scan, the controller works throughout, artwork arriving re-sends the focused case to the bottom screen, and the menu no longer pops in as a flyover."],
+        ["No fake Android UI", "Android showed a console placeholder whose Sketchfab picker was demo data that could never install, plus 3D console, Sketchfab and Quiver/RecompLauncher settings rows with nothing behind them, and the desktop Custom games page. All gated off Android \u2014 on Android a port is just another installed app, toggled onto the Custom shelf from Ports & custom APKs. Desktop unchanged."],
+        ["Linux Ports detection", "Ports detection was Windows-shaped: it only looked in AppData paths, Find searched drive letters, and a game only counted if it was a .exe, so native Linux ports never reached the Ports shelf. It now checks XDG config/data folders, Find searches home plus /media, /run/media and /mnt, and native Linux programs, AppImages and scripts count (Windows copies on external drives still read)."]
+      ] },
+      { h: "Changed", items: [
+        ["Readable Android size", "Interface size was a desktop zoom that on Android only zoomed Settings, and handhelds were kept at TV layout width with tiny lettering. Automatic now starts bigger on handheld screens, Interface size reaches the Android shelf (Extra large included, capped so it cannot get cluttered), and tabs, meta and hints are a step larger \u2014 case size and spacing untouched."],
+        ["Less cruft shipped", "A 652 KB Blender source file and the phone-companion page no longer ship in the builds; the Android bundle is about 0.9 MB smaller."]
+      ] }
+    ]
+  },
+  {
     version: '1.14.9.0', android: '1.14.9.0', date: '2026-12-19', title: "Faster loading, no freezes",
     highlights: [
       "Covers and console models load much faster, without freezing the app",
