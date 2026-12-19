@@ -7,6 +7,7 @@
 (function(){
 "use strict";
 const api=window.shelvish||{};
+const ANDROID=!!(window.bsPlatform&&bsPlatform.os==="android"); // (Shelvish) desktop-only features gate on this
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
 const eq=(a,b)=>a===b||(a!=null&&b!=null&&String(a)===String(b))||(typeof a==="number"&&typeof b==="number"&&Math.abs(a-b)<1e-6);
@@ -279,9 +280,9 @@ function build(){
     C("Surprise me","ui.surpriseMe",[["all","From every shelf"],["shelf","From this shelf"],["off","Off"]],"all","The Surprise me case at the front of each shelf picks a random game: from all your consoles, or only the shelf you're on. Off takes the case away.",
       {keys:"random surprise shuffle hide remove case tile",get:()=>gp("ui.surpriseMe")==="off"?"off":gp("ui.shuffleAll")===false?"shelf":"all",set:v=>{if(v==="off")sp("ui.surpriseMe","off");else{sp("ui.surpriseMe","on");sp("ui.shuffleAll",v==="all")}},live:()=>shelf("reshelf")}),
     // (beta.11) the "Open Dolphin" (etc.) case at the front of each console's shelf can go too
-    T("3D console","ui.shelfModel",true,"The console itself sitting grounded at the far left of each shelf, before Surprise me, as a 3D hardware model. Enter views it, or adds one from Sketchfab inside the app; the quick menu on it changes or removes the model. Off takes it away.",{keys:"3d console model hardware tile sketchfab download hide remove shelf",live:()=>shelf("reshelf")}),
-    A("Change console model","Change…","Pick a different 3D console model for the shelf in front, from Sketchfab inside the app (or a file). The current model stays until the new one installs.",()=>shelf("modelChangeCurrent"),{keys:"3d console model change replace reselect sketchfab download"}),
-    A("Remove console model","Remove","Take the picked 3D console model off the shelf in front (press twice to confirm). The placeholder returns; on the PC shelf the built-in model comes back.",()=>shelf("modelRemoveCurrent"),{keys:"3d console model remove delete"}),
+    ...(ANDROID?[]:[T("3D console","ui.shelfModel",true,"The console itself sitting grounded at the far left of each shelf, before Surprise me, as a 3D hardware model. Enter views it, or adds one from Sketchfab inside the app; the quick menu on it changes or removes the model. Off takes it away.",{keys:"3d console model hardware tile sketchfab download hide remove shelf",live:()=>shelf("reshelf")}),]),
+    ...(ANDROID?[]:[A("Change console model","Change…","Pick a different 3D console model for the shelf in front, from Sketchfab inside the app (or a file). The current model stays until the new one installs.",()=>shelf("modelChangeCurrent"),{keys:"3d console model change replace reselect sketchfab download"}),]),
+    ...(ANDROID?[]:[A("Remove console model","Remove","Take the picked 3D console model off the shelf in front (press twice to confirm). The placeholder returns; on the PC shelf the built-in model comes back.",()=>shelf("modelRemoveCurrent"),{keys:"3d console model remove delete"}),]),
     T("Emulator case","ui.emuCase",true,"The Open Dolphin (or other emulator) case at the front of each console's shelf, which starts the emulator on its own. Off takes it away.",{keys:"emulator case tile open dolphin hide remove shelf",live:()=>shelf("reshelf")}),
     T("Attract mode","ui.attract",true,"After a few idle minutes the shelf drifts through your boxes on its own, with the HUD faded, like a store display.",{keys:"idle screensaver demo"}),
     C("Attract mode starts after","ui.attractMinutes",[[2,"2 min"],[3,"3 min"],[5,"5 min"],[10,"10 min"],[20,"20 min"]],3,"How long without input before the tour begins.",{keys:"idle",live:v=>applyUi({attractMinutes:v})}),
@@ -410,8 +411,8 @@ function build(){
     svcRow("steamgriddb","Community-made posters, offered in Art Studio next to the real box scans.","api key steamgriddb steam grid posters art studio"),
     svcRow("screenscraper","Box fronts, backs, full wraps (for spines) and disc / cartridge art by region, offered in Art Studio.","screenscraper screen scraper account art studio box back spine disc"),
     {...svcRow("romm","Your RomM server's games on your shelves: Shelvish's full box art and manuals for them, and a game not on this device yet is downloaded when you press Play.","romm rom manager server self hosted library download nas"),when:()=>!!api.rommStatus,sub:rommSub},
-    H("3D models"),
-    svcRow("sketchfab","Free downloadable console hardware models for the shelf's 3D console, searched and installed inside Shelvish. Downloading needs your own free Sketchfab token.","sketchfab 3d model console download token"),
+    ...(ANDROID?[]:[H("3D models"),
+    svcRow("sketchfab","Free downloadable console hardware models for the shelf's 3D console, searched and installed inside Shelvish. Downloading needs your own free Sketchfab token.","sketchfab 3d model console download token")]),
     H("Discord"),
     T("Show what I'm playing on Discord","ui.discordPresence",false,"While a game runs, your Discord profile says \"Playing <title>\". It needs a Discord application id (below): make one free at discord.com/developers, and paste its id.",{keys:"discord presence rich status playing activity"}),
     X("Discord application ID","ui.discordAppId","The number from your Discord application's page (General Information). Nothing is sent anywhere else: Shelvish only talks to the Discord app on this computer.",{ph:"Paste the id here",keys:"discord application id client"}),
@@ -908,7 +909,7 @@ function covLoad(force){if(!api.pcCoverMissing||COV.loading||(COV.n!=null&&!forc
   Promise.resolve(api.pcCoverMissing()).then(L=>{COV.n=Array.isArray(L)?L.length:0}).catch(()=>{COV.n=0}).finally(()=>{COV.loading=false;bump()})}
 function customRows(){if(!pcSt)setTimeout(pcStatus,0);cfg.pc=cfg.pc||{epic:true,quiver:true,quiverPath:"",custom:[]};const pc=cfg.pc;if(!Array.isArray(pc.custom))pc.custom=[];const rows=[];
   const again=()=>{pcSt=null;changed({rescan:true})};
-  rows.push({t:"head",text:"Ports — Quiver & RecompLauncher"});
+  if(!ANDROID){rows.push({t:"head",text:"Ports — Quiver & RecompLauncher"});
   rows.push(T("Show Quiver's games","pc.quiver",true,"Every game Quiver Launcher has actually downloaded (recomps, PC ports) gets a case on the Ports shelf, in its original game's box where that can be found; games only added to Quiver's library stay off. Shelvish starts them from their own folders; updates stay in Quiver.",{rescan:true,keys:"quiver recomp recomps ports launcher"}));
   rows.push(A("Quiver Launcher folder",()=>pcSt&&pcSt.quiver?"Found":"Find","Shelvish looks where Quiver usually keeps its library. A portable copy — unzipped anywhere, an external drive included — is found with Find (every drive is searched, a few folders deep), or choose its folder.",async()=>{
     toast("Looking for Quiver Launcher…");const d=await Promise.resolve(api.findQuiver&&api.findQuiver()).catch(()=>"");
@@ -921,6 +922,7 @@ function customRows(){if(!pcSt)setTimeout(pcStatus,0);cfg.pc=cfg.pc||{epic:true,
     if(d){pc.recompPath=d;again();toast("Found RecompLauncher in "+d)}
     else{toast("RecompLauncher wasn't found — choose its folder");const p=await pick({kind:"folder",title:"Choose RecompLauncher's folder (the one with library.json)"}),f=typeof p==="string"?p:p&&p.path;if(f){pc.recompPath=f;again();toast("RecompLauncher's folder set")}}},
     {when:()=>pc.recomp!==false,ns:true,keys:"recomp recomplauncher folder find search external drive portable",sub:()=>pcSt==null?{text:"Looking…"}:pcSt.recomp?{text:folderName(pcSt.recomp)}:{text:"Not found yet · press to search every drive",cls:"warn"}}));
+  }
   rows.push({t:"head",text:pc.custom.length?`Your games (${pc.custom.length})`:"Your games"});
   // (beta.7) every way of adding games on one page: several programs, a folder of games, Playnite, one program
   rows.push(M("Add games","addgames","Several programs at once, a whole folder of games, your Playnite library, or one program.","Every way to put games on the Custom shelf. You see what was found before anything is added.",[{t:"dyn",fn:addRows}],
