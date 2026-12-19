@@ -8,6 +8,22 @@
 //   sections: [{ h, items: [[headline, more]] }] }; newest first.
 window.BS_WHATSNEW = [
   {
+    version: '1.14.7.0', android: '1.14.7.0', date: '2026-12-18', title: "A simpler S icon",
+    highlights: [
+      "New app icon: a simple S monogram, less cartoony and readable at small sizes",
+      "The README now documents everything Shelvish has changed so far"
+    ],
+    platforms: [
+      "All platforms: Windows portable, Linux AppImage and Android builds. Downloading console models uses the desktop app."
+    ],
+    sections: [
+      { h: "Changed", items: [
+        ["New S monogram icon", "The shrug-guy logo is retired. The app, Android launcher and splash screens now use a simple navy S over a rust shelf line on cream, chosen to stay recognisable as a small square in the taskbar or dock."],
+        ["README brought up to date", "The GitHub README now lists all the Shelvish work through 1.14.6: case shapes, solid cases, the Ports shelf, 3D console models, easing and long-session performance."]
+      ] }
+    ]
+  },
+  {
     version: '1.14.6.0', android: '1.14.6.0', date: '2026-12-18', title: "Solid consoles, long sessions stay quick, place the console your way",
     highlights: [
       "Console models no longer render see-through \u2014 shells are solid and the reflection stays under the floor",
