@@ -4,7 +4,7 @@
 set -eu
 B=renderer/brand
 RES=android-app/android/app/src/main/res
-BG='#f7ead2'
+BG='#f2ead9'
 svg() { magick -background none -density 384 "$1" -resize "$2x$2" -depth 8 "$3"; }
 
 # the desktop app's icon (window, AppImage, Windows exe, Steam shortcut) and the phone companion's

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Shelvish's logo variants, derived from the shrug logo.
+"""Shelvish's logo variants, derived from the S-monogram logo.
 
-The source of truth is renderer/brand/shelvish-logo-{light,dark}.svg (game boxes on a wooden shelf, the
-front-facing box shrugging). This writes the icon-only and wordmark-only variants next to them:
+The source of truth is renderer/brand/shelvish-logo-{light,dark}.svg (navy S over a rust
+shelf line on a cream tile; dark variant swaps tile and S colours). This writes the icon-only and wordmark-only variants next to them:
 
     python3 scripts/make-logo.py renderer/brand
 
@@ -28,7 +28,7 @@ def main():
                 with open(os.path.join(OUT, name), "w", encoding="utf-8") as fh:
                     fh.write(icon)
             fg = re.sub(r'\s*<rect x="6" y="6" width="148" height="148" rx="30" fill="#[0-9a-f]+"/>', "", icon)
-            fg = fg.replace("</defs>", '</defs>\n  <g transform="translate(80 80) scale(0.82) translate(-80 -80)">')
+            fg = fg.replace("  <path ", '  <g transform="translate(80 80) scale(0.82) translate(-80 -80)">\n  <path ', 1)
             fg = fg.replace("</svg>", "  </g>\n</svg>")
             with open(os.path.join(OUT, "shelvish-icon-foreground.svg"), "w", encoding="utf-8") as fh:
                 fh.write(fg)
