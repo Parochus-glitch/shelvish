@@ -141,8 +141,8 @@ function prepare(list){
     // (Shelvish) the console itself at the far left, before Surprise me: this system's hardware model
     // (themes\<system>\console.glb, the museum's) standing on the shelf as an object, not a case;
     // no model yet, a filled console silhouette whose Enter opens the in-app picker.
-    // Settings -> Shelf -> 3D console.
-    if((s.kind==="console"||s.id==="pc")&&s.games.length&&!hid.has("model-"+s.id)&&!(cfgInfo&&cfgInfo.config.ui.shelfModel===false)){
+    // Settings -> Shelf -> 3D console. (Android has no model source yet: no tile there, no fake picker.)
+    if(!ANDROID&&(s.kind==="console"||s.id==="pc")&&s.games.length&&!hid.has("model-"+s.id)&&!(cfgInfo&&cfgInfo.config.ui.shelfModel===false)){
       const seed=hash("model"+s.id);
       items.unshift({kind:"model",id:"model-"+s.id,sysId:s.id,title:`${s.name} console`,seed,hue:(STYLE[s.id]&&STYLE[s.id].hue!=null?STYLE[s.id].hue:seed%360),scene:"media",art:{}});
     }
