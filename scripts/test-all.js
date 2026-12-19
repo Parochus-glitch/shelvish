@@ -42,7 +42,7 @@ const DEMO = ['consolebox', 'lamppool', 'caseinside', 'dscase', 'museumwrap', 'm
 const GROUPS = ['screens', 'screens2', 'windows', 'thor3', 'thor2', 'thor', 'windows2']; // (the device test's seven parts, longest first: each 1.5-3.5 minutes)
 // android-app/ci plain-Node tests: no demo page, no browser (some also run inside a device pass; running them
 // on their own too is seconds, and three of them — addgames, archive-speed, emu-names — ran nowhere at all)
-const ANDROID_NODE = ['addgames', 'archive-speed', 'emu-names', 'emusetup', 'scan-async', 'scan-missing', 'steam'];
+const ANDROID_NODE = ['addgames', 'archive-speed', 'emu-names', 'emusetup', 'scan-async', 'scan-missing', 'slowstart', 'steam'];
 // not tests of their own: run by a device group, or a probe
 const NOT_STANDALONE = new Set(['heat-probe.js', 'web-device-test.js', 'device-test-parallel.js', 'museum-bench.js']); // (the bench: measurements, not assertions)
 // checks that failed before and are known (printed as known, they don't fail the run)
