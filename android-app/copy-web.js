@@ -4,9 +4,12 @@
 // never edit files in www/, they are overwritten on every build.
 const fs = require('fs'), path = require('path');
 const src = fs.realpathSync(path.join(__dirname, '..', 'renderer')), dst = path.join(__dirname, 'www');
-const SKIP = new Set(); // everything in renderer/ is used (index.html loads companion/tv-input.js too)
+// (Shelvish) cruft that must not ship: case.blend is the Blender source for case.glb (nothing loads it),
+// and companion/ is the phone-remote page — Android only loads companion/tv-input.js from it, so the rest
+// (incl. the duplicate 267 KB i18n-pt-data.js) stays out of the APK.
+const SKIP = new Set(['case.blend', 'companion/app.css', 'companion/app.js', 'companion/i18n-pt-data.js', 'companion/i18n.js', 'companion/icon.svg', 'companion/index.html', 'companion/manifest.json']);
 fs.rmSync(dst, { recursive: true, force: true });
-fs.cpSync(src, dst, { recursive: true, dereference: true, filter: s => !SKIP.has(path.relative(src, s).split(path.sep)[0]) });
+fs.cpSync(src, dst, { recursive: true, dereference: true, filter: s => !SKIP.has(path.relative(src, s).split(path.sep).join('/')) });
 // Android-only extras (the Thor test meter, the bottom screen's page bottom.html / .js / .css) go into www/ only
 for (const f of fs.readdirSync(path.join(__dirname, 'web-extras'))) fs.copyFileSync(path.join(__dirname, 'web-extras', f), path.join(dst, f));
 const idx = path.join(dst, 'index.html'), html = fs.readFileSync(idx, 'utf8'), tag = '<script src="platform.js"></script>';
