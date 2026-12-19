@@ -3274,8 +3274,9 @@ function modelPrompts(){
   document.querySelectorAll(".console-ph-hint").forEach(el=>el.textContent=`${okWord()} adds the console`);
   if(window.ShelfModel&&ShelfModel.viewing){
     const armed=modelArm.id&&Date.now()<=modelArm.until;
+    ShelfModel.setCall(`${pad?`<span class="g">Menu</span>`:K("H")}Controls`);
     ShelfModel.setHint([[pad?glyph("↔")+" "+glyph("↕"):K("←→↑↓"),"Turn"],[pad?glyph("L2")+" "+glyph("R2"):K("+")+K("−"),"Zoom"],
-      [G("x","S"),"Set shelf facing"],[pad?`<span class="g">View</span>`:K("R"),"Rotate 90°"],[G("sq","C"),"Change model"],[G("tri","Del"),armed?"Press again to remove":"Remove model"],[G("o","Esc"),"Close"]]
+      [G("x","S"),"Set shelf facing"],[pad?`<span class="g">View</span>`:K("R"),"Rotate 90°"],[G("sq","C"),"Change model"],[G("tri","Del"),armed?"Press again to remove":"Remove model"],[pad?`<span class="g">Menu</span>`:K("H"),"Hide controls"],[G("o","Esc"),"Close"]]
       .map(([k,t])=>`<span>${k}${t}</span>`).join(""));
   }
   const mh=document.querySelector("#modelPick .mp-hints");
@@ -4155,7 +4156,7 @@ addEventListener("keydown",e=>{
   if(mode==="sort"){setInput("kbd");if(sortKey(e.key))e.preventDefault();return}
   if(mode==="build"){setInput("kbd");if(bpKey(e.key))e.preventDefault();return}
   if(mode==="cover"){setInput("kbd");if(cpKey(e.key))e.preventDefault();return}
-  if(window.ShelfModel&&ShelfModel.viewing){setInput("kbd");ShelfModel.wake&&ShelfModel.wake();const g=rawItem(),sh=cur();if(g&&g.kind==="model"&&(e.key==="s"||e.key==="S"||e.key==="Enter")){e.preventDefault();if(!e.repeat)modelSetFacing(g.sysId,sh?sh.name:g.sysId);return}if(g&&g.kind==="model"&&(e.key==="r"||e.key==="R")){e.preventDefault();if(!e.repeat)ShelfModel.rotate90();return}if(g&&g.kind==="model"&&e.key==="0"){e.preventDefault();if(!e.repeat)modelResetFacing(g.sysId,sh?sh.name:g.sysId);return}if(g&&g.kind==="model"&&(e.key==="["||e.key==="]")){e.preventDefault();savePlacement(g.sysId,{shelfScale:Math.round(ShelfModel.nudgeScale(e.key==="]"?.1:-.1)*100)/100});return}if(g&&g.kind==="model"&&(e.key==="c"||e.key==="C")){e.preventDefault();if(!e.repeat)modelChange(g.sysId,sh?sh.name:g.sysId);return}if(g&&g.kind==="model"&&e.key==="Delete"){e.preventDefault();if(!e.repeat)modelRemove(g.sysId,sh?sh.name:g.sysId);return}if(ShelfModel.viewKey(e.key))e.preventDefault();return}
+  if(window.ShelfModel&&ShelfModel.viewing){setInput("kbd");const g=rawItem(),sh=cur();if(e.key==="h"||e.key==="H"){e.preventDefault();if(!e.repeat){ShelfModel.toggleControls();modelPrompts()}return}if(e.key==="Tab"&&ShelfModel.controls){e.preventDefault();ShelfModel.focusBtn(e.shiftKey?-1:1);return}if(g&&g.kind==="model"&&(e.key==="s"||e.key==="S"||e.key==="Enter")){e.preventDefault();if(!e.repeat)modelSetFacing(g.sysId,sh?sh.name:g.sysId);return}if(g&&g.kind==="model"&&(e.key==="r"||e.key==="R")){e.preventDefault();if(!e.repeat)ShelfModel.rotate90();return}if(g&&g.kind==="model"&&e.key==="0"){e.preventDefault();if(!e.repeat)modelResetFacing(g.sysId,sh?sh.name:g.sysId);return}if(g&&g.kind==="model"&&(e.key==="["||e.key==="]")){e.preventDefault();savePlacement(g.sysId,{shelfScale:Math.round(ShelfModel.nudgeScale(e.key==="]"?.1:-.1)*100)/100});return}if(g&&g.kind==="model"&&(e.key==="c"||e.key==="C")){e.preventDefault();if(!e.repeat)modelChange(g.sysId,sh?sh.name:g.sysId);return}if(g&&g.kind==="model"&&e.key==="Delete"){e.preventDefault();if(!e.repeat)modelRemove(g.sysId,sh?sh.name:g.sysId);return}if(ShelfModel.viewKey(e.key))e.preventDefault();return}
   if(modelPick.open){setInput("kbd");if(modelPickKey(e))e.preventDefault();return}
   // the lower bar's Exit, held on the keyboard (X on the shelf): the hold card stays while the key is down
   if(hx){if(e.key==="Escape")holdExitCancel();e.preventDefault();return}
@@ -4482,20 +4483,21 @@ function pollBody(t){
     if(mode==="museum"){if(padActive)setInput("pad");museumPad(gp,t,B,ax);return}
     if(qm.open&&(mode==="browse"||mode==="details")){if(padActive)setInput("pad");const v=(B(13)||ax[1]>.6)?1:(B(12)||ax[1]<-.6)?-1:0,h=(B(15)||ax[0]>.6)?1:(B(14)||ax[0]<-.6)?-1:0;if(v){if(!prevBtn.qv){qmMove(v);prevBtn.qvT=t+380}else if(t>prevBtn.qvT){qmMove(v);prevBtn.qvT=t+120}}prevBtn.qv=!!v;if(h){if(!prevBtn.qh){qmSide(h);prevBtn.qhT=t+380}else if(t>prevBtn.qhT){qmSide(h);prevBtn.qhT=t+110}}prevBtn.qh=!!h;if(prevBtn[0]&&!B(0))qsHoldStop(); /* only letting go of A ends a hold A began: checking "A not down" every frame cancelled a held Enter / mouse press whenever a pad was plugged in */edge(gp,0,()=>qmPick());edge(gp,1,()=>qmBack());edge(gp,9,()=>qmClose());edge(gp,8,()=>qmClose());return}
     if(window.ShelfModel&&ShelfModel.viewing){
-      if(padActive){setInput("pad");ShelfModel.wake&&ShelfModel.wake()}
+      if(padActive)setInput("pad");
       const lx=ax[0]||0,ly=ax[1]||0,rx2=ax[2]||0,ry2=ax[3]||0;
       const sx=Math.abs(rx2)>.15?rx2:Math.abs(lx)>.15?lx:0,sy=Math.abs(ry2)>.15?ry2:Math.abs(ly)>.15?ly:0;
       if(sx||sy)ShelfModel.padTurn(sx*Math.abs(sx)*.09,-sy*Math.abs(sy)*.06);
-      edge(gp,14,()=>ShelfModel.padTurn(-.3,0));edge(gp,15,()=>ShelfModel.padTurn(.3,0));
+      edge(gp,14,()=>ShelfModel.controls?ShelfModel.focusBtn(-1):ShelfModel.padTurn(-.3,0));edge(gp,15,()=>ShelfModel.controls?ShelfModel.focusBtn(1):ShelfModel.padTurn(.3,0));
       edge(gp,12,()=>ShelfModel.padTurn(0,-.15));edge(gp,13,()=>ShelfModel.padTurn(0,.15));
       const {lt,rt}=trig(gp);if(rt>.08)ShelfModel.padZoom(rt*.03);if(lt>.08)ShelfModel.padZoom(-lt*.03);
       edge(gp,4,()=>ShelfModel.padZoom(-.18));edge(gp,5,()=>ShelfModel.padZoom(.18));
       const mi=rawItem(),sh=cur(),nm=sh?sh.name:(mi&&mi.sysId);
-      edge(gp,0,()=>{if(mi&&mi.kind==="model")modelSetFacing(mi.sysId,nm)});
+      edge(gp,0,()=>{if(ShelfModel.controls)ShelfModel.activateBtn();else if(mi&&mi.kind==="model")modelSetFacing(mi.sysId,nm)});
       edge(gp,8,()=>ShelfModel.rotate90());
+      edge(gp,9,()=>{ShelfModel.toggleControls();modelPrompts()}); // Menu/Start calls the controls up, and dismisses them
       edge(gp,2,()=>{if(mi&&mi.kind==="model")modelChange(mi.sysId,nm)});
       edge(gp,3,()=>{if(mi&&mi.kind==="model")modelRemove(mi.sysId,nm)});
-      edge(gp,1,()=>ShelfModel.close());
+      edge(gp,1,()=>{if(ShelfModel.controls)ShelfModel.setControls(false);else ShelfModel.close()}); // B dismisses controls first, then closes
       prevBtn.v=!!v;prevBtn.h=!!h;return;
     }
     if(modelPick.open){
