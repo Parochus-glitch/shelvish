@@ -2810,7 +2810,7 @@ function qsHints(){if(!qsEl)return;const pad=showPad(),G=(p,k)=>pad?glyph(p):`<s
 // (beta.10) the quick menu drawn once, unseen, while nothing else is going on: its first drawing by the graphics card
 // (the panel is hidden until opened) froze the first open for ~130 ms. Rows built for the game in front, shown at 0.4%
 // opacity for three frames, then hidden again. Never while the shelf moves; retried a few times if it's busy
-function qmPrewarm(n=0){if(qmPrewarm.done||/[?&]noqmwarm\b/.test(location.search)||window.__bisectNoQmWarm)return;const busy=qm.open||mode!=="browse"||sysBusy()||(window.BS_BUSY&&BS_BUSY())||document.hidden;
+function qmPrewarm(n=0){if(qmPrewarm.done||/[?&]noqmwarm\b/.test(location.search)||window.__bisectNoQmWarm)return;const busy=qm.open||mode!=="browse"||!slots.length||app.classList.contains("covers-wait")||sysBusy()||(window.BS_BUSY&&BS_BUSY())||document.hidden;
   if(busy){if(n<6)setTimeout(()=>qmPrewarm(n+1),2000);return}qmPrewarm.done=true;
   try{qsBuild();qm.sub=null;qm.pv=null;qsRender()}catch(e){return}app.classList.add("qm-warm");
   requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>app.classList.remove("qm-warm"))))}
@@ -4330,7 +4330,7 @@ function frameWatch(t){const gap=t-fw.prev;fw.prev=t;if(gap<=0||gap>250)return;
 const SMOOTH_OFF={halo:".sel-halo{display:none!important}",haloBlur:".sel-halo{filter:none!important}",reflect:"*{-webkit-box-reflect:none!important}",selShadow:".slot.sel .f-front,.slot.sel .f-back{box-shadow:none!important}",glare:".glare,.f-front::after,.f-back::after{display:none!important}",dim:".dim{display:none!important}",bg:".bg-layer{display:none!important}",canvas:".theme-canvas{display:none!important}",vignette:".vignette{display:none!important}",blur:"*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}"};
 // the press that closed Settings (A on a row, Enter held a moment) must not land on the shelf: the pad's held buttons wait to
 // be let go (dimPad's swallow), the keyboard's Enter repeats are dropped until a key goes up
-function holdInput(){dimSwallowPad=true;keySwallow=true}
+function holdInput(){dimSwallowPad=true;dimSwallowAt=performance.now();keySwallow=true}
 async function smoothTest(){
   api.log&&api.log(`smoothness test: asked (screen: ${mode}${smoothTest.on?", already running":""})`);
   if(smoothTest.on||mode!=="browse"||!cur())return false;smoothTest.on=true;
@@ -4776,7 +4776,7 @@ let coversShownOnce=false;
 // the whole shelf fading up ("fade"), or straight in with no logo ("off").
 const SPLASH_T0=performance.now();let revealedAt=0;
 let shelfShown=false,revealDone=false;
-setTimeout(()=>{if(!revealDone){revealDone=true;shelfShown=true;revealedAt=revealedAt||performance.now();app.classList.remove("covers-wait");afterReveal()}const sp=document.getElementById("splash");if(sp&&!sp.classList.contains("out")){app.classList.remove("covers-wait");sp.classList.add("out");setTimeout(()=>{sp.remove();try{window.__splash&&window.__splash.worker.terminate()}catch{}},900)}},5000); // never stuck on the logo (and its drawing thread goes with it, as in revealShelf)
+setTimeout(()=>{if(!revealDone&&slots.length){revealDone=true;shelfShown=true;revealedAt=revealedAt||performance.now();app.classList.remove("covers-wait");afterReveal()}const sp=document.getElementById("splash");if(sp&&!sp.classList.contains("out")){app.classList.remove("covers-wait");sp.classList.add("out");setTimeout(()=>{sp.remove();try{window.__splash&&window.__splash.worker.terminate()}catch{}},900)}},5000); // never stuck on the logo (and its drawing thread goes with it, as in revealShelf)
 function introStyle(){const v=cfgInfo&&cfgInfo.config.ui.bootIntro||(document.documentElement.dataset.intro)||"ripple";const s=["ripple","fade","off"].includes(v)?v:"ripple";return s==="ripple"&&reduced()?"fade":s} // Reduce motion: the cases fade up instead of rippling in
 // Settings → Display → Open into: "last" (where you left off), "home" (the Home shelf) or "museum" (the museum opens
 // right after the start-up logo; B from it lands on the shelf as usual). Read once, at the first start-up build.
@@ -4809,8 +4809,9 @@ function revealShelf(){
     if(S&&S.ready){S.onDone=fire;S.worker.postMessage({play:true});setTimeout(()=>fire(null),2200)}
     else fire(null)},Math.max(150,600-(performance.now()-SPLASH_T0)))}
 function holdForCovers(){
-  coversShownOnce=true;app.classList.add("covers-wait");const t0=performance.now();
-  const show=()=>{if(shelfShown)return;shelfShown=true;bootMark(performance.now()-t0>900?"shown-timeout":"shown");revealShelf()};
+  coversShownOnce=true;if(revealDone||shelfShown){app.classList.remove("covers-wait");return} /* the 5 s safety reveal already happened (a slow first scan): never hide the scene again — nothing would un-hide it */
+  app.classList.add("covers-wait");const t0=performance.now();
+  const show=()=>{app.classList.remove("covers-wait");if(shelfShown)return;shelfShown=true;bootMark(performance.now()-t0>900?"shown-timeout":"shown");revealShelf()};
   const check=()=>{
     if(performance.now()-t0>900)return show();
     const near=mounted().filter(s=>Math.abs(slots.indexOf(s)-sel)<=4);
@@ -4904,7 +4905,7 @@ async function audioOutputs(){let list=[];try{list=(await navigator.mediaDevices
 /* Dim the screen after a quiet spell (ui.dimMinutes; 0 = never): a black veil fades over everything. Not while a game,
    a boot video or the museum's TV plays, nor while Shelvish isn't the window in front (a trailer, another app). Any
    input lifts it, and that input is used up by the waking (it doesn't also move or press anything). */
-let keySwallow=false,dimOn=false,dimAt=performance.now(),dimEl=null,dimSwallowPad=false,dimClickUntil=0,dimPausedMuseum=false;
+let keySwallow=false,dimOn=false,dimAt=performance.now(),dimEl=null,dimSwallowPad=false,dimSwallowAt=0,dimClickUntil=0,dimPausedMuseum=false;
 function dimTouch(){dimAt=performance.now()}
 function dimAllowed(){if(mode==="launch"||mode==="boot"||document.hidden||!document.hasFocus())return false;if(mode==="museum"){try{if(Museum.tvPowered&&Museum.tvPowered()&&Museum.tvMeta())return false}catch{}}return true}
 function dimCheck(){const mins=+uiNow().dimMinutes||0;if(dimOn)return;if(!mins||!dimAllowed()){dimAt=performance.now();return}if(performance.now()-Math.max(dimAt,lastInputAt)>mins*60000)dimStart()}
@@ -4930,8 +4931,9 @@ addEventListener("mousemove",e=>{if((Math.abs(e.movementX)+Math.abs(e.movementY)
 function dimPad(gp,t){let act=false;const bs=gp.buttons;for(let i=0;i<bs.length;i++)if(bs[i]&&bs[i].pressed){act=true;break}
   if(!act&&gp.mapping==="standard"){const a=gp.axes||[];for(let i=0,n=Math.min(4,a.length);i<n;i++)if(Math.abs(a[i])>.5){act=true;break}} // (beta.8: a non-standard pad's trigger can rest at -1 on one of these axes: it looked held forever)
   if(act)dimAt=t;
-  if(dimOn&&act){dimWake();dimSwallowPad=true}
+  if(dimOn&&act){dimWake();dimSwallowPad=true;dimSwallowAt=t}
   if(!dimSwallowPad)return false;
+  if(t-dimSwallowAt>1500){dimSwallowPad=false;for(let i=0;i<bs.length;i++){prevBtn[i]=!!(bs[i]&&bs[i].pressed);tapAt[i]=0}prevBtn.h=prevBtn.v=true;held.dir=0;return false} /* a pad with a resting axis/button (the Thor's built-in controls) never reads "let go": the swallow expires instead of eating the shelf's controller for good (Settings reads the pad itself, so it worked there) */
   if(act){for(let i=0;i<bs.length;i++)prevBtn[i]=!!(bs[i]&&bs[i].pressed)||!!prevBtn[i];prevBtn.h=prevBtn.v=true;held.dir=0;quitHoldAt=0;return true}
   dimSwallowPad=false;for(let i=0;i<bs.length;i++)tapAt[i]=0;return false}
 // Settings → applies one or more ui keys at once (the whole set at start-up)
@@ -5288,7 +5290,8 @@ window.Shelf={
     if(!s.img||!(g.art&&g.art.front))continue;paintEdge(s.el,g,stOf(g));artSwapQueue(s);n++} /* decoded first, one swap per frame, never mid-slide (Android first; desktop's burst of swaps was the same hitch when a scan's covers landed) */
     // a case still waiting for its generated cover would otherwise paint that over the real picture a moment later
     if(coverQ.length)coverQ=coverQ.filter(q=>!(q.g&&want.has(String(q.g.id))&&q.g.art&&q.g.art.front));
-    if(ANDROID&&mode==="museum"&&window.Museum&&Museum.refreshArt)Museum.refreshArt([...want],x=>musArtOf(x._g)); /* (0.3.5) and on the museum's wall */return n},
+    if(ANDROID&&mode==="museum"&&window.Museum&&Museum.refreshArt)Museum.refreshArt([...want],x=>musArtOf(x._g)); /* (0.3.5) and on the museum's wall */
+    const cg=curGame();if(cg&&want.has(String(cg.id)))bsSelectSoon(); /* the bottom screen's case gets its artwork as it lands, not on the next move */return n},
   // Settings → Museum → "Choose what's on": the museum opens at the TV with its guide up (the TV is switched on if it's off)
   openTvGuide:()=>{if(mode!=="browse"&&mode!=="details")return false;if(!musStyle().tv&&cfgInfo){const ui=cfgInfo.config.ui;ui.museumStyle=Object.assign({},ui.museumStyle||{},{tv:true});api.saveConfig(cfgInfo.config).catch(()=>{})}musGuideNext=true;openMuseum();if(mode!=="museum"){musGuideNext=false;return false}return true},
   config:()=>cfgInfo
@@ -5424,13 +5427,12 @@ addEventListener("blur",()=>document.body.classList.add("idle-bg"));addEventList
 const BOOT={t0:performance.now(),marks:[],gaps:[],last:"start"};
 function bootMark(n){if(!BOOT.done){const t=Math.round(performance.now()-BOOT.t0);BOOT.marks.push(n+"@"+t);BOOT.last=n}}
 (function bootWatch(){let prev=performance.now();const f=now=>{const gap=now-prev;prev=now;if(gap>40&&!document.hidden)BOOT.gaps.push(Math.round(now-BOOT.t0)+":"+Math.round(gap)+"("+BOOT.last+")");if(now-BOOT.t0<20000)requestAnimationFrame(f);else{BOOT.done=true;api.log&&api.log(`startup: ${BOOT.marks.join(" ")} | late frames (at:ms(after)): ${BOOT.gaps.slice(0,40).join(" ")||"none"}`)}};requestAnimationFrame(f)})();
-async function start(){bootMark("fonts");
+async function start(){bootMark("fonts");requestAnimationFrame(poll); /* the controller works from the start, even while a slow first scan is still running (touch already did) */
   // last session's library first (instant shelves), then a real scan; rebuild only if it differs
   const cached=api.cachedLibrary?await api.cachedLibrary().catch(()=>null):null;
   if(cached&&cached.length){bootMark("cache");await refresh(false,cached);bootMark("built");const afterReveal=()=>new Promise(r=>{const w=()=>revealedAt&&performance.now()-revealedAt>1200?r():setTimeout(w,200);w()}); /* the background rescan waits until the shelf is in: it keeps the PC busy */
     afterReveal().then(()=>api.scanIfChanged?api.scanIfChanged():api.scan()).then(fresh=>{const same=!!(fresh&&fresh.unchanged)||JSON.stringify(fresh)===JSON.stringify(cached);bootMark(same?"scan-same":"scan-changed");if(!same){if((mode==="browse"||mode==="details")&&!sysBusy())refresh(true,fresh);else pendingLib=fresh}}).catch(()=>{})}
   else await refresh(false);
-  requestAnimationFrame(poll); // the controller works as soon as the shelf is up, not after themes load
   await reloadThemes();bootMark("themes");renderHints();raInit();
   if(!cfgInfo||!cfgInfo.config.setupDone)Setup.open({wizard:true});
 }
