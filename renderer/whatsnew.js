@@ -8,6 +8,22 @@
 //   sections: [{ h, items: [[headline, more]] }] }; newest first.
 window.BS_WHATSNEW = [
   {
+    version: '1.14.9.0', android: '1.14.9.0', date: '2026-12-19', title: "Faster loading, no freezes",
+    highlights: [
+      "Covers and console models load much faster, without freezing the app",
+      "Pinning Shelvish to the Windows taskbar or Start menu now sticks"
+    ],
+    platforms: [
+      "All platforms: Windows portable, Linux AppImage and Android builds. Downloading console models uses the desktop app."
+    ],
+    sections: [
+      { h: "Fixed", items: [
+        ["Faster cover and model loading", "Cover thumbnails are now shrunk by a pool of workers instead of one at a time, WebP covers get thumbnails too, and made thumbnails are kept in a bounded memory cache so repeat shelf visits do not re-read them. Console model textures are capped and resized off the main thread, and neighbouring shelves' models preload while idle \u2014 so stepping to a console no longer stalls, and the whole app no longer freezes while images load."],
+        ["Windows pin sticks", "The portable build unpacks to a temp folder, so pinning the running window pinned a path that vanished on close and Windows claimed the app had moved. Shelvish now carries a stable app identity and relaunches from the real portable file. Unpin the old broken shortcut and pin once more; it will stick."]
+      ] }
+    ]
+  },
+  {
     version: '1.14.8.0', android: '1.14.8.0', date: '2026-12-18', title: "Console viewer opens clean",
     highlights: [
       "The console viewer opens clean \u2014 just the console and its reflection, no block of controls up front",
