@@ -18,6 +18,26 @@ const linux = require('./main/linux'); // (Linux / Steam Deck only)
 const steamdeck = require('./main/steamdeck'); // (beta.8) Steam Deck: where Shelvish runs, Add Shelvish to Steam
 const linuxpad = require('./main/linuxpad'); // (beta.9) Linux: hold Select + Start to close the game
 paths.setAppRoot(linux.isLinux ? linux.appRoot(app.isPackaged, __dirname) : app.isPackaged ? (process.env.PORTABLE_EXECUTABLE_DIR || path.dirname(process.execPath)) : __dirname);
+// Windows identity: the portable exe unpacks into TEMP and that copy is deleted on close, so pinning
+// the running window pinned a path that then vanished ("the app has moved — delete the shortcut?").
+// A stable AppUserModelID plus a relaunch command naming the real portable file (and a Start Menu
+// shortcut carrying the same ID) makes pins point at the file Larry actually keeps.
+const APP_USER_MODEL_ID = 'io.github.shelvish';
+if (process.platform === 'win32') { try { app.setAppUserModelId(APP_USER_MODEL_ID); } catch {} }
+const realExe = () => process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
+function windowsIdentity() {
+  if (process.platform !== 'win32' || !app.isPackaged) return;
+  try {
+    if (win && win.setAppDetails) win.setAppDetails({ appId: APP_USER_MODEL_ID, relaunchCommand: `"${realExe()}"`, relaunchDisplayName: 'Shelvish' });
+  } catch {}
+  try { // Start Menu shortcut with the same ID, target = the real file; refreshed if it moved
+    const lnk = path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Shelvish.lnk');
+    let cur = null; try { cur = shell.readShortcutLink(lnk); } catch {}
+    if (!cur || cur.target !== realExe() || cur.appUserModelId !== APP_USER_MODEL_ID)
+      shell.writeShortcutLink(lnk, 'replace', { target: realExe(), cwd: path.dirname(realExe()), description: 'Shelvish', appUserModelId: APP_USER_MODEL_ID });
+  } catch {}
+}
+
 const config = require('./main/config');
 const windowmode = require('./main/windowmode'); // (a PC game's own window mode: Details → Window)
 const presence = require('./main/presence'); // (Discord Rich Presence while a game runs: Settings → Display)
@@ -358,6 +378,7 @@ function createWindow() {
     title: 'Shelvish',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
+  windowsIdentity();
   win.once('ready-to-show', () => { if (alive() && !win.isVisible()) win.show(); });
   setTimeout(() => { if (alive() && !win.isVisible()) win.show(); }, 4000); // never left hidden
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
