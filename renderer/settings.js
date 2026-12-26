@@ -192,7 +192,7 @@ function build(){
   // (beta.4) Custom games: the Ports launchers (Quiver, RecompLauncher) and any program added by hand
   // (Shelvish) desktop only: on Android a port installs as a normal app beside the others, and
   // Settings → Games → Ports & custom APKs puts it on Custom — no Quiver folder to detect
-  ...(ANDROID?[]:[{g:"Games",id:"custom",name:"Custom games",ic:"pc",lead:"Quiver Launcher and RecompLauncher games go on the Ports shelf. Programs you add yourself go on Custom, or on PC or a console's shelf if you choose their Platform.",rows:[{t:"dyn",fn:customRows}]},]),
+  ...(ANDROID?[]:[{g:"Games",id:"custom",name:"Custom games",ic:"pc",lead:"Everything installed through Quiver Launcher — games, compilations, tools and emulators — and RecompLauncher's games go on the Ports shelf. Programs you add yourself go on Custom, or on PC or a console's shelf if you choose their Platform.",rows:[{t:"dyn",fn:customRows}]},]),
   {g:"Look & sound",id:"display",name:"Display",ic:"display",lead:"How the shelf looks from the couch.",rows:[
     // (1.78) no peek: the page stays put and takes on the theme's colour at once; the shelf behind switches once you stop on a
     // theme (stepping through them quickly used to fade the page out and in and cross-fade the shelf on every step)
@@ -916,7 +916,7 @@ function covLoad(force){if(!api.pcCoverMissing||COV.loading||(COV.n!=null&&!forc
 function customRows(){if(!pcSt)setTimeout(pcStatus,0);cfg.pc=cfg.pc||{epic:true,quiver:true,quiverPath:"",custom:[]};const pc=cfg.pc;if(!Array.isArray(pc.custom))pc.custom=[];const rows=[];
   const again=()=>{pcSt=null;changed({rescan:true})};
   if(!ANDROID){rows.push({t:"head",text:"Ports — Quiver & RecompLauncher"});
-  rows.push(T("Show Quiver's games","pc.quiver",true,"Every game Quiver Launcher has actually downloaded (recomps, PC ports) gets a case on the Ports shelf, in its original game's box where that can be found; games only added to Quiver's library stay off. Shelvish starts them from their own folders; updates stay in Quiver.",{rescan:true,keys:"quiver recomp recomps ports launcher"}));
+  rows.push(T("Show Quiver's games","pc.quiver",true,"Everything Quiver Launcher has actually downloaded — recomps and PC ports, compilations and launcher apps, tools and emulators — gets a case on the Ports shelf, in its original game's box where there is one; entries only added to Quiver's library stay off. Shelvish starts them from their own folders; updates stay in Quiver.",{rescan:true,keys:"quiver recomp recomps ports launcher compilation tool emulator"}));
   rows.push(A("Quiver Launcher folder",()=>pcSt&&pcSt.quiver?"Found":"Find","Shelvish looks where Quiver usually keeps its library. A portable copy — unzipped anywhere, an external drive included — is found with Find (every drive is searched, a few folders deep), or choose its folder.",async()=>{
     toast("Looking for Quiver Launcher…");const d=await Promise.resolve(api.findQuiver&&api.findQuiver()).catch(()=>"");
     if(d){pc.quiverPath=d;again();toast("Found Quiver Launcher in "+d)}
