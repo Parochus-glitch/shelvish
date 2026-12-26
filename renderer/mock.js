@@ -138,8 +138,9 @@ window.shelvish={
         const def=consoles.find(x=>x.id===c.shelf),sc=config.systems[c.shelf];if(!def||!sc||!sc.enabled){back.push(c);continue}
         let sh=out.find(x=>x.id===def.id);if(!sh){sh={id:def.id,kind:"console",name:def.name,emulatorName:def.emulatorName,hasEmulator:false,games:[]};out.push(sh)}sh.games.push(item(c))}
       const mine=[...((config.pc&&config.pc.custom)||[]).filter(c=>!c.shelf).concat(back).map(item)];
-      // (Shelvish) Quiver/RecompLauncher games sit on Ports, in their original game's box
-      out.push({id:"ports",kind:"steam",name:"Ports",games:[{kind:"steam",source:"quiver",id:"quiver-quarantine",...own("quiver-quarantine","Quarantine"),platform:"ports",art:{}},{kind:"steam",source:"recomp",id:"recomp-zelda64",title:"Zelda 64: Recompiled",artTitle:"The Legend of Zelda: Majora's Mask",boxPlat:"n64",platform:"ports",art:{}}]});
+      // (Shelvish) everything from Quiver sits on Ports (compilations, tools and emulators too), beside
+      // RecompLauncher's games; a port wears its original game's box, the rest Quiver's art or the placeholder
+      out.push({id:"ports",kind:"steam",name:"Ports",games:[{kind:"steam",source:"quiver",id:"quiver-quarantine",...own("quiver-quarantine","Quarantine"),platform:"ports",art:{}},{kind:"steam",source:"recomp",id:"recomp-zelda64",title:"Zelda 64: Recompiled",artTitle:"The Legend of Zelda: Majora's Mask",boxPlat:"n64",platform:"ports",art:{}},{kind:"steam",source:"quiver",id:"quiver-halo-collection",title:"Halo Collection Launcher",platform:"ports",noOrigBox:true,art:{}},{kind:"steam",source:"quiver",id:"quiver-save-tool",title:"Save Tool",platform:"ports",noOrigBox:true,art:{}},{kind:"steam",source:"quiver",id:"quiver-ares",title:"ares",platform:"ports",noOrigBox:true,art:{}}]});
       out.push({id:"custom",kind:"steam",name:"Custom",games:mine})}
     const apps=["stremio","nuvio"].filter(a=>config.apps[a].enabled&&config.apps[a].path).map(a=>({kind:"app",id:"app-"+a,appId:a,title:a==="stremio"?"Stremio":"Nuvio",path:config.apps[a].path,art:{}}));
     if(apps.length)out.push({id:"media",kind:"apps",name:"Media",games:apps});

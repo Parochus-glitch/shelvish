@@ -14,7 +14,8 @@ window.BS_WHATSNEW = [
       "Every theme in the quick menu, under Look & sound",
       "Details: the case no longer flickers as it turns, and other cases' reflections are gone from behind it",
       "Museum: stepping back from a side display no longer freezes the room",
-      "Game details and box art are matched a whole console at a time, outside the app itself (Windows and Linux)"
+      "Game details and box art are matched a whole console at a time, outside the app itself (Windows and Linux)",
+      "Ports: everything from Quiver sits there now, compilations, tools and emulators included"
     ],
     platforms: [
       "All platforms: the new themes, the quick menu, and the Details and museum fixes.",
@@ -36,6 +37,9 @@ window.BS_WHATSNEW = [
       ] },
       { h: "Faster", items: [
         ["Matching games to the database", "When a console is scanned, and before a box art run, its games are now matched to the game database in one go by a small Rust program, instead of one by one in the app itself. The matches are the same as before. Android keeps the way it had."]
+      ] },
+      { h: "Changed", items: [
+        ["Everything from Quiver on Ports", "Quiver compilations and launcher apps, tools and emulators used to land on Custom; now anything installed through Quiver sits on the Ports shelf. One with no single original game wears Quiver's own art instead of a guessed box. Programs you add yourself still go on Custom, and RecompLauncher is unchanged."]
       ] }
     ]
   },

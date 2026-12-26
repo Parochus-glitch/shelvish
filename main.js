@@ -801,14 +801,14 @@ async function buildLibrary() {
   // (Epic's), Steam's, or none: a made-up case)
   const MINE_SRC = new Set(['custom', 'quiver', 'recomp']); // (supalii) Details shows these games' program and launch options
   const pcGame = g => { const sid = STORE_SRC.has(g.source) ? pcgames.steamIdOf(g.title) : null, l = sid ? steamart.local(sid) : {};
-    const chosen = pccovers.cover(g.id), box = !chosen && (boxOn || g.shelf === 'ports') && pccovers.consoleCover(g.id), auto = !chosen && !box && pccovers.autoCover(g.id); // (Shelvish: a port wears its original game's box whether or not console box art is on for PC games)
+    const chosen = pccovers.cover(g.id), box = !chosen && !g.noOrigBox && (boxOn || g.shelf === 'ports') && pccovers.consoleCover(g.id), auto = !chosen && !box && pccovers.autoCover(g.id); // (Shelvish: a port wears its original game's box whether or not console box art is on for PC games; a Quiver compilation/tool/emulator has no original box, so Quiver's capsule or the filled placeholder stands)
     const fCover = (!chosen && !box && !auto && g.exe) ? pccovers.folderCover(g.exe) : null;
     const cPlat = (box || chosen) ? (g.plat || pccovers.consolePlat(g.id)) : null;
     const front = chosen || box || auto || fCover || l.front; // (Shelvish: box = its console box, Settings → PC games → Console box art)
     // (its size: its folder as measured in the background, until then what Epic says it installed (a game can download
     // more itself, MTG Arena does); Steam's games bring their own)
     const sizeBytes = g.installed === false ? 0 : (SIZED_SRC.has(g.source) && g.dir ? dirsize.get(g.dir) : 0) || g.installSize || 0;
-    return { kind: 'steam', source: g.source, id: g.id, title: g.title, ...(MINE_SRC.has(g.source) && g.exe ? { exe: g.exe, ...(g.args ? { args: g.args } : {}) } : {}), ...(g.shelf ? { platform: g.shelf } : {}), ...(g.artTitle ? { artTitle: g.artTitle } : {}), ...(g.installed === false ? { installed: false } : {}), ...(sizeBytes ? { sizeBytes } : {}), ...(sid ? { info: steamart.gameInfo(sid) } : {}), ...(cPlat || g.plat ? { boxPlat: cPlat || g.plat } : {}), artFrom: (cPlat || box) ? 'console' : chosen ? 'yours' : auto ? 'store' : fCover ? 'folder' : l.front ? 'steam' : '', art: { front: fileUrl(front), hero: fileUrl(l.hero), icon: g.icon || undefined, ...boxParts((box || (chosen && cPlat)) && g.id) } }; };
+    return { kind: 'steam', source: g.source, id: g.id, title: g.title, ...(MINE_SRC.has(g.source) && g.exe ? { exe: g.exe, ...(g.args ? { args: g.args } : {}) } : {}), ...(g.shelf ? { platform: g.shelf } : {}), ...(g.artTitle ? { artTitle: g.artTitle } : {}), ...(g.noOrigBox ? { noOrigBox: true } : {}), ...(g.installed === false ? { installed: false } : {}), ...(sizeBytes ? { sizeBytes } : {}), ...(sid ? { info: steamart.gameInfo(sid) } : {}), ...(!g.noOrigBox && (cPlat || g.plat) ? { boxPlat: cPlat || g.plat } : {}), artFrom: (cPlat || box) ? 'console' : chosen ? 'yours' : auto ? 'store' : fCover ? 'folder' : l.front ? 'steam' : '', art: { front: fileUrl(front), hero: fileUrl(l.hero), icon: g.icon || undefined, ...boxParts((box || (chosen && cPlat)) && g.id) } }; };
   pcAutoCovers([...epic, ...mine]);
   // (beta.10) a game added by hand can be moved to the PC shelf (Settings → Custom games → the game → Shelf); (supalii's
   // fork) or to a console's shelf, beside its ROMs: it's still started as its own program, not through the emulator. A
@@ -819,7 +819,7 @@ async function buildLibrary() {
     if (sh) { sh.games.push(...games); continue; }
     const sc = cfg.systems[def.id], emu = (sc && sc.emulator) || (def.retro && cfg.retroarch ? cfg.retroarch : '');
     shelves.push({ id: def.id, kind: 'console', name: def.name, emulatorName: emuShown(def, emu), hasEmulator: !!emu && paths.isFile(emuPath(emu)), emulator: emu, emulatorIcon: emu ? fileUrl(await iconQuick(emu)) : null, gameArgs: sc.gameArgs, bootOnLaunch: sc.bootOnLaunch !== false, useIpl: def.id === 'gc' && !!sc.useIpl, insertAnim: sc.insertAnim !== false, games }); }
-  const toPc = mine.filter(g => g.shelf === 'pc'), onPorts = mine.filter(g => g.shelf === 'ports'), onCustom = mine.filter(g => !g.shelf); // (Shelvish: Quiver/RecompLauncher games on Ports, hand-added on Custom)
+  const toPc = mine.filter(g => g.shelf === 'pc'), onPorts = mine.filter(g => g.shelf === 'ports'), onCustom = mine.filter(g => !g.shelf); // (Shelvish: everything from Quiver, and RecompLauncher's games, on Ports; hand-added on Custom)
   onCustom.push(...back); // (a program whose console's shelf is switched off; the line above stays self-contained: android-app/ci/issues-test.js runs it on its own)
   if (epic.length || toPc.length) pcShelf = pcShelf.concat([...epic, ...toPc].map(pcGame)).sort((a, b) => String(a.title).localeCompare(String(b.title), undefined, { sensitivity: 'base' }));
   pcShelf.forEach(g => { if (!g.source && g.artFrom == null) { const chosen = pccovers.cover(g.id), box = !chosen && boxOn && pccovers.consoleCover(g.id), cPlat = (box || chosen) ? pccovers.consolePlat(g.id) : null; if (cPlat && !g.boxPlat) g.boxPlat = cPlat; g.artFrom = g.art && g.art.front ? (cPlat ? 'console' : chosen ? 'yours' : box ? 'console' : 'steam') : ''; } }); // (Steam's own games)
@@ -1993,12 +1993,12 @@ const PC_SYSTEM = { epic: 'Epic Games', folder: 'PC', quiver: 'Quiver', recomp: 
 let pcBoxBusy = false; const pcBoxNone = new Set(); // (games with no console release, this session: looked up once)
 async function pcConsoleBoxes(games) {
   if (pcBoxBusy || !covers.readyIndex()) return;
-  const want = games.filter(g => g && g.id && g.title && !pcBoxNone.has(g.id) && !pccovers.cover(g.id) && !pccovers.consoleCover(g.id) && (g.platform === 'ports' || (cfg.pc && cfg.pc.consoleBox))); if (!want.length) return; // (Shelvish: a port's original box is always wanted)
+  const want = games.filter(g => g && g.id && g.title && !g.noOrigBox && !pcBoxNone.has(g.id) && !pccovers.cover(g.id) && !pccovers.consoleCover(g.id) && (g.platform === 'ports' || (cfg.pc && cfg.pc.consoleBox))); if (!want.length) return; // (Shelvish: a port's original box is always wanted; a Quiver compilation/tool/emulator has none to find)
   pcBoxBusy = true; let made = 0;
   try {
     for (const g of want) {
       if (launcher.isRunning() || launching) break;
-      const box = (g.artTitle && g.boxPlat ? covers.originalBox(g.artTitle, g.boxPlat, cfg.ui.artRegion) : null) || (g.platform === 'ports' ? covers.portBox(g.artTitle || g.title, cfg.ui.artRegion) || covers.consoleBox(g.artTitle || g.title, cfg.ui.artRegion) : covers.consoleBox(g.title, cfg.ui.artRegion)); // (Shelvish: a port with no known console still finds its original box by exact title) if (!box) { pcBoxNone.add(g.id); continue; } // (Shelvish: original console first)
+      const box = (g.artTitle && g.boxPlat ? covers.originalBox(g.artTitle, g.boxPlat, cfg.ui.artRegion) : null) || (g.platform === 'ports' ? (g.artTitle ? covers.portBox(g.artTitle, cfg.ui.artRegion) || covers.consoleBox(g.artTitle, cfg.ui.artRegion) : null) : covers.consoleBox(g.title, cfg.ui.artRegion)); // (Shelvish: a port with no known console still finds its original box by exact title; no artTitle, no guessed box) if (!box) { pcBoxNone.add(g.id); continue; } // (Shelvish: original console first)
       // the back and spine first (when that release's are scanned), the front last: the front is what says the game is done
       for (const [part, url] of [['back', box.back], ['spine', box.spine], ['', box.url]]) {
         if (!url) continue; const buf = await fetchImage(url); if (!buf) continue;
