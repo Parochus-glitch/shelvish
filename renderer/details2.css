@@ -24,9 +24,14 @@
 #app.dv2.details-open .slot:not(.sel){pointer-events:none}
 #app.dv2 .slot:not(.sel)>.box>.face{transition:opacity .4s ease}
 #app.dv2.details-open .slot:not(.sel)>.box>.face{opacity:0}
-#app.dv2 .slot.sel>.box:not(.free){transition:transform var(--slide,.58s) cubic-bezier(.34,.1,.2,1),rotate .45s cubic-bezier(.34,.1,.2,1)}
-#app.dv2.details-open .slot.sel>.box{rotate:y 9deg}
-#app.dv2.details-open .floor,#app.dv2.details-open .sel-halo{opacity:0}
+/* (Shelvish) and their reflections with them: left on, they stood as pale slabs over the Details page */
+#app.dv2 .slot:not(.sel)>.box::after{transition:opacity .4s ease}
+#app.dv2.details-open .slot:not(.sel)>.box::after{opacity:0}
+#app.dv2 .slot.sel>.box:not(.free){transition:transform var(--slide,.58s) cubic-bezier(.34,.1,.2,1)}
+/* (Details' small turn of the case is in its own transform: app.js caseTurn) the scene and the chosen case keep their own
+   layers all the time, so Details' shrink-and-slide only moves them; a case's back is drawn only while it's turned or spun */
+#app.dv2 #scene,#app.dv2 .slot.sel>.box{will-change:transform}
+#app.dv2 .slot:not(.showback)>.box:not(.free)>.f-back{visibility:hidden}#app.dv2.details-open .floor,#app.dv2.details-open .sel-halo{opacity:0}
 #app.dv2.details-open .hud-top .tabs,#app.dv2.details-open .hud-top .right{opacity:0!important;pointer-events:none!important}
 #app.dv2 .hud-top .right{transition:opacity .3s}
 /* under the case: Inspect, for the mouse (R3 / V from the controller and keyboard) */
@@ -58,8 +63,15 @@
   #app.dv2.details-open #details{opacity:1;visibility:visible;transform:none;transition:transform .55s cubic-bezier(.22,.9,.25,1),opacity .35s .06s,visibility 0s}
 }
 /* the section bar: pinned at the top of the page, the one you're in underlined */
-#app.dv2 .dv-nav{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:calc(4 * var(--u));margin:0 calc(-24 * var(--u));padding:calc(30 * var(--u)) calc(24 * var(--u)) calc(10 * var(--u));
-  background:linear-gradient(180deg,rgba(8,9,14,.95) 80%,rgba(8,9,14,0));-webkit-mask-image:linear-gradient(90deg,transparent,#000 calc(24 * var(--u)));mask-image:linear-gradient(90deg,transparent,#000 calc(24 * var(--u)))}
+#app.dv2 .dv-nav{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:calc(4 * var(--u));margin:0 calc(-24 * var(--u));padding:calc(30 * var(--u)) calc(24 * var(--u)) calc(10 * var(--u))}
+/* ((T)rustyShelf) the strip that hides what scrolls under the section names comes in as the page scrolls: at the top of the
+   page there's nothing under it, and it stood out as a dark block on the backdrop */
+#app.dv2 .dv-nav::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(8,9,14,.95) 80%,rgba(8,9,14,0));
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 calc(24 * var(--u)));mask-image:linear-gradient(90deg,transparent,#000 calc(24 * var(--u)))}
+@supports (animation-timeline:scroll()){
+  #app.dv2 .dv-nav::before{animation:dvNavIn linear both;animation-timeline:scroll(nearest);animation-range:0 48px}
+  @keyframes dvNavIn{from{opacity:0}to{opacity:1}}
+}
 #app.dv2 .dv-navt{display:flex;gap:calc(4 * var(--u));min-width:0;overflow:hidden}
 #app.dv2 .dv-t{position:relative;font:500 calc(14.5 * var(--u)) var(--ui);color:var(--dim);padding:calc(8 * var(--u)) calc(12 * var(--u));border-radius:calc(10 * var(--u));cursor:pointer;white-space:nowrap;transition:color .16s,background .16s}
 #app.dv2 .dv-t:hover{color:#fff;background:rgba(255,255,255,.05)}
@@ -253,7 +265,6 @@ body.pad-input #app.dv2 #details #dMenu .btn.pad-focus,body.pad-input #app.dv2 #
   #app.dv2 .dv-cap{display:none}
 }
 body.reduce-motion #app.dv2 .slot.sel>.box{transition:none}
-body.reduce-motion #app.dv2 .slot.sel>.box{rotate:none}
 
 /* ---------- (beta.12) the screenshot viewer (app.js openShotView): full screen over Details, grown out of the thumbnail
    (--ox / --oy: its centre) and shrunk back into it; only opacity and transform move ---------- */

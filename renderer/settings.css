@@ -213,6 +213,10 @@ body.bss-reduce #bss,body.reduce-motion #bss{transition-duration:.12s}
 .bss-root.narrow .bss-row .nm{white-space:normal}
 .bss-root.narrow .bss-val .txt{min-width:150px}
 .bss-root.narrow .bss-bar{width:160px}
+/* the theme grid opens with A: closed, the chosen tile has a quiet ring; open, a bright one and the other tiles brighten */
+.bss-row.cur.theme .bss-tile.on{box-shadow:inset 0 0 0 2px rgba(255,255,255,.6),0 10px 26px -8px rgba(0,0,0,.6)}
+.bss-root.tgrid .bss-row.cur.theme .bss-tile{opacity:.8}
+.bss-root.tgrid .bss-row.cur.theme .bss-tile.on{opacity:1;box-shadow:0 0 0 3px #6b8cff,inset 0 0 0 2px #fff,0 12px 30px -8px rgba(107,140,255,.7)}
 .bss-root.narrow .bss-tile{width:84px;height:72px}.bss-root.narrow .bss-tile span{font-size:12.5px;padding:14px 7px 5px}
 .bss-root.narrow .bss-hints,.bss-root.narrow .bss-osk{left:360px}
 .bss-root.narrow .bss-pill .h{padding:6px 11px;font-size:16.5px;gap:8px}

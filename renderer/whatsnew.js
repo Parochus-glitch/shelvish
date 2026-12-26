@@ -8,6 +8,38 @@
 //   sections: [{ h, items: [[headline, more]] }] }; newest first.
 window.BS_WHATSNEW = [
   {
+    version: '1.15.0.0', android: '1.15.0.0', date: '2026-12-25', title: "Seventeen new themes from upstream, and a steadier shelf, Details page and museum",
+    highlights: [
+      "Seventeen new themes, from Nebula and Event Horizon to Rainy Night and Desert Night",
+      "Every theme in the quick menu, under Look & sound",
+      "Details: the case no longer flickers as it turns, and other cases' reflections are gone from behind it",
+      "Museum: stepping back from a side display no longer freezes the room",
+      "Game details and box art are matched a whole console at a time, outside the app itself (Windows and Linux)"
+    ],
+    platforms: [
+      "All platforms: the new themes, the quick menu, and the Details and museum fixes.",
+      "Windows and Linux: the faster game database.",
+      "Linux and Android: moving themes wait while the shelf slides, unless you turn that off."
+    ],
+    sections: [
+      { h: "New", items: [
+        ["Seventeen themes", "Nebula, Abyss, Ember, Dusk, Prism, Hologram, Starfield, Rainy Night, Cherry Blossom, Snowfall, Event Horizon, Glass Lake, Neon City, Deep Sea, Thunderstorm, Fireflies and Desert Night. Pocket, Walnut, CRT and VHS are retired: if you used one, you get the nearest theme that stays (Forest for Pocket, Midnight for Walnut and CRT, Synthwave for VHS). By sassiestrhihno."],
+        ["Look & sound in the quick menu", "Customize is now called Look & sound. It shows every theme, four to a row, with the same tiles as Settings, and LB / RB (PgUp / PgDn) step through them. In Settings, the theme grid opens with A. By sassiestrhihno."],
+        ["Keep themes moving while you scroll", "On Linux and Android a moving theme now pauses while the shelf slides, which leaves more room for smooth scrolling. This switch in Settings keeps it going instead. On Windows it's on to begin with. By sassiestrhihno."]
+      ] },
+      { h: "Fixed", items: [
+        ["Details: the case", "The case could flash flat for a moment as it turned, and the reflections of the cases beside it stayed behind on the page. The strip behind the section names also comes in only as you scroll. By sassiestrhihno."],
+        ["The quick menu sliding by itself", "Shortly after the app started, the quick menu could be seen sliding away without having been opened. By sassiestrhihno."],
+        ["Museum: back from a side display", "Leaning back from a side display stopped the whole room for about a second and a half. The camera now eases back."],
+        ["A pause when the game database is rebuilt", "Before a rebuild, the app read the whole 130 MB database just to note why, and stood still for over a second. It no longer does."],
+        ["Games named only in Japanese", "They could show the details of another game named only in Japanese. They now show none when the database has no match."]
+      ] },
+      { h: "Faster", items: [
+        ["Matching games to the database", "When a console is scanned, and before a box art run, its games are now matched to the game database in one go by a small Rust program, instead of one by one in the app itself. The matches are the same as before. Android keeps the way it had."]
+      ] }
+    ]
+  },
+  {
     version: '1.14.10.0', android: '1.14.10.0', date: '2026-12-19', title: "Android shelf fixed, readable size, Linux Ports",
     highlights: [
       "Android: a slow first scan no longer leaves the shelf invisible with a dead controller",

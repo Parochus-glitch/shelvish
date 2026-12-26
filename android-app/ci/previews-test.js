@@ -316,6 +316,7 @@ module.exports = async function previewsPass({ browser, base, check, OUT }) {
     // (beta.8) console trailers: a console game with only a YouTube trailer plays its clip behind the shelf once it's made,
     // and straight away the next time; in Details it plays behind the case
     await ready('?platform=windows&shelf=1&previews=shelf&clips=1&helper=1'); await toGame();
+    await page.keyboard.press('ArrowRight'); await pause(500); await page.keyboard.press('ArrowLeft'); await pause(500); // (no shelf video plays before the first move: app.js pvBackSchedule)
     const cg = await page.evaluate(() => Shelf._lib.cur().title);
     let cb = false; for (let w = 0; w < 30 && !cb; w++) { await pause(400); cb = await page.evaluate(() => document.getElementById('app').classList.contains('pv-on')); }
     const made = await page.evaluate(() => window.__clipsMade || 0);
