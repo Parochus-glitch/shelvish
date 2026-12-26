@@ -302,4 +302,21 @@ if (!isMainThread && workerData && workerData.xmlFile) {
   });
 }
 
-module.exports = { norm, tag, buildLaunchboxIndex, buildInWorker, splitInWorker, writeShards, shardName };
+// Titles matched to a console's games by the native tool (crates/img-tools/src/lbmatch.rs), away from this process: one
+// { game, images } or null per title, in the same order. art: matched for box art (covers.js launchboxMatch), not for
+// details (gameInfo). Rejects when it can't (no tool, an older one, no such file).
+function matchTitles(shard, titles, art = false) {
+  return new Promise((resolve, reject) => {
+    const bin = findBinary(); if (!bin) return reject(new Error('no native tool'));
+    const child = spawn(bin, ['lbmatch', shard, ...(art ? ['art'] : [])], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'], timeout: 20000 }), out = [];
+    child.on('error', reject); child.stdin.on('error', () => {}); // (it stopped before reading: its exit code says so)
+    child.stdout.on('data', b => out.push(b));
+    child.on('close', code => {
+      try { const hits = code === 0 && JSON.parse(Buffer.concat(out).toString('utf8')); if (Array.isArray(hits) && hits.length === titles.length) return resolve(hits); } catch {}
+      reject(new Error('the native tool gave no answer (' + code + ')'));
+    });
+    child.stdin.end(JSON.stringify(titles));
+  });
+}
+
+module.exports = { norm, tag, buildLaunchboxIndex, buildInWorker, splitInWorker, writeShards, shardName, matchTitles };

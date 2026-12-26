@@ -107,3 +107,11 @@
 =RetroAchievements doesn't cover ${s.name} games|O RetroAchievements não cobre jogos de ${s.name}
 =RetroAchievements doesn't cover this game|O RetroAchievements não cobre este jogo
 =None unlocked yet · A opens the set|Nenhuma desbloqueada ainda · A abre a lista
+=Art, looks and trophies|Capas, visual e troféus
+=Box art opens this game in the Art Studio. Look & sound changes the theme and sounds. Trophies connects RetroAchievements.|Capas abre este jogo no Art Studio. Visual e som muda o tema e os sons. Troféus conecta o RetroAchievements.
+=Keep themes moving while you scroll|Manter os temas em movimento ao rolar
+=Moving themes while you scroll|Temas em movimento ao rolar
+=Keep moving|Continuar
+=On: a moving theme (Nebula, Rainy Night, Event Horizon and the rest) keeps going while the shelf slides. Off: it pauses until you stop, which keeps scrolling smoothest on a slower PC. At the Handheld or Low performance level, or with Reduce motion, themes stay still anyway.|Ligado: um tema em movimento (Nebula, Rainy Night, Event Horizon e os outros) continua enquanto a estante desliza. Desligado: ele pausa até você parar, o que deixa a rolagem mais suave num PC mais lento. No nível de desempenho Portátil ou Baixo, ou com Reduzir movimento, os temas ficam parados de qualquer forma.
+=The colour and mood behind your shelves. This page takes on each theme's colour as you move through them; close Settings to see it on your shelf.|A cor e o clima atrás das suas estantes. Esta página assume a cor de cada tema enquanto você passa por eles; feche as Configurações para ver na estante.
+=Sounds off|Sons desligados

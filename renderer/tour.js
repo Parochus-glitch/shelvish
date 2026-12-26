@@ -73,7 +73,7 @@
       skip: () => { const t = T(), g = t && t.game(); return !(g && g.kind === 'rom'); },
       enter: async () => { await toShelf(); T().openInspect(); await until(() => T().mode() === 'inspect', 1500); await wait(900); }, target: inspectCase,
       keys: [[{ pad: ['R3'], kbd: ['V'] }, 'Inspect'], [{ pad: ['x'], kbd: ['Enter'] }, 'Open the case']] },
-    { k: 'Quick menu', t: 'Art, looks and trophies', p: 'Box art opens this game in the Art Studio. Customize changes the theme and sounds. Trophies connects RetroAchievements.',
+    { k: 'Quick menu', t: 'Art, looks and trophies', p: 'Box art opens this game in the Art Studio. Look & sound changes the theme and sounds. Trophies connects RetroAchievements.',
       enter: async () => { await toShelf(); T().qmOpen(); await until(() => T().qmOn(), 1500); }, target: qmRows,
       keys: [[{ pad: ['☰'], kbd: null, kbdText: 'Menu, top right' }, 'Quick menu']] },
     { k: 'Art Studio', t: 'Choose the box art', p: 'Box art in the quick menu opens the game here. Pick a part along the top, then any version of it, and the shelf wears it straight away. Lock this game keeps it as it is.',

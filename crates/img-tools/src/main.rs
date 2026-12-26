@@ -1,6 +1,7 @@
 mod cart;
 mod crop;
 pub mod lbindex;
+mod lbmatch;
 mod rebrand;
 mod shrink;
 mod spine;
@@ -383,10 +384,31 @@ fn run_lbshards(args: &[String]) {
     }
 }
 
+/// lbmatch <console's part of the index> [art]: titles in as a JSON list, one answer each out, in the same order
+/// ({ game, images } or null). art: matched for box art, not for details.
+fn run_lbmatch(shard: &str, art: bool) -> Result<(), Box<dyn std::error::Error>> {
+    let titles: Vec<String> = serde_json::from_reader(io::stdin().lock())?;
+    let shard: lbindex::ShardFile = serde_json::from_slice(&std::fs::read(shard)?)?;
+    let mut matcher = lbmatch::Matcher::new(&shard);
+    let hits: Vec<_> = titles.iter().map(|t| if art { matcher.find_art(t) } else { matcher.find(t) }).collect();
+    let mut out = io::BufWriter::new(io::stdout().lock());
+    serde_json::to_writer(&mut out, &hits)?;
+    out.flush()?;
+    Ok(())
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.iter().any(|a| a == "--worker") {
         run_worker();
+        return;
+    }
+
+    if args.len() >= 3 && args[1] == "lbmatch" {
+        if let Err(e) = run_lbmatch(&args[2], args.get(3).is_some_and(|a| a == "art")) {
+            eprintln!("lbmatch: {}", e);
+            std::process::exit(1);
+        }
         return;
     }
 
