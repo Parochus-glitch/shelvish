@@ -150,7 +150,7 @@ function replacedFor(dir, base, suffix, listed) { // listed: replaced\'s names, 
 }
 
 // ---------- helpers ----------
-const { norm, tag, buildLaunchboxIndex, buildInWorker, splitInWorker, writeShards: writeShardFiles, shardName: shardFile } = require('./lbindex');
+const { norm, tag, buildLaunchboxIndex, buildInWorker, splitInWorker, writeShards: writeShardFiles, shardName: shardFile, matchTitles } = require('./lbindex');
 const libretroSafe = s => s.replace(/[&*/:`<>?\\|"]/g, '_');
 
 async function getText(url) {
@@ -352,8 +352,11 @@ function launchboxIndex(progress, signal) {
 async function launchboxIndex0(progress, signal) {
   const idxFile = path.join(cacheDir, 'launchbox-index.json');
   { const m = shardMeta() || (isFile(idxFile) ? await splitShards() : null);
-    if (m && m.v === IDX_V && Date.now() - m.at < IDX_DAYS * 864e5 && ALL_PLATS().every(p => m.plats.includes(p))) { const x = path.join(cacheDir, 'Metadata.xml'); if (isFile(x)) removeXml(x); return lazyIndex(m); } }
-  try { const c = JSON.parse(fs.readFileSync(idxFile, 'utf8')); if (c.v === IDX_V && Date.now() - c.at < IDX_DAYS * 864e5 && ALL_PLATS().every(p => Array.isArray(c.games[p]))) { const x = path.join(cacheDir, 'Metadata.xml'); if (isFile(x)) removeXml(x); return c; } if (c.v === IDX_V) log('LaunchBox: index is missing a platform, rebuilding'); else log('LaunchBox: index format changed, rebuilding'); } catch {}
+    if (m && m.v === IDX_V && Date.now() - m.at < IDX_DAYS * 864e5 && ALL_PLATS().every(p => m.plats.includes(p))) { const x = path.join(cacheDir, 'Metadata.xml'); if (isFile(x)) removeXml(x); return lazyIndex(m); }
+    // ((T)rustyShelf) the split's own details already say why it won't do. The whole index (130 MB) is only read below when
+    // there's no split: reading it here just to say the same thing froze the shelf for over a second before every rebuild
+    if (m) log(m.v !== IDX_V ? 'LaunchBox: index format changed, rebuilding' : ALL_PLATS().every(p => m.plats.includes(p)) ? 'LaunchBox: index is over ' + IDX_DAYS + ' days old, rebuilding' : 'LaunchBox: index is missing a platform, rebuilding');
+    else try { const c = JSON.parse(fs.readFileSync(idxFile, 'utf8')); if (c.v === IDX_V && Date.now() - c.at < IDX_DAYS * 864e5 && ALL_PLATS().every(p => Array.isArray(c.games[p]))) { const x = path.join(cacheDir, 'Metadata.xml'); if (isFile(x)) removeXml(x); return c; } if (c.v === IDX_V) log('LaunchBox: index is missing a platform, rebuilding'); else log('LaunchBox: index format changed, rebuilding'); } catch {} }
   const zip = path.join(cacheDir, 'Metadata.zip');
   const xml = path.join(cacheDir, 'Metadata.xml');
   if (isFile(xml) && Date.now() - fs.statSync(xml).mtimeMs < 30 * 864e5) { if (xmlWhole(xml)) return finishIndex(xml, idxFile, progress, signal); log('LaunchBox: Metadata.xml is cut off, downloading it again'); } // (beta.10: a cut-off one isn't trusted)
@@ -459,6 +462,16 @@ function launchboxMatch(idx, sysId, game) {
   if (!list) return null;
   /* duplicates share a name (a bare user-added "paper mario color splash" next to the real one): take the one with the most box art */
   return matchName(list, game.title, g => ((idx.images && idx.images[g.id]) || []).filter(i => /^(Box - |Disc$)/.test(i.type)).length);
+}
+// the first game of a compilation's title ("Wii Sports" of "Wii Sports + Wii Sports Resort"), else null
+function bundleFirst(title) { const p = String(title || '').split(/\s(?:\+|&|and)\s/i); return p.length > 1 ? p[0] : null; }
+// ((T)rustyShelf) a console's titles matched together for a box art run, by the native tool: title → { id, images }, or null for
+// one the database doesn't have. A title that isn't in it (no tool, or its art match was changed during the run) is matched here.
+async function artHits(idx, sysId, titles) {
+  const out = new Map(), plat = LAUNCHBOX[sysId]; if (!idx || !idx.lazy || !plat) return out;
+  const all = [...new Set(titles.flatMap(t => [t, bundleFirst(t)]))].filter(t => typeof t === 'string' && t);
+  try { (await matchTitles(shardName(plat), all, true)).forEach((h, i) => out.set(all[i], h && { id: h.game.id, images: h.images })); } catch (e) { log('LaunchBox:', plat, 'matched here:', e.message); }
+  return out;
 }
 // the best entry of list ([{ n: normalised name, … }]) for a title: exact, then the close calls below, else null. art(entry) =
 // how much art it has (a tie-breaker; SteamGridDB's matcher gives every entry 1). exactOnly: no close calls.
@@ -780,6 +793,8 @@ async function coversRun(systems, progress, plan, opts, tok) {
     if (!lb && !lbError && opts.indexReadyOnly) lb = lbOverride || readyIndex(); // (Shelvish: a single game fetched again after its art match: the index only if it's built)
     if (!lb && !lbError && !opts.indexReadyOnly) { try { lb = lbOverride || await launchboxIndex(info => { if (!tok.c) progress(info); }, tok.ac.signal); } catch (e) { if (tok.c) break; lbError = e.message; log('LaunchBox ERROR', e.stack || e); } } // (beta.10: Cancel stops the wait for the index)
     await held(tok); if (tok.c) break; // (beta.10) paused while the index was built: wait here, not in the first games
+    const hits = await artHits(lb, def.id, games.map(g => artGame(g).title)); if (tok.c) break;
+    const lbHit = title => { if (hits.has(title)) return hits.get(title); const g = launchboxMatch(lb, def.id, { title }); return g && { id: g.id, images: lb.images[g.id] }; };
     let done = 0;
     await pool(games, 4, async game0 => {
       if (tok.c) return; await held(tok); if (tok.c) return; // (beta.10) Pause: the next game waits
@@ -797,15 +812,16 @@ async function coversRun(systems, progress, plan, opts, tok) {
           fs.promises.unlink(tmp).catch(() => {}); }
         return null;
       };
-      const lbFor = () => { if (!lgDone) { lgDone = true; lg = lb ? launchboxMatch(lb, def.id, game) : null; } return lg; };
+      const lbFor = () => { if (!lgDone) { lgDone = true; lg = lb ? lbHit(game.title) : null; } return lg; };
       // Art Studio: the console's shelf style says which look each part follows; parts locked for this game are never touched
       const style = opts.styleFor ? opts.styleFor(def.id) : null, locked = opts.lockedFor ? (opts.lockedFor(def.id, game.file) || {}) : {};
       const lbCands = (type, reg) => {
         const g0 = lbFor(); if (!g0) return [];
         const fb = style ? LB_FALLBACK : OLD_FALLBACK;
-        let c = [type, ...(fb[type] || [])].flatMap(t => pickImages(lb.images[g0.id], t, reg));
+        let c = [type, ...(fb[type] || [])].flatMap(t => pickImages(g0.images, t, reg));
         // compilations ("Wii Sports + Wii Sports Resort"): borrow from the first game in the bundle
-        if (!c.length && /\s(\+|&|and)\s/i.test(game.title)) { const lg2 = launchboxMatch(lb, def.id, { title: game.title.split(/\s(?:\+|&|and)\s/i)[0] }); if (lg2 && lg2 !== g0) c = [type, ...(fb[type] || [])].flatMap(t => pickImages(lb.images[lg2.id], t, reg)); }
+        const first = c.length ? null : bundleFirst(game.title), g1 = first && lbHit(first);
+        if (g1 && g1.id !== g0.id) c = [type, ...(fb[type] || [])].flatMap(t => pickImages(g1.images, t, reg));
         return c.slice(0, 6).map(lbCand);
       };
       try {
@@ -840,7 +856,7 @@ async function coversRun(systems, progress, plan, opts, tok) {
           // scans; tried before the spine scans when looking for HD, after them otherwise (never both: a wrap turned down here
           // would only be downloaded and turned down again, up to 3 multi-MB files per game)
           const wrapFirst = key === 'spine' && sharp && !!spineCutter;
-          if (wrapFirst && await wrapSpine(def.id, lbFor() ? lb.images[lbFor().id] : null, dir, base, old, !!old, reg)) { touched = true; if (upgrade) { rep.upgraded++; rep.up.push([game.title, key]); } else { rep.spine++; rep.got.push([game.title, key]); } return; }
+          if (wrapFirst && await wrapSpine(def.id, lbFor() && lbFor().images, dir, base, old, !!old, reg)) { touched = true; if (upgrade) { rep.upgraded++; rep.up.push([game.title, key]); } else { rep.spine++; rep.got.push([game.title, key]); } return; }
           let ok = false;
           for (const c of cands) { if (tok.c || fullDrives.has(driveOf(dir))) break; const r = await fetchInto(c.url, dir, base, suffix, c.ext, old, upgrade); if (r === true) { ok = true; break; } }
           // nothing from the databases: the Super Mario Wiki's official box scans (Switch 2 only; fronts and some backs)
@@ -856,7 +872,7 @@ async function coversRun(systems, progress, plan, opts, tok) {
               for (const p of ps.slice(0, 3)) { if (tok.c) break; if (await fetchInto(p.url, dir, base, suffix, p.ext, null, false, 'poster') === true) { ok = true; log('art: SteamGridDB poster as the front of', game.title, '(no box scan found)'); break; } } }
           }
           if (posterOld && !ok) return; // still no real scan: the poster stays
-          if (key === 'spine' && spineCutter && !ok && !wrapFirst) { const r = await wrapSpine(def.id, lbFor() ? lb.images[lbFor().id] : null, dir, base, old, upgrade || redo(key), reg); if (r) ok = true; }
+          if (key === 'spine' && spineCutter && !ok && !wrapFirst) { const r = await wrapSpine(def.id, lbFor() && lbFor().images, dir, base, old, upgrade || redo(key), reg); if (r) ok = true; }
           // GameCube / Wii spines: GameTDB keeps a full cover scan (back | spine | front) for nearly every disc, found by its game id
           if (!ok && (!old || upgrade) && key === 'spine' && spineCutter && (def.id === 'gc' || def.id === 'wii')) ok = await gametdbSpine(def.id, game.file, dir, base, upgrade ? old : null, reg);
           // Switch / 3DS: the spine and the back cut from GameTDB's full cover (a real scan, found by the game's title)
@@ -916,7 +932,7 @@ function invalidateInfo() { infoMaps = null; infoIdx = null; infoMemo.clear(); g
 // Per-game results are kept in data\boxart-cache\gameinfo-cache.json (tied to the index file's date), so a normal
 // launch never parses the big LaunchBox index on the main thread: only new or renamed games do.
 let gcache = null, gcacheDirty = false, gcacheStamp = 0;
-const MATCH_V = 2; // the title matching changed (other names, lookupNames): answers remembered by the old one are asked again
+const MATCH_V = 3; // the title matching changed (other names, lookupNames; names with no Latin letters): answers remembered by the old one are asked again
 const idxStamp = () => { try { return Math.floor(fs.statSync(path.join(cacheDir, 'launchbox-index.json')).mtimeMs); } catch { return 0; } };
 function infoCache() {
   if (gcache) return gcache; gcacheStamp = idxStamp();
@@ -931,18 +947,32 @@ function gameInfo(sysId, title) {
 function flushInfoCache() { if (infoMaps || infoIdx) releaseInfoSoon(); if (!gcacheDirty || !gcache) return; gcacheDirty = false; fs.promises.writeFile(path.join(cacheDir, 'gameinfo-cache.json'), JSON.stringify({ stamp: gcacheStamp, v: MATCH_V, map: gcache })).catch(() => {}); }
 function gameInfoRaw(sysId, title) {
   const L = loadInfo(LAUNCHBOX[sysId]); if (!L) return undefined; const m = L[LAUNCHBOX[sysId]]; if (!m) return null;
-  const n = norm(title); let g = m.get(n) || m.get(n.replace(/ /g, ''));
+  const n = norm(title); if (!n) return null; // (all in Japanese, say: every such name is '' here, and got the details of whichever one was listed)
+  let g = m.get(n) || m.get(n.replace(/ /g, ''));
   if (!g) { const k = sysId + '|' + n; if (infoMemo.has(k)) g = infoMemo.get(k); else { try { g = launchboxMatch(infoIdx, sysId, { title }) || null; } catch { g = null; } infoMemo.set(k, g); } } // same fuzzy matching the art uses (memoised: it's a linear scan)
-  if (!g) return null;
+  return g ? infoOf(g, (infoIdx && infoIdx.images && infoIdx.images[g.id]) || []) : null;
+}
+// what the shelf and Details show of an index entry and its pictures
+function infoOf(g, imgs) {
   const { overview, release, year, dev, pub, genres, esrb, players, coop, rating, wiki, video } = g;
-  const imgs = (infoIdx && infoIdx.images && infoIdx.images[g.id]) || [];
   const urls = re => imgs.filter(x => re.test(x.type)).map(x => 'https://images.launchbox-app.com/' + x.file);
   return { overview, release, year, dev, pub, genres, esrb, players, coop, rating: rating ? Math.round(+rating * 10) / 10 : undefined, wiki, video, name: g.name, shots: urls(/^Screenshot - Gameplay/).concat(urls(/^Screenshot - (Game Title|Game Select)/)).slice(0, 8), bg: urls(/^Fanart - Background/)[0] || null, logo: urls(/^Clear Logo$/)[0] || null };
+}
+// ((T)rustyShelf) a console's games looked up together before the shelf asks for them one by one (gameInfo): the native tool
+// reads the console's part of the index and matches the titles in a process of its own. Here that took 20-40 ms a console
+// plus up to 5 ms a title, all on the main process. When it can't, gameInfo looks them up as before.
+async function prepareInfo(sysId, titles) {
+  const plat = LAUNCHBOX[sysId]; if (!cacheDir || !plat) return;
+  const c = infoCache(), stamp = gcacheStamp, need = [...new Set(titles)].filter(t => typeof t === 'string' && !Object.prototype.hasOwnProperty.call(c, sysId + '|' + t));
+  if (!need.length || !ensureShards()) return;
+  let hits; try { hits = await matchTitles(shardName(plat), need); } catch (e) { log('LaunchBox:', plat, 'looked up here:', e.message); return; }
+  if (gcache !== c || idxStamp() !== stamp) return; // (the index was rebuilt meanwhile: these answers are the old one's)
+  need.forEach((t, i) => { const h = hits[i]; c[sysId + '|' + t] = h ? infoOf(h.game, h.images) : null; }); gcacheDirty = true;
 }
 function hasInfo() { return idxStamp() > 0; } // cheap: never parses the index just to answer this
 
 // the index, built (downloaded) if it has to be: Art Studio's "build the LaunchBox index" button
 async function buildIndex(progress) { if (lbOverride) return true; await launchboxIndex(progress || (() => {})); return true; }
-module.exports = { _setIndex: x => { lbOverride = x; }, _fetchInto: (...a) => fetchInto(...a), _fullDrives: () => [...fullDrives], LAUNCHBOX, PC_BOX_PLATS, consoleBox, consoleBoxes, originalBox, portBox, setArtName, artGame, artMatches, init, matchTitle, matchName, lookupNames, sgMatch, setSpineCutter, setCartMaker, makeCart, CART_SYS, discId, downloadCovers, coverage, cancel, pause, isPaused, isImageBuf, HD_MIN, gameInfo, flushInfoCache, hasInfo, invalidateInfo, norm, launchboxMatch, libretroMatch, pickImages,
+module.exports = { _setIndex: x => { lbOverride = x; }, _fetchInto: (...a) => fetchInto(...a), _fullDrives: () => [...fullDrives], LAUNCHBOX, PC_BOX_PLATS, consoleBox, consoleBoxes, originalBox, portBox, setArtName, artGame, artMatches, init, matchTitle, matchName, lookupNames, sgMatch, setSpineCutter, setCartMaker, makeCart, CART_SYS, discId, downloadCovers, coverage, cancel, pause, isPaused, isImageBuf, HD_MIN, gameInfo, prepareInfo, flushInfoCache, hasInfo, invalidateInfo, norm, launchboxMatch, libretroMatch, pickImages,
   // Art Studio (main/artstudio.js) reuses these rather than keeping its own copies
   candidates, libretroAll, libretroIndex, readyIndex, indexState, buildIndex, refreshIndex, cancelRefresh, indexInfo, edition, lbRegion, lrRegion, tdbRegion, download, downloadEx, sizeOf, artFile, isLow, placeArt, setOnPlaced, replacedFor, cutSpine, cutBack, canCut: () => !!spineCutter, pool, KINDS, ART_EXT, REPLACED };

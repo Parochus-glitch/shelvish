@@ -109,7 +109,10 @@ function upgrade(cfg) {
     // 1.76: Background → Game artwork became the Artwork theme (and Soft blur the default under every theme, or the Blur theme)
     if (cfg.ui.background === 'art') { cfg.ui.theme = 'artwork'; cfg.ui.background = 'blur'; }
     // 1.75: the ten extra themes (themes-extra.js) on Windows too; 1.76: Artwork and Blur
-    if (!['spectrum', 'classic', 'keys', 'arcade', 'aurora', 'midnight', 'artwork', 'blur', 'cube', 'blueshift', 'swirl', 'pocket', 'oled', 'walnut', 'forest', 'crt', 'vhs', 'synth'].includes(cfg.ui.theme || 'spectrum') && !/^custom-[a-z0-9-]{1,48}$/.test(String(cfg.ui.theme))) cfg.ui.theme = 'spectrum'; // (custom-…: a picture theme from Custom themes\, 1.76; the shelf falls back to Spectrum itself if its folder is gone)
+    // (beta.14) any well-formed id is kept: a fixed list knew none of beta.14's themes (Nebula, Starfield…); the shelf falls
+    // back itself for an id it doesn't know (app.js themeId; retired themes through BS_THEME_RETIRED). custom-…: a picture theme
+    const okId = v => typeof v === 'string' && /^[a-z0-9][a-z0-9:_-]{0,63}$/i.test(v);
+    if (!okId(cfg.ui.theme || 'spectrum')) cfg.ui.theme = 'spectrum';
     if (!['aero', 'melody', 'musicbox'].includes(cfg.ui.soundTheme || 'aero')) cfg.ui.soundTheme = 'aero';
     // 1.77: the ambient tracks (Drift / Night / Glow) took over from Calm / Lounge / Chime. (1.82: new installs start with
     // the music off; a saved config always has ui.music, so existing choices are kept)
