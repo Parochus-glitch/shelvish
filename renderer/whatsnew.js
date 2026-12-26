@@ -8,7 +8,7 @@
 //   sections: [{ h, items: [[headline, more]] }] }; newest first.
 window.BS_WHATSNEW = [
   {
-    version: '1.15.0.0', android: '1.15.0.0', date: '2026-12-25', title: "Seventeen new themes from upstream, and a steadier shelf, Details page and museum",
+    version: '1.15.0.0', android: '1.15.0.0', date: '2026-12-26', title: "Seventeen new themes from upstream, and a steadier shelf, Details page and museum",
     highlights: [
       "Seventeen new themes, from Nebula and Event Horizon to Rainy Night and Desert Night",
       "Every theme in the quick menu, under Look & sound",
