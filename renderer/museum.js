@@ -1069,7 +1069,7 @@ window.Museum = (() => {
   }
   // Looking around: A on a side display leans the camera over to it (a tween, then a locked gaze until you move on);
   // the right stick, a mouse drag, or Q and E (app side) look left and right along the wall and ease level again
-  const look = { x: 0, y: 0, tx: 0, ty: 0 }; let lookIn = -1e9, gaze = null, gazeK = 0, lookF = 0;
+  const look = { x: 0, y: 0, tx: 0, ty: 0 }; let lookIn = -1e9, gaze = null, gazeOut = null, gazeK = 0, lookF = 0; // gazeOut: the display last leaned to, so the camera can ease away from it once gaze is let go
   const lookFree = () => active && wide && !intro.on && !tw.on && !roomView && !gaze && !delivery && !tvView && !fan && !reader;
   function gazeAt(px) {
     if (gaze && Math.abs(gaze.px - px) < .01) { gaze = null; look.tx = look.ty = 0; lastInput = lastNav = woke(); hooks.onSelect && hooks.onSelect(current()); return; } // A again: back to the whole wall
@@ -2447,7 +2447,7 @@ window.Museum = (() => {
     const dx = driftK * Math.sin(now / 4200) * .18, dy = driftK * Math.sin(now / 5600) * .06, dz = driftK * Math.sin(now / 7000) * .25;
     // a case in your hands: the camera faces it straight on, at eye level, wherever it is (the shelf view looks down at the wall)
     holdLook = sm(holdLook, heldCase ? 1 : 0, 1 - Math.exp(-dt * 4));
-    gazeK = sm(gazeK, gaze ? 1 : 0, 1 - Math.exp(-dt * 4.5));
+    if (gaze) gazeOut = gaze; gazeK = sm(gazeK, gaze ? 1 : 0, 1 - Math.exp(-dt * 4.5));
     // the free look: steering it keeps it where you put it; hands off a moment, or a view it doesn't apply to, and it levels out
     if (now - lookIn > 1900) { look.tx = 0; look.ty = 0; }
     look.x = sm(look.x, look.tx, 1 - Math.exp(-dt * 7)); look.y = sm(look.y, look.ty, 1 - Math.exp(-dt * 7));
@@ -2456,7 +2456,7 @@ window.Museum = (() => {
     const gf = gaze && gaze.back, gwp = gf ? wpB : wp, gwp2 = gf ? wpB2 : wp2; // leaning to a side display: the pose is in back-wall coordinates
     camera.position.copy(gwp(camP.x + dx * (1 - holdLook), camP.y + .2 * (1 - holdLook) + dy * (1 - holdLook), camP.z + dz * (1 - holdLook)));
     { let lx = camP.x + dx * .4 * (1 - holdLook), ly = (camP.y - .05) * (1 - holdLook) + camP.y * holdLook, lz = holdLook > 0.001 ? camP.z - 4 * holdLook - (1 - holdLook) * camP.z : 0;
-      if (gazeK > .001) { lx += (gaze.tx - lx) * gazeK; ly += (gaze.ty - ly) * gazeK; lz += (gaze.tz - lz) * gazeK; } // leaning over to a side display: the gaze takes the look target
+      if (gazeK > .001 && gazeOut) { lx += (gazeOut.tx - lx) * gazeK; ly += (gazeOut.ty - ly) * gazeK; lz += (gazeOut.tz - lz) * gazeK; } // leaning over to a side display: the gaze takes the look target
       camera.lookAt(gwp2(lx, ly, lz));
       // (issues 11 / 13) the haze and the farthest distance drawn follow the camera when it has to stand far back (a wide
       // wall in the Room menu's view): the wall is never lost in the haze or past the far end. Near the wall: as before.

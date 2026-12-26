@@ -727,7 +727,8 @@ async function buildLibrary() {
     // (beta.10) the folders read with fs.promises (a games folder on a NAS held the whole app up: no pictures, no input),
     // and the per-game details with a breath every 25 ms (thousands of games' info lookups in one go stalled it too)
     const games = []; let t0 = Date.now();
-    for (const g of await scanSystemAsync(def, sc)) { if (Date.now() - t0 > 25) { await new Promise(r => setImmediate(r)); t0 = Date.now(); }
+    const found = await scanSystemAsync(def, sc); await covers.prepareInfo(def.id, found.map(g => artNameOf(g.id) || g.title)); // (their info in one go, away from this process)
+    for (const g of found) { if (Date.now() - t0 > 25) { await new Promise(r => setImmediate(r)); t0 = Date.now(); }
       games.push({ ...g, ...(artNameOf(g.id) ? { artName: artNameOf(g.id) } : {}), info: covers.gameInfo(def.id, artNameOf(g.id) || g.title), manualMiss: manualMiss(def.id, g), art: { front: fileUrl(g.art.front), hero: fileUrl(g.art.hero), back: fileUrl(g.art.back), madeBack: g.art.madeBack || undefined, spine: fileUrl(g.art.spine), madeSpine: g.art.madeSpine || undefined, disc: fileUrl(g.art.disc), manual: def.id === 'wiiu' ? await withCoverAsync(def.id, g, (g.art.manual || []).map(fileUrl)) /* (beta.10: async) */ : (g.art.manual || []).map(fileUrl), manualPdf: fileUrl(g.art.manualPdf) } }); }
     // (Shelvish, its discussion 31) a games folder that can't be reached (a network drive gone for a moment) gives no
     // games, and the shelf came out empty until the next scan: its games from the last library stay instead, and the
