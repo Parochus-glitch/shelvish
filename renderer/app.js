@@ -646,8 +646,8 @@ function place(s,i,win,inv){
   if(s.spinePending&&ad<=3){s.spinePending=false;attachSpine(s.el,s.g)}
   if(s.edgePending&&ad<=3){s.edgePending=false;paintEdge(s.el,s.g,stOf(s.g))} // near now: the deferred edge colour lands before the box is looked at
   if(!s.drawn){s.drawn=true;queueCover(s,s.g,ad)}
-  else if(ad<=3&&s.g.art&&s.g.art.front&&s.img&&!s.img.getAttribute("src"))setFront(s,s.g,s.g.art.front); // scrolled to a case whose queued cover hasn't landed: load it now, not after the queue
-  if(d!==0&&s.g.kind!=="model")s.box.style.transform="";
+   else if(ad<=3&&s.g.art&&s.g.art.front&&s.img&&!s.img.getAttribute("src"))setFront(s,s.g,s.g.art.front); // scrolled to a case whose queued cover hasn't landed: load it now, not after the queue
+  if(d!==0&&s.g.kind!=="model"){s.box.style.transform="";clearTimeout(s.el._sbT);s.el.classList.remove("showback")}
 }
 // Build the missing invisible cases at the ends of the window, and take down the ones left far behind, one case
 // per task, nearest first, each after a frame has been drawn (rAF, then a task): never inside the step that moved the shelf
@@ -792,7 +792,18 @@ function spinSettle(){
   const k=Math.round(spinT/360)*360;spin-=k;spinT-=k; // keep both near zero, same frame of reference
   const side=norm===90||norm===270;spinEase();if(side)sfx.flip();return side; // tells a mouse drag the flip sound already played
 }
-function applyRotation(){const s=slots[sel];if(s&&s.g.kind!=="model"){s.box.style.transform=`rotateY(${(flipped?180:0)+spin}deg)`;s.el.classList.toggle("flipped",flipped)}}
+/* (upstream beta.14, the case flickered (its back drawn over its front) as Details opened) Details' small turn is part of this
+   same transform, not a separate CSS `rotate` on top of it: the two together made Chromium flatten the 3D case for a frame.
+   18°, not 9°: with the case left of centre, 9° left one side nearly edge-on, which Chromium kept dropping and redrawing */
+const caseTurn=()=>(flipped?180:0)+spin+(!ANDROID&&mode==="details"?18:0); // (!ANDROID: DV2 is defined further down)
+function applyRotation(){const s=slots[sel];if(s&&s.g.kind!=="model"){s.box.style.transform=`rotateY(${caseTurn()}deg)`;s.el.classList.toggle("flipped",flipped);if(!ANDROID)showBack(s.el,flipped||spin!==0)}}
+/* a case's back is only drawn while the case is turned (details2.css .showback): its art is made at the first flip
+   (ensureBack), so until then it's a plain blue panel that flashed beside the case. It goes again once the turn back to the
+   front has finished (.75 s) */
+function showBack(el,on){clearTimeout(el._sbT);if(on)el.classList.add("showback");else if(el.classList.contains("showback"))el._sbT=setTimeout(()=>el.classList.remove("showback"),800)}
+/* Details opens on one of two steady poses, the front or the back turned 18°: a case left at an in-between angle with the
+   stick settles to the nearer one (any other angle can leave a face nearly edge-on) */
+function dvPose(){const a=((((flipped?180:0)+spin)%360)+360)%360;flipped=a>90&&a<270;if(flipped)ensureBack();spin=0;spinT=0;cancelAnimationFrame(spinRaf);spinRaf=0;const b=slots[sel];if(b&&b.g.kind!=="model")b.box.classList.remove("free")}
 let landT;
 function landSel(){
   clearTimeout(landT);if(landSel.prev&&landSel.prev.el)landSel.prev.el.classList.remove("landed");landSel.prev=slots[sel];const s=slots[sel];if(!s)return;
@@ -871,9 +882,22 @@ const THEMES={
 };
 // older themes from before 1.28 map onto the current five
 const THEME_ALIAS={sunset:"spectrum",gallery:"midnight",synthwave:"arcade"};
+Object.assign(THEME_ALIAS,window.BS_THEME_RETIRED||{}); /* (beta.14) themes taken out (themes-extra.js): Pocket → Forest, Walnut → Midnight */
 // ten more themes (themes-extra.js: console-inspired, moody, animated retro), on Android since 0.3.5 and Windows since 1.75
 const XTHEMES=Array.isArray(window.BS_EXTRA_THEMES)?BS_EXTRA_THEMES.filter(t=>t&&t.id&&!THEMES[t.id]&&typeof t.tint==="function"):[];
-for(const t of XTHEMES)THEMES[t.id]={name:t.name,halo:typeof t.halo==="function"?t.halo:sh=>sh,tint:t.tint};
+for(const t of XTHEMES)THEMES[t.id]={name:t.name,halo:typeof t.halo==="function"?t.halo:sh=>sh,tint:t.tint,cssFx:!!t.css};
+/* (beta.14) the themes that move on #themeFx's CSS layers (Nebula, Abyss, Ember, Dusk) hold them still while the shelf
+   slides (BS_BUSY: 1.5 s after the last step), then carry on; one class on that one element, only for those themes */
+/* (beta.14: a custom theme's moving picture and its video hold too: the backdrop layers' own class, and the video paused) */
+/* (beta.14) Settings → Look → Keep themes moving while you scroll: no hold while the shelf slides; never with Reduce motion
+   (and nothing moves at Handheld / Low anyway). Not chosen yet: on for Windows, off on Android and Linux until tried there */
+const fxKeepDef=()=>!ANDROID&&!!(window.bsPlatform&&bsPlatform.os==="windows");
+const fxKeepOn=()=>{const v=cfgInfo&&cfgInfo.config.ui.themeKeepMoving;return typeof v==="boolean"?v:fxKeepDef()};
+const fxKeep=()=>!!cfgInfo&&fxKeepOn()&&!document.body.classList.contains("reduce-motion");
+window.BS_FX_KEEP=fxKeep; /* (themefx.js: the canvas showpieces' hold) */
+function fxHold(){if(!fxOn&&!fxHold.on)return; /* (Handheld / Low: nothing moves to hold) */if(fxKeep()&&!fxHold.on)return;const t=THEMES[themeId()];if(!t||!t.cssFx)return;const f=document.getElementById("themeFx");if(!f)return;
+  if(!fxHold.on){fxHold.on=true;f.classList.add("hold")}
+  clearTimeout(fxHold.t);fxHold.t=setTimeout(()=>{fxHold.on=false;f.classList.remove("hold")},1500)}
 const songHue=sh=>{try{const s=window.Sound&&Sound.theme==="melody"&&Sound.song();return s?s.hue:sh}catch{return sh}};
 const themeOf=()=>THEMES[themeId()]||THEMES.spectrum;let themeOverride=null;
 const themeId=()=>{const t=themeOverride||(cfgInfo&&cfgInfo.config.ui.theme)||"spectrum";return THEMES[t]?t:(THEME_ALIAS[t]||"spectrum")};
@@ -905,7 +929,7 @@ function setCustomThemes(list){
 async function loadCustomThemes(){if(!api.customThemes)return;try{setCustomThemes(await api.customThemes())}catch(e){console.warn("custom themes",e)}}
 // the theme's moving layer follows the shelf's colour to the nearest degree, and is only told when that changes: at Low
 // (a still picture) every call redrew the whole screen-sized canvas, once per move
-function fxTheme(){if(!window.ThemeFx)return;const g=curGame(),t=themeId(),h=g?Math.round(shelfHue(g)):220;if(t===fxTheme.t&&h===fxTheme.h)return;fxTheme.t=t;fxTheme.h=h;ThemeFx.set(t,{hue:h})}
+function fxTheme(){if(!window.ThemeFx)return;const g=curGame(),t=themeId(),h=g?Math.round(shelfHue(g)):220;if(t===fxTheme.t&&h===fxTheme.h)return;if(fxTheme.t&&t!==fxTheme.t&&!document.body.classList.contains("theme-"+t))themeCls(); /* (beta.14) an evenings-only theme came or went with the hour */fxTheme.t=t;fxTheme.h=h;ThemeFx.set(t,{hue:h})}
 // (1.76: the Background setting became the Artwork and Blur themes; bgOverride / setBackground are kept as no-ops for callers)
 const bgMode=()=>themeId()==="artwork"?"art":"blur";let bgOverride=null;
 // the backdrop layer that fades out is hidden once its fade is over. On Android that's a class taken off by a timer
@@ -1046,7 +1070,7 @@ function renderTabs(){
 // moving along the shelf: idle-time jobs (perf.js) hold off until everything has settled (the slide is .55 s, the
 // backdrop's cross-fade ends ~.9 s after the last move) and you've paused a moment
 let shelfMovedAt=-1e9,slideMs=580;window.BS_BUSY=()=>performance.now()-shelfMovedAt<1500;window.BS_SLIDING=()=>performance.now()-shelfMovedAt<slideMs+70; // (upstream beta.12) just the slide itself and a frame or two (Find a game waits it out)
-function go(i){const n=slots.length;i=Math.max(0,Math.min(n-1,i));if(i===sel)return false;const now=performance.now(),gap=now-shelfMovedAt;shelfMovedAt=now;
+function go(i){const n=slots.length;i=Math.max(0,Math.min(n-1,i));if(i===sel)return false;const now=performance.now(),gap=now-shelfMovedAt;shelfMovedAt=now;fxHold();
   // (Shelvish) one step glides for .58s; steps arriving in quick succession (a held stick repeats every
   // 45-130ms, held keys similar) shorten the slide towards the input rate, so the shelf keeps up with the
   // hand instead of trailing a queue of half-finished glides, and a reverse mid-flight retargets from
@@ -1056,7 +1080,7 @@ function go(i){const n=slots.length;i=Math.max(0,Math.min(n-1,i));if(i===sel)ret
 addEventListener("visibilitychange",()=>{if(document.hidden&&go.saveT){clearTimeout(go.saveT);go.saveT=0;save()}}); // a game launched straight after a step: written as Shelvish goes to the back
 addEventListener("pagehide",()=>{if(go.saveT){clearTimeout(go.saveT);go.saveT=0;save()}});
 const move=d=>{if(mode!=="browse"&&mode!=="details")return;if(!go(sel+d)&&d)bump(d)};
-function bump(d){const s=slots[sel];if(!s||s.g.kind==="model")return;s.box.style.transform=`translateX(${d*10}px) rotateY(${(flipped?180:0)+spin}deg)`;setTimeout(applyRotation,120)} /* +spin: a box turned to its spine stays turned during the nudge */
+function bump(d){const s=slots[sel];if(!s||s.g.kind==="model")return;s.box.style.transform=`translateX(${d*10}px) rotateY(${caseTurn()}deg)`;setTimeout(applyRotation,120)} /* +spin: a box turned to its spine stays turned during the nudge */
 const skip=d=>{if(mode==="browse")go(sel+d*5)};
 function letter(dir){
   if(mode!=="browse"||!cur()||!cur().items.length)return;const gs=cur().items;
@@ -1128,7 +1152,7 @@ function setSystem(i){
     const t=pendingSys>=0&&shelves[pendingSys]===target?pendingSys:shelves.indexOf(target);pendingSys=-1;
     try{
       if(t<0||(mode!=="browse"&&mode!=="details")){renderTabs();brandIn(dir);return}
-      sysIdx=t;shelfMovedAt=performance.now();sel=Math.max(0,shelves[t].items.findIndex(isGame));flipped=false;spin=0;spinT=0;cancelAnimationFrame(spinRaf);spinRaf=0;build();brandIn(dir);save();preloadModel();raShelfLoad();tuneTo(cur());ambient(true);rumble(0,.25,60);
+      sysIdx=t;shelfMovedAt=performance.now();fxHold();sel=Math.max(0,shelves[t].items.findIndex(isGame));flipped=false;spin=0;spinT=0;cancelAnimationFrame(spinRaf);spinRaf=0;build();brandIn(dir);save();preloadModel();raShelfLoad();tuneTo(cur());ambient(true);rumble(0,.25,60);
       await coversReady(260);
     }catch(e){console.warn("shelf switch",e)}
     finally{if(gen===swapGen&&pendingSys<0)requestAnimationFrame(()=>track.classList.remove("swap"))} // never leave the shelf invisible
@@ -1253,7 +1277,7 @@ function openDetails(){if(mode!=="browse"||!curGame()||emptyShelf())return;uiCru
   // (beta.7) the shelf's own preview already playing for this game carries straight on behind Details (no restart)
   {const g=curGame(),k=String(g.id!=null?g.id:g.title);if(PV&&PV.bkey===k&&app.classList.contains("pv-on")){const v=$("pvBack");clearTimeout(PV.bt);PV.bkey="";PV.key=k;PV.r={type:"file",url:v.currentSrc||v.src};app.classList.add("pv-det")}}
   PV.openAt=performance.now(); // (beta.9: opening Details looks for the trailer at once; the rest delay is for moving between games in it)
-  mode="details";fillDetails();
+  mode="details";fillDetails();if(DV2){dvPose();applyRotation()}
   // (the shelf's own preview carries on in Overview's box, from where it was, with this game's fan art behind the case)
   if(!ANDROID&&PV.key&&PV.r&&dTabNow()===MEDIA_TAB){const t0=$("pvBack").currentTime||0,dv=$("dVideo"),k0=PV.key;pvBoxStart(k0);dArtOn(curGame(),k0);const u0=dv.getAttribute("src");
     if(t0>0&&u0)dv.addEventListener("loadedmetadata",()=>{try{if(PV.key===k0&&dv.getAttribute("src")===u0&&t0<dv.duration-.5)dv.currentTime=t0}catch{}},{once:true})} /* (only for that same video: not a later game's) */$("details").scrollTop=0;app.classList.add("details-open");$("details").setAttribute("aria-hidden","false");play_("panel");padSet($("details"),$("dPlay"));renderHints()}
@@ -1516,7 +1540,7 @@ setTimeout(()=>wnCheck(),5000);
 // anything that takes over the screen (Settings, the quick menu, a game starting, the museum) ends both
 function pvGuard(){if(!PV)return;if(PV.key&&(mode!=="details"||document.querySelector("#setup.on, #settings.on")))pvStop();if(PV.bkey&&mode!=="browse")pvBackStop()}
 addEventListener("blur",()=>{if(PV.yt&&api.previewYtMove)api.previewYtMove(null,false)});addEventListener("focus",()=>{if(PV.yt&&api.previewYtMove){const rc=pvRect();api.previewYtMove(rc,!!rc)}});
-function closeDetails(silent){if(mode!=="details")return;dMenuClose(true);pvStop();app.classList.remove("pv-on");padSet($("details"),null);mode="browse";app.classList.remove("details-open");$("details").setAttribute("aria-hidden","true");renderHints();if(!silent)sfx.back()}
+function closeDetails(silent){if(mode!=="details")return;dMenuClose(true);pvStop();app.classList.remove("pv-on");padSet($("details"),null);mode="browse";if(DV2)applyRotation();app.classList.remove("details-open");$("details").setAttribute("aria-hidden","true");renderHints();if(!silent)sfx.back()}
 
 /* ---------- Switch 2: which build ---------- */
 // People keep several Eglantine forks (a game can run better in one than another): Play on a Switch 2 game asks which
@@ -2688,7 +2712,25 @@ function qsAchNone(g){let s=null;try{s=shelfFor(g)}catch{}if(!s||g.kind!=="rom"|
 function raPrefetch(g){if(!RA.on||!g||g.kind!=="rom")return;let s=null;try{s=shelfFor(g)}catch{}if(!raHas(s))return;const k=s.id+"|"+g.title;if(RA.game.has(k))return;
   Promise.resolve(api.raProgress(s.id,g.title,false)).then(p=>{if(!RA.game.has(k))RA.game.set(k,p||false)}).catch(()=>{})}
 function qsThemeNow(){const t=qsUi().theme;return THEMES[t]?t:themeId()}
-function qsSwatch(id){try{const g=curGame()||{hue:220};return THEMES[id].tint(shelfHue(g),g,shelfPos())}catch{return "linear-gradient(135deg,#222,#555)"}}
+/* (beta.14) the screen mode (Seamless play, Windows only): never chosen yet, what "Start in fullscreen" said (as seamless.js) */
+function qsScrOn(){return !ANDROID&&!!(window.bsPlatform&&bsPlatform.has&&bsPlatform.has("winMode"))&&qsUi().seamless!==false&&!!api.setScreenMode}
+function qsScr(){const u=qsUi(),m=u.screenMode;return m==="window"||m==="full"?m:u.startFullscreen===false?"window":"full"}
+// F11: the window switches in main.js, which keeps the mode; this copy follows so the quick menu and Settings show it
+function bsF11(){Promise.resolve(api.toggleFullscreen()).then(f=>{if(qsScrOn()&&typeof f==="boolean")qsUi().screenMode=f?"full":"window";if(qm.open)qsSoft()}).catch(()=>{})}
+/* (beta.14) the quick menu's twelve: the featured and new themes, two of your own (else Artwork and Blur), and the one in
+   use if it isn't among them */
+/* (beta.14: every theme in the quick menu too) all of them, in Settings' order: the originals, the extra ones, your own */
+function qsThemeTiles(){return QM_THEMES.filter(t=>THEMES[t[0]]).map(t=>[t[0],THEMES[t[0]].name])}
+// keeping a theme from the quick menu
+function qsThemeKeep(v){qsUi().theme=v}
+// LB / RB (PgUp / PgDn) with the quick menu open: the next theme of the twelve, kept at once (the backdrop's colour now,
+// the whole theme once you stop for 150 ms, as the tiles do)
+function qsThemeStep(d){if(!qm.open)return;const L=qsThemeTiles();if(!L.length)return;let i=L.findIndex(x=>x[0]===qsThemeNow());i=((i<0?0:i+d)%L.length+L.length)%L.length;const v=L[i][0];
+  clearTimeout(qsThemeT);qsThemeKeep(v);themeOverride=null;qm.pv=null;qsTintNow(v);qsThemeT=setTimeout(()=>{qsThemeT=0;applyTheme();updateBg()},150);qmSave();play_("tick",{dir:d});toast(`Theme: ${THEMES[v].name}`);qsSoft();
+  const x=qm.sub!=null&&qm.rows[qm.sub];if(x&&x.r.id==="cust"&&qm.sr===0&&x.lines&&x.lines[0]){const c=x.lines[0].findIndex(b=>b.dataset.v===v);if(c>=0){qm.sc=c;qsPaint()}}}
+/* (beta.14) a tile wears its theme's small hand-made swatch (as in Settings), not the whole backdrop: with every theme in the
+   menu that was 60 KB of gradients and pictures painted at once as Look & sound opened (frames of 50-80 ms) */
+function qsSwatch(id){const sw=window.Settings&&Settings.swatchOf&&Settings.swatchOf(id);if(sw)return sw;try{const g=curGame()||{hue:220};return THEMES[id].tint(shelfHue(g),g,shelfPos())}catch{return "linear-gradient(135deg,#222,#555)"}}
 // the rows; `lines` opens in place into lines of chips
 function qsRows(){const ui=qsUi(),r=qsAch(),g=qsGame(),out=[];
   if(g)out.push({id:"acts"});
@@ -2698,8 +2740,13 @@ function qsRows(){const ui=qsUi(),r=qsAch(),g=qsGame(),out=[];
   if(ANDROID&&g&&g.kind==="rom"&&g.file&&api.artStudio)out.push({id:"studio",icon:QS_I.image,lbl:"Art Studio",val:()=>(shelfFor(g).name||"This console")+" · every game",go:1});
   out.push({id:"mus",icon:QS_I.museum,lbl:"Museum",val:()=>"Magazines & TV",go:1});
   out.push({id:"sort",icon:QS_I.sort,lbl:"Sort & filter",val:()=>qsName(SORTS,sortBy)+(filterBy!=="all"?" · "+filterName(filterBy):""),lines:()=>[{k:"sort",l:"Sort by",opts:SORTS,cur:sortBy},{k:"filter",l:"Show",opts:filterList(),cur:filterBy}]});
-  out.push({id:"cust",icon:QS_I.brush,lbl:"Customize",val:()=>`${qsName(QM_THEMES,qsThemeNow())} · ${qsSndNow(ui)==="off"?"Sounds off":qsName(QM_SOUNDS,qsSndNow(ui))}`,lines:()=>[
-    {k:"theme",l:"Theme",sw:1,opts:QM_THEMES,cur:qsThemeNow()},{k:"snd",l:"Sounds",opts:QM_SOUNDS,cur:qsSndNow(ui)},
+  /* (beta.14) Look & sound: every theme four to a row (Windows: whether they keep moving while you scroll), then every
+     sound and the music; LB / RB step the theme from anywhere in the menu. (Shelvish) it sits where Customize sat,
+     after Museum and Sort; Volume stays further down, never on top */
+  out.push({id:"cust",icon:QS_I.brush,lbl:"Look & sound",val:()=>`${qsName(QM_THEMES,qsThemeNow())} · ${qsSndNow(ui)==="off"?"Sounds off":qsName(QM_SOUNDS,qsSndNow(ui))}`,lines:()=>[
+    {k:"theme",l:"Theme · "+(showPad()?`${padWord("L1")} / ${padWord("R1")}`:"PgUp / PgDn")+" to change",sw:1,cls:"g4",opts:qsThemeTiles(),cur:qsThemeNow()},
+    {k:"fxkeep",l:"Moving themes while you scroll",opts:[["on","Keep moving"],["off","Pause"]],cur:fxKeepOn()?"on":"off"},
+    {k:"snd",l:"Sound",opts:QM_SOUNDS,cur:qsSndNow(ui)},
     ...(qsSndNow(ui)==="melody"&&window.Sound&&Sound.song?[{k:"song",l:"Song",opts:[["next",`${(Sound.song()||{}).name||"This song"} · Next ›`]]}]:[]),
     {k:"music",l:"Menu music",opts:QM_MUSIC,cur:mmPick()},...(mmPick()!=="off"?[{k:"mvol",l:"Music volume",opts:QM_MVOL,cur:qsMvolNow()}]:[]),
     {k:"boot",l:"Boot sound",opts:QM_BOOTS,cur:ui.bootSound||"chime"},{k:"intro",l:"Startup",opts:QM_INTROS,cur:introStyle()}]});
@@ -2767,7 +2814,7 @@ function qsFill(x,instant){const inn=document.createElement("div");inn.className
     if(ln.note){d.innerHTML=`<div class="qm-note">${qsEsc(ln.note)}</div>`;inn.appendChild(d);return}
     if(ln.info){const r=qsAch(),g=qsGame(),p=r&&r.total?Math.round(r.earned/r.total*100):0,pr=RA.profile;
       d.innerHTML=`<div class="qm-trow"><div class="qm-ring" style="--p:${p}"><b>${pr&&pr.pic?`<img alt="" src="${qsEsc(pr.pic)}">`:"🏆"}</b></div><div style="min-width:0"><div class="qm-tt">${r&&r.total?(r.mastered==="mastered"?"★ Mastered · ":"")+`${r.earned} of ${r.total} unlocked`:g?qsAchNone(g):"Your trophies"}</div><div class="qm-ts">${qsEsc(pr?`${pr.user} · ${pr.points.toLocaleString()} points`:"Signed in")}</div></div></div>`;inn.appendChild(d);return}
-    if(ln.l)d.innerHTML=`<div class="qm-ll">${qsEsc(ln.l)}</div>`;const o=document.createElement("div");o.className="qm-opts";const arr=[];
+    if(ln.l)d.innerHTML=`<div class="qm-ll">${qsEsc(ln.l)}</div>`;const o=document.createElement("div");o.className="qm-opts"+(ln.cls?" "+ln.cls:"");const arr=[];
     ln.opts.forEach(([v,l,hold])=>{const b=document.createElement("button");b.type="button";b.className="qm-opt"+(ln.sw?" sw":"")+(ln.big?" big":"")+(hold?" danger":"")+(ln.cur===v?" cur":"");b.dataset.k=ln.k;b.dataset.v=v;b.title=l;if(hold)b.dataset.hold="1";
       b.innerHTML=ln.sw?`<i style="background:${qsEsc(qsSwatch(v))}"></i><span class="qm-swl">${qsEsc(l)}</span>`:(hold?'<i class="qm-hb"></i>':"")+`<span>${qsEsc(l)}</span>`; // (1.81: theme tiles carry their names, as in Settings)
       b.addEventListener("pointerenter",()=>{const p=qsPos(b);if(p){qm.sr=p[0];qm.sc=p[1];qsPaint();qsPreview()}});
@@ -2805,7 +2852,8 @@ function qsKeepInView(el){const sc=qsEl.querySelector(".qm-scroll");if(!sc.conta
 function qsHints(){if(!qsEl)return;const pad=showPad(),G=(p,k)=>pad?glyph(p):`<span class="g">${k}</span>`,out=[];
   if(qm.sub!=null){const f=qsFocusEl(),k=f&&f.dataset.k;out.push([G("x","Enter"),f&&f.dataset.hold?"Hold":k==="theme"||k==="bg"?"Keep":"Select"],[G("o","Esc"),"Back"])}
   else{const x=qm.rows[qm.r],id=x&&x.r.id;out.push([pad?glyph("↕"):`<span class="g">↑↓</span>`,"Move"]);if(id==="vol")out.push([pad?glyph("↔"):`<span class="g">←→</span>`,"Volume"]);
-    out.push([G("x","Enter"),x&&x.r.lines?"Open":"Select"],[G("o","Esc"),"Close"])}
+    out.push([G("x","Enter"),x&&x.r.lines&&x.r.id!=="acts"?"Open":"Select"],[G("o","Esc"),"Close"])}
+  {const cu=qm.sub!=null?qm.rows[qm.sub]:qm.rows[qm.r];if(cu&&cu.r.id==="cust")out.splice(out.length-1,0,[pad?glyph("L1")+glyph("R1"):'<span class="g">PgUp</span><span class="g">PgDn</span>',"Theme"])} /* (beta.14) LB / RB step the theme */
   qsEl.querySelector(".qm-hints").innerHTML=out.map(([k,l])=>`<span class="hint">${k}<span>${qsEsc(l)}</span></span>`).join("")}
 // (beta.10) the quick menu drawn once, unseen, while nothing else is going on: its first drawing by the graphics card
 // (the panel is hidden until opened) froze the first open for ~130 ms. Rows built for the game in front, shown at 0.4%
@@ -2813,7 +2861,9 @@ function qsHints(){if(!qsEl)return;const pad=showPad(),G=(p,k)=>pad?glyph(p):`<s
 function qmPrewarm(n=0){if(qmPrewarm.done||/[?&]noqmwarm\b/.test(location.search)||window.__bisectNoQmWarm)return;const busy=qm.open||mode!=="browse"||!slots.length||app.classList.contains("covers-wait")||sysBusy()||(window.BS_BUSY&&BS_BUSY())||document.hidden;
   if(busy){if(n<6)setTimeout(()=>qmPrewarm(n+1),2000);return}qmPrewarm.done=true;
   try{qsBuild();qm.sub=null;qm.pv=null;qsRender()}catch(e){return}app.classList.add("qm-warm");
-  requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>app.classList.remove("qm-warm"))))}
+  /* (upstream beta.12) back to hidden with no slide: leaving qm-warm ran the panel's .55 s slide-out at full opacity, so a moment
+     after start-up the whole quick menu was seen sliding away. qm-cool holds it hidden for two frames */
+  requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{app.classList.add("qm-cool");app.classList.remove("qm-warm");requestAnimationFrame(()=>requestAnimationFrame(()=>app.classList.remove("qm-cool")))})))}
 function qmOpen(){if(qm.open||(mode!=="browse"&&mode!=="details")||sysBusy())return;uiCrumb("Quick menu");qsBuild();raPrefetch(curGame());detailsBack=mode==="details"?curGame():null;if(mode==="details")closeDetails(true); /* (beta.10) back out of the menu: Details again */
   qm.open=true;qm.sub=null;qm.pv=null;qm.ac=0;qsEl.querySelector(".qm-scroll").scrollTop=0;if(!ANDROID||qm.sig!==qsSig())qsRender(); /* Android: rows already built for this game and these settings (qsFreshSoon) are kept: the press only moves the highlight and slides the panel in */qm.r=qm.rows.findIndex(x=>x.r.id==="acts");if(qm.r<0)qm.r=qm.rows.findIndex(x=>x.r.id==="find");if(qm.r<0)qm.r=0; /* the highlight starts on this game's actions (Favourite first), else Find a game — not Volume */
   // Android: the menu's own rows are measured (qsPaint reads their offsetTop) before the page-wide qm-open class goes on.
@@ -2848,7 +2898,11 @@ function qsMoveH(d){qsHoldStop();
   const x=qm.rows[qm.r];if(!x)return;
   if(x.r.id==="acts"){const n=x.el.children.length,nc=qm.ac+d;if(nc<0||nc>=n){qsBump(x.el.children[qm.ac]);return}qm.ac=nc;play_("tick",{dir:d});qsPaint();return}
   if(x.r.id==="vol"){setVol(curVol()+d*.05);play_("tick",{dir:d});qsSoft();return}
-  if(d>0)qsPick();else qsBump(x.el)}
+  /* (beta.14) → only opens a section in place (Theme, Sounds…); a row that leaves the menu (Settings, the museum, Find…) or does
+     something (the update check) waits for A, so moving along the menu never drops you into Settings by accident */
+  if(d>0&&x.r.lines&&!qsLeaves(x.r))qsPick();else qsBump(x.el)}
+function qsLeaves(r){if(/^(upd|set|mus|find|studio|cz3d)$/.test(r.id))return true;
+  if(r.id==="ach"&&RA.on){const g=qsGame(),s=g&&shelfFor(g);return !!(g&&g.kind==="rom"&&raHas(s)&&RA.game.get(s.id+"|"+g.title)!==false)}return false}
 // (beta.4) Quick menu → Updates: A checks the beta page now (not the 6-hour copy); once a newer beta is found, A opens its
 // download page in the browser. Windows only (the update check is the Windows build's)
 let qsUpd={state:"",latest:"",cur:"",url:""};
@@ -2883,7 +2937,9 @@ function qsCollapse(quiet){if(qm.sub==null)return;qsHoldStop();qsUnpreview();con
 let qsThemeT=0;
 function qsTintNow(v){const g=curGame(),t=THEMES[v],L=document.querySelector("#bgA.on .tint,#bgB.on .tint");if(!g||!t||!L)return;try{L.style.background=t.tint(shelfHue(g),g,shelfPos())}catch{}}
 function qsPreview(){const f=qm.sub!=null&&qsFocusEl(),k=f&&f.dataset.k;
-  if(k==="theme"){if(qm.pv&&qm.pv.k==="bg"){bgOverride=null}qm.pv={k};const v=f.dataset.v;if(themeOverride!==v){themeOverride=v;qsTintNow(v);clearTimeout(qsThemeT);
+  if(k==="theme"){if(qm.pv&&qm.pv.k==="bg"){bgOverride=null}const v=f.dataset.v;
+    if(themeOverride==null&&v===qsThemeNow()){qm.pv=null;return} /* (beta.14) landing on the theme you have (as Look & sound opens): nothing to preview, so the whole theme isn't applied again */
+    qm.pv={k};if(themeOverride!==v){themeOverride=v;qsTintNow(v);clearTimeout(qsThemeT);
       qsThemeT=setTimeout(()=>{qsThemeT=0;if(qm.pv&&qm.pv.k==="theme"&&themeOverride===v){applyTheme();updateBg()}},150)}}
   else if(k==="bg"){if(qm.pv&&qm.pv.k==="theme"){clearTimeout(qsThemeT);qsThemeT=0;themeOverride=null;applyTheme()}qm.pv={k};if(bgOverride!==f.dataset.v){bgOverride=f.dataset.v;updateBg()}}
   else qsUnpreview()}
@@ -2904,6 +2960,7 @@ function qsChoose(){const f=qsFocusEl();if(!f)return;const k=f.dataset.k,v=f.dat
   else if(k==="music"){ui.music=v;mmTrack=null;ambient(mmWant);play_(v==="off"?"back":"open")}
   else if(k==="mvol"){ui.musicLevel=+v;mmLevel=null;ambient(mmWant);play_("tick",{dir:1})}
   else if(k==="boot"){ui.bootSound=v;if(window.Sound){Sound.set({boot:v});Sound.play("boot")}}
+  else if(k==="fxkeep"){ui.themeKeepMoving=v==="on";play_("tick",{dir:1})} /* (beta.14, Windows) Settings → Look → Keep themes moving while you scroll */
   else if(k==="intro"){ui.bootIntro=v;try{localStorage.setItem("bootIntro",v)}catch{}play_("tick",{dir:1});toast(v==="off"?"Shelvish will start without the logo":"Shows the next time Shelvish starts")}
   else if(k==="sort"||k==="filter"){pickSort(k==="sort"?0:1,v);qsSoft();return}
   if(k!=="sort"&&k!=="filter")qmSave();qsSoft()}
@@ -2935,7 +2992,7 @@ function paintMenuGlyph(){const g=$("menuGlyph");if(!g)return;const h=showPad()?
 $("menuBtn").addEventListener("click",e=>{e.stopPropagation();setInput("pointer");qm.open?qmClose():qmOpen()});
 addEventListener("keydown",e=>{if(!qm.open||(window.BS_TOUR&&BS_TOUR.on()))return;if(mode!=="browse"&&mode!=="details"){qmClose(true);return} /* something else took over (Settings, a launch): the menu goes, the key is theirs */const k=e.key;const eat=()=>{e.preventDefault();e.stopImmediatePropagation()};setInput("kbd");
   if(k==="ArrowLeft"||k==="ArrowRight"){eat();qmSide(k==="ArrowRight"?1:-1)}else if(k==="ArrowDown"||k==="ArrowUp"){eat();qmMove(k==="ArrowDown"?1:-1)}
-  else if(k==="Enter"||k===" "){eat();if(!e.repeat)qmPick()}else if(k==="Escape"||k==="Backspace"){eat();qmBack()}else if(k==="Tab"){eat();qmClose()}else if(k.length===1||/^F\d/.test(k)||/^(PageUp|PageDown|Home|End)$/.test(k))qmClose()},true); // a shortcut (M, G, S…) closes the Quick Shelf and does its thing
+  else if(k==="Enter"||k===" "){eat();if(!e.repeat)qmPick()}else if(k==="Escape"||k==="Backspace"){eat();qmBack()}else if(k==="Tab"){eat();qmClose()}else if(k==="PageUp"||k==="PageDown"){eat();qsThemeStep(k==="PageDown"?1:-1)} /* (beta.14) the theme, as LB / RB */else if(k.length===1||/^F\d/.test(k)||/^(PageUp|PageDown|Home|End)$/.test(k))qmClose()},true); // a shortcut (M, G, S…) closes the Quick Shelf and does its thing
 addEventListener("keyup",e=>{if(e.key==="Enter"||e.key===" ")qsHoldStop()},true);
 addEventListener("pointerup",()=>{if(qsHr)qsHoldStop()},true);addEventListener("pointercancel",()=>{if(qsHr)qsHoldStop()},true); // letting go of the mouse early cancels a held Restart / Shut down
 let qmEatClick=0;addEventListener("pointerdown",e=>{if(qm.open&&!e.target.closest("#quickMenu,#menuBtn,#toast,#bsTour")){qmEatClick=performance.now();qmClose()}},true);
@@ -4485,7 +4542,7 @@ function pollBody(t){
     }
     const padActive=gp.buttons.some(b=>b&&b.pressed)||ax.some(a=>Math.abs(a)>.2);
     if(mode==="museum"){if(padActive)setInput("pad");museumPad(gp,t,B,ax);return}
-    if(qm.open&&(mode==="browse"||mode==="details")){if(padActive)setInput("pad");const v=(B(13)||ax[1]>.6)?1:(B(12)||ax[1]<-.6)?-1:0,h=(B(15)||ax[0]>.6)?1:(B(14)||ax[0]<-.6)?-1:0;if(v){if(!prevBtn.qv){qmMove(v);prevBtn.qvT=t+380}else if(t>prevBtn.qvT){qmMove(v);prevBtn.qvT=t+120}}prevBtn.qv=!!v;if(h){if(!prevBtn.qh){qmSide(h);prevBtn.qhT=t+380}else if(t>prevBtn.qhT){qmSide(h);prevBtn.qhT=t+110}}prevBtn.qh=!!h;if(prevBtn[0]&&!B(0))qsHoldStop(); /* only letting go of A ends a hold A began: checking "A not down" every frame cancelled a held Enter / mouse press whenever a pad was plugged in */edge(gp,0,()=>qmPick());edge(gp,1,()=>qmBack());edge(gp,9,()=>qmClose());edge(gp,8,()=>qmClose());return}
+    if(qm.open&&(mode==="browse"||mode==="details")){if(padActive)setInput("pad");const v=(B(13)||ax[1]>.6)?1:(B(12)||ax[1]<-.6)?-1:0,h=(B(15)||ax[0]>.6)?1:(B(14)||ax[0]<-.6)?-1:0;if(v){if(!prevBtn.qv){qmMove(v);prevBtn.qvT=t+380}else if(t>prevBtn.qvT){qmMove(v);prevBtn.qvT=t+120}}prevBtn.qv=!!v;if(h){if(!prevBtn.qh){qmSide(h);prevBtn.qhT=t+380}else if(t>prevBtn.qhT){qmSide(h);prevBtn.qhT=t+110}}prevBtn.qh=!!h;if(prevBtn[0]&&!B(0))qsHoldStop(); /* only letting go of A ends a hold A began: checking "A not down" every frame cancelled a held Enter / mouse press whenever a pad was plugged in */edge(gp,0,()=>qmPick());edge(gp,1,()=>qmBack());edge(gp,9,()=>qmClose());edge(gp,8,()=>qmClose());edge(gp,4,()=>qsThemeStep(-1));edge(gp,5,()=>qsThemeStep(1)); /* (beta.14) LB / RB: the theme */return}
     if(window.ShelfModel&&ShelfModel.viewing){
       if(padActive)setInput("pad");
       const lx=ax[0]||0,ly=ax[1]||0,rx2=ax[2]||0,ry2=ax[3]||0;
