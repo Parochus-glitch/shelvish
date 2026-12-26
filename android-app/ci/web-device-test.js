@@ -317,14 +317,14 @@ server.listen(0, async () => {
       check('Play history in the PC\'s shape: every start counted, time played in ms, last played in ms', !!run.hist && run.hist.count >= 2 && run.hist.ms > 1000 && run.hist.last > 1e12 && !('minutes' in run.hist), JSON.stringify(run.hist));
       check('Quick menu power options (Android)', /^Exit to /.test(run.power[0] || '') && run.power.includes('Android settings'), run.power.join(', '));
       check('Exit / Close go to the previous launcher', run.calls.filter(c => /^launchHome:/.test(c)).length >= 2, run.calls.join(', '));
-      // (0.3.2) the quick menu's order on the Thor: Museum, Art Studio, Trophies first; then Customize, Assets, Sounds (+ volume), Sort, Rescan
+      // (0.3.2) the quick menu's order on the Thor: Museum, Art Studio, Trophies first; then Look & sound, Assets, Sounds (+ volume), Sort, Rescan
       const qmo = await page.evaluate(async () => { const wait = ms => new Promise(r => setTimeout(r, ms));
         for (let i = 0; i < 20 && Shelf.getMode() !== 'browse'; i++) await wait(250);
         Shelf.quickMenu(); for (let i = 0; i < 20 && !Shelf._qs().open; i++) await wait(150); await wait(300);
         const seq = [...document.querySelectorAll('.qm-list > *')].filter(e => !e.classList.contains('qm-hl') && !e.classList.contains('qm-acts')).map(e => e.classList.contains('qm-sep') ? '|' : ((e.querySelector('.qm-lbl') || {}).textContent || '').trim()).filter(Boolean); // (a row's sub-panel has no label of its own)
         const first = Shelf._qs().id; Shelf.homeButton(); await wait(400); return { seq: seq.join(','), first }; });
-      check('Quick menu (Thor): Find a game, Museum, Art Studio, Trophies on top; then Customize, Assets, Sounds, Volume, Sort, Rescan; the highlight starts on the game actions',
-        /^Find a game,Museum,Art Studio,Trophies,\|,Customize,Assets,Sounds,Volume,Sort & filter,Rescan games,\|,Settings,Power$/.test(qmo.seq) && qmo.first === 'acts', JSON.stringify(qmo));
+      check('Quick menu (Thor): Find a game, Museum, Art Studio, Trophies on top; then Look & sound, Assets, Sounds, Volume, Sort, Rescan; the highlight starts on the game actions',
+        /^Find a game,Museum,Art Studio,Trophies,\|,Look & sound,Assets,Sounds,Volume,Sort & filter,Rescan games,\|,Settings,Power$/.test(qmo.seq) && qmo.first === 'acts', JSON.stringify(qmo));
 
       await page.keyboard.press('s'); await page.waitForTimeout(2000); await page.keyboard.type('home'); await page.waitForTimeout(1200);
       const text = await page.evaluate(() => document.body.innerText);

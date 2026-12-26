@@ -196,7 +196,11 @@ function build(){
   {g:"Look & sound",id:"display",name:"Display",ic:"display",lead:"How the shelf looks from the couch.",rows:[
     // (1.78) no peek: the page stays put and takes on the theme's colour at once; the shelf behind switches once you stop on a
     // theme (stepping through them quickly used to fade the page out and in and cross-fade the shelf on every step)
-    {t:"theme",label:"Theme",info:"The colour and mood behind your shelves. This page takes on each theme's colour as you move through them; close Settings to see it on your shelf.",opts:()=>THEMES.map(t=>[t[0],t[1]]),...bindv("ui.theme","spectrum"),live:v=>{applyTint();clearTimeout(themeT);themeT=setTimeout(()=>shelf("setTheme",v),150)},keys:"spectrum classic keys arcade aurora midnight artwork blur picture wallpaper game art cube blue shift swirl pocket oled walnut forest crt vhs synthwave background colour color"},
+    {t:"theme",label:"Theme",info:"The colour and mood behind your shelves. This page takes on each theme's colour as you move through them; close Settings to see it on your shelf.",opts:()=>THEMES.map(t=>[t[0],t[1]]),...bindv("ui.theme","spectrum"),live:v=>{applyTint();clearTimeout(themeT);themeT=setTimeout(()=>shelf("setTheme",v),150)},keys:"spectrum classic keys arcade aurora midnight artwork blur picture wallpaper game art cube blue shift swirl oled forest crt vhs synthwave nebula abyss ember dusk prism hologram starfield stars rain rainy night cherry blossom sakura snow snowfall event horizon black hole glass lake northern lights neon city skyline cyberpunk deep sea ocean underwater jellyfish thunderstorm storm lightning clouds fireflies meadow desert dunes shooting star background colour color"},
+    /* (beta.14) the moving themes keep moving while the shelf slides (app.js fxKeep); off, they pause until it stops.
+       Not chosen yet: on for Windows, off on Android and Linux. Handheld / Low and Reduce motion still keep them still */
+    T("Keep themes moving while you scroll","ui.themeKeepMoving",!!(window.bsPlatform&&bsPlatform.os==="windows"),"On: a moving theme (Nebula, Rainy Night, Event Horizon and the rest) keeps going while the shelf slides. Off: it pauses until you stop, which keeps scrolling smoothest on a slower PC. At the Handheld or Low performance level, or with Reduce motion, themes stay still anyway.",
+      {keys:"theme animation moving motion pause scroll scrolling keep animated",live:v=>applyUi({themeKeepMoving:v})}),
     // (1.76, Windows) custom themes: a picture becomes a theme (a folder in Custom themes\ with the picture and a theme.json); (1.78) on a page of their own
     M("Custom themes","custom-themes","Make a theme from any picture, or open the folder your themes live in.","A picture becomes a theme behind your shelves.",[
     A("Make a theme from a picture","Choose","Pick any picture (JPG, PNG, WebP or SVG). Shelvish makes a theme from it and shows it behind your shelves. Change its name, shade or glow later in its theme.json.",async()=>{
@@ -1172,6 +1176,7 @@ function cancelEdit(){if(!edit)return;edit=null;closeOsk();focus="page";render()
 /* ---------- changing things ---------- */
 // (beta.9) a burst of answers (the ~10 that come back as Settings opens, a download's progress) is drawn once, next frame
 // (the next frame or 50 ms, whichever comes first: a page drawn slowly, or in software, never waits a whole frame for it)
+let tgrid=false; /* (beta.14) the theme grid is open (A on the Theme row): the D-pad moves between its tiles */
 let bumpT=0,bumpT2=0;function bump(){if(bumpT||!isOpen)return;const go=()=>{if(!bumpT)return;cancelAnimationFrame(bumpT);clearTimeout(bumpT2);bumpT=0;bumpT2=0;render()};bumpT=requestAnimationFrame(go);bumpT2=setTimeout(go,50)}
 function changed(r){secDrop();
   if(r&&r.rescan)needRescan=true;if(r&&r.ra)raChanged=true;
@@ -2581,7 +2586,10 @@ function ensureDom(){if(root)return;
     E.scroll.addEventListener("click",e=>{if(eatClick&&performance.now()-eatClick<600){eatClick=0;e.stopPropagation();e.preventDefault()}},true)}
 }
 const TINT={spectrum:"#6a5cff",classic:"#7b4dff",keys:"#4f7dff",arcade:"#e04fd0",aurora:"#22c49a",midnight:"#4c5a8c",
-  artwork:"#6a5cff",blur:"#7b6cff",cube:"#5a4fd0",blueshift:"#2f6bff",swirl:"#e8662a",pocket:"#6f9a2a",oled:"#4c5a8c",walnut:"#b07040",forest:"#2f9a62",crt:"#3d8fd6",vhs:"#c23d8a",synth:"#ff4fa8"};
+  artwork:"#6a5cff",blur:"#7b6cff",cube:"#5a4fd0",blueshift:"#2f6bff",swirl:"#e8662a",oled:"#4c5a8c",forest:"#2f9a62",crt:"#3d8fd6",vhs:"#c23d8a",synth:"#ff4fa8",
+  nebula:"#9646ff",abyss:"#4fb8e8",ember:"#ff6e28",dusk:"#ff9a78",prism:"#8f7bff",holo:"#5fd8e8",
+  starfield:"#6f8cff",rain:"#5f9cff",sakura:"#ff8fb1",snow:"#8fb8ff",eventhorizon:"#ff9a4a",glasslake:"#3fe0b0",
+  neoncity:"#ff4fc3",deepsea:"#5fdcff",storm:"#8fa6d8",fireflies:"#d8f060",desertnight:"#f0c27a"}; /* (beta.14: the eleven new themes; Pocket and Walnut retired) */
 function applyTint(){if(!root)return;const id=gp("ui.theme")||"spectrum",c=(window.BS_CUSTOM_THEMES||[]).find(x=>x.id===id);root.style.setProperty("--tint",TINT[id]||(c&&/^#[0-9a-f]{6}$/i.test(c.accent||"")?c.accent:"")||TINT.spectrum)}
 function fit(){if(!stage)return;const u=[1,1.15,1.3].includes(+gp("ui.uiScale"))?+gp("ui.uiScale"):1,safe=Math.max(.9,Math.min(1,(+gp("ui.safeArea")||100)/100));
   // (the handheld: a 6" screen at arm's length, so a quarter bigger again, but never narrower than a 1300-wide page)
@@ -2633,7 +2641,7 @@ function valHtml(R,compact){const v=R.get?R.get():undefined;
     case "text":{const t=v?(R.secret?"•".repeat(Math.min(14,String(v).length)):truncMid(v,40)):"";return (t?`<span class="vt path">${esc(t)}</span>`:`<span class="vt ph">${esc(R.ph||"Not set")}</span>`)+CHEV}
     case "order":return `<span class="num">${R.n}</span><span class="vt${grab===R.id?" warn":""}">${grab===R.id?"Moving · ▲▼":""}</span>${CHEV}`;
   }return ""}
-function subOf(r,R){if(r.t==="result")return null;if(R&&R.sub)return R.sub();if(R&&R.t==="path"&&R.want)return pathSub(R.get(),R.want);if(r.t==="theme"){const o=optsOf(r);return {text:o[idxOf(r,o)][1]}}return null}
+function subOf(r,R){if(r.t==="result")return null;if(R&&R.sub)return R.sub();if(R&&R.t==="path"&&R.want)return pathSub(R.get(),R.want);if(r.t==="theme"){const o=optsOf(r),nm=o[idxOf(r,o)][1],here=focus==="page"&&curRow()===R&&device!=="mouse";return {text:here?(tgrid?`${nm} · ${device==="pad"?"A or B":"Enter or Esc"} when you're done`:`${nm} · ${device==="pad"?"A":"Enter"} to choose a theme`):nm}}return null}
 // patch one row in place (so a switch slides and a value glides instead of the row being rebuilt)
 function updateRow(el,r){const R=r.t==="result"?r.row:r;if(!R&&r.t!=="result")return;
   el.classList.toggle("changed",!!(R&&isChanged(R)));el.classList.toggle("dis",!!(r.dim||(R&&R.dim))); // (a row can grey out live: Start download with nothing picked)
@@ -2770,6 +2778,7 @@ function renderHints(){const r=curRow(),L=[],R2=[];const H=(ks,label,a,cls)=>`<d
   const html=L.join("")+(R2.length?'<span class="sep"></span>'+R2.join(""):"");
   if(E.hints._h!==html){E.hints._h=html;E.hints.innerHTML=html;E.hints.querySelectorAll(".h[data-a]").forEach(e=>e.onclick=ev=>{ev.stopPropagation();device="mouse";input(e.dataset.a)})}}
 function render(){secDrop();if(!root||!isOpen)return;E.root.classList.toggle("studio",!!studio);
+  E.root.classList.toggle("tgrid",tgrid); /* (beta.14) the open theme grid's highlight (settings.css) */
   if(focus==="page"&&!studio){const n=rowsOf(sec()).length;if(rowI>n-1)rowI=Math.max(0,n-1)} // (beta.8) the focused row went (the last hidden game shown again, the last collection deleted): focus the row now last, never nothing
   if(studio){renderSide();renderStudio();renderOsk();renderHints();E.mus.classList.remove("on");return}
   renderSide();renderPage();renderOsk();renderInfo();renderHints();paintJob();
@@ -2829,11 +2838,19 @@ function input(a,rep){
       if(a==="down"&&ci+G<L){ci+=G;play("tick",1);render();return}
       if(a==="down"&&Math.floor(ci/G)<Math.floor((L-1)/G)){ci=L-1;render();return}
       if(a==="up"&&ci>=G){ci-=G;play("tick",-1);render();return}}
+    /* (beta.14: getting past the theme grid was weird) the grid is a row like any other until A opens it: then the
+       D-pad moves tile to tile in all four directions (each tile shown as you land on it), and A or B closes it again;
+       up / down past its first or last line also leave it. Left / right on the closed row still step through the themes */
+    if(r&&r.t==="theme"&&!results){
+      if(tgrid&&(a==="a"||a==="b")){tgrid=false;if(a==="a"){const o=optsOf(r),i=idxOf(r,o);clearTimeout(themeT);shelf("setTheme",o[i][0]);toast("Theme: "+o[i][1])}play(a==="a"?"open":"back");render();return}
+      if(!tgrid&&a==="a"){tgrid=true;play("open");render();return}}
+    else tgrid=false;
     // the theme tiles wrap onto lines: up / down move to the tile above or below (same column) before leaving the row
-    if(r&&r.t==="theme"&&!results&&(a==="up"||a==="down")){const v=rowEls[rowI]&&rowEls[rowI]._val,tiles=v?[...v.querySelectorAll(".bss-tile")]:[],o=optsOf(r),i=idxOf(r,o);
+    if(r&&r.t==="theme"&&!results&&tgrid&&(a==="up"||a==="down")){const v=rowEls[rowI]&&rowEls[rowI]._val,tiles=v?[...v.querySelectorAll(".bss-tile")]:[],o=optsOf(r),i=idxOf(r,o);
       if(tiles.length>1&&tiles[i]){const xs=tiles.map(t=>t.offsetLeft),ys=tiles.map(t=>t.offsetTop),line=[...new Set(ys)].sort((p,q)=>p-q),li=line.indexOf(ys[i]),to=line[li+(a==="down"?1:-1)];
         if(to!=null){let j=-1,best=1e9;tiles.forEach((t,k)=>{if(ys[k]===to){const dx=Math.abs(xs[k]-xs[i]);if(dx<best){best=dx;j=k}}});
-          if(j>=0){lastChange={r,d:a==="down"?1:-1};r.set(o[j][0]);play("tick",a==="down"?1:-1);changed(r);return}}}}
+          if(j>=0){lastChange={r,d:a==="down"?1:-1};r.set(o[j][0]);play("tick",a==="down"?1:-1);changed(r);return}}}
+      tgrid=false} /* (past the first or last line: out of the grid, on to the next row) */
     if(a==="up"){if(rowI>0){rowI--;play("tick",-1)}else if(results&&!rep)focus="search";else if(!rep)play("error")}
     else if(a==="down"){if(rowI<n-1){rowI++;play("tick",1)}else if(!rep)play("error")}
     else if(a==="left"){const adj=r&&["choice","theme","slider","toggle"].includes(r.t);
@@ -2899,7 +2916,8 @@ let warmed=false;
 function prewarm(inf){if(warmed||isOpen||!inf||!inf.config)return;warmed=true;
   try{prep(inf,{});fit();isOpen=true;try{render()}finally{isOpen=false;active=false}root.classList.add("warm");void root.offsetWidth;
     requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{if(root)root.classList.remove("warm")})))}catch(e){if(root)root.classList.remove("warm")}}
-window.Settings={show,close,key,input,prewarm,bindv,bindb,active:()=>active,isOpen:()=>isOpen,repaint:()=>{if(isOpen)bump()}, // repaint: a background job's progress line (Android's box art fetch)
+window.Settings={show,close,key,input,prewarm,swatchOf:id=>(THEMES.find(t=>t[0]===id)||[])[2]||"", // (the quick menu's theme tiles wear the same swatches)
+  bindv,bindb,active:()=>active,isOpen:()=>isOpen,repaint:()=>{if(isOpen)bump()}, // repaint: a background job's progress line (Android's box art fetch)
   
   _state:()=>({secI,sec:SECTIONS[secI]&&SECTIONS[secI].id,rowI,focus,sub:sub&&(sub.id||sub.kind),query,results:results&&results.length,device,osk:!!(E.osk&&E.osk.classList.contains("on")),edit:edit&&edit.value,row:curRow()&&curRow().label,needRescan,pending,studio:studio&&{v:studio.v,sys:studio.sys}})};
 })();

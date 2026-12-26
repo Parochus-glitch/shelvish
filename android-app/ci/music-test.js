@@ -2,7 +2,7 @@
 // android-app/ci/music-test.js apart from the app's name (Shelvish).
 // Device test pass "menu music" (1.75, sound.js), run by web-device-test.js. Checks results, never speed or how it sounds.
 //   Windows (the demo page as Windows): the shelf plays the Drift track by default (1.77: Drift / Night / Glow, ambient); each track renders offline (seeded) with
-//   sound in it, no clipping and quieter than the limiter; the quick menu's Customize has Menu music and Music volume chips
+//   sound in it, no clipping and quieter than the limiter; the quick menu's Look & sound has Menu music and Music volume chips
 //   that switch, stop and save it; Settings → Sound has the two rows and no ambient rows left.
 //   Android (the pretend Thor): the music plays on the shelf, and the quick menu's Sounds row holds the music chips.
 'use strict';
@@ -48,9 +48,9 @@ module.exports = async function musicPass({ browser, base, check, newPage, OUT }
         ids.join() === 'drift,night,glow' && ids.every(id => r[id].bad === 0 && r[id].rmsDb > -55 && r[id].peakDb < -24) && sigs.size === 3, JSON.stringify(r));
 
       // the quick menu: chips, switching, Off (stops it, hides the volume chips), back on, volume; each saved
-      const q = await page.evaluate(QM, { row: 'Customize', act: [['music', 'night'], ['music', 'off'], ['music', 'glow'], ['mvol', '0.7']] });
+      const q = await page.evaluate(QM, { row: 'Look & sound', act: [['music', 'night'], ['music', 'off'], ['music', 'glow'], ['mvol', '0.7']] });
       const [a, b, c, d] = q.steps;
-      check('Music (Windows): the quick menu\'s Customize offers Menu music (Drift, Night, Glow, Your music, Off) and Music volume (Quiet, Soft, Full)',
+      check('Music (Windows): the quick menu\'s Look & sound offers Menu music (Drift, Night, Glow, Your music, Off) and Music volume (Quiet, Soft, Full)',
         q.music.join() === 'drift,night,glow,own,off' && q.mvol.join() === '0.2,0.4,0.7', `${q.music.join()} · ${q.mvol.join()}`);
       check('Music (Windows): choosing a track switches it, Off stops it (and hides the volume), the volume applies; each is saved',
         !!(a && a.now && a.now.track === 'night' && a.saved === 'night' && b && !b.now && b.saved === 'off' && b.mvolShown === 0 && c && c.now && c.now.track === 'glow' && c.saved === 'glow'
