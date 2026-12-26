@@ -1,7 +1,8 @@
 // Based on Boxshelf by sassiestrhihno (https://github.com/sassiestrhihno/boxshelf-source, GPL-3.0): most of this file is Boxshelf's
 // main/pcgames.js; modified for Shelvish (see the git history).
-// PC games beyond Steam (beta.4): the Epic Games Launcher's installs (on the PC shelf), on the Ports shelf the games
-// Quiver Launcher and RecompLauncher installed (recomps, ports; Quiver 3, portable or installed, and Quiver 4), and on
+// PC games beyond Steam (beta.4): the Epic Games Launcher's installs (on the PC shelf), on the Ports shelf everything
+// Quiver Launcher installed (recomps, ports, compilations, tools and emulators alike; Quiver 3, portable or installed,
+// and Quiver 4) and the games RecompLauncher installed, and on
 // the Custom shelf any program added by hand in Settings → Custom games (Shelvish: Ports is its own shelf, Larry). Each game is { id, source, title, exe | uri, icon?, appid? }: the screen only ever names a
 // game by id, and main starts it from this list (never a path the screen sends).
 //   - Epic: its manifests (ProgramData\Epic\EpicGamesLauncher\Data\Manifests\*.item); started through the launcher's own
@@ -435,10 +436,15 @@ function quiverData(root) {
     catalog: q4 ? quiverCatalog(root) : null };
 }
 // (Shelvish) a catalog entry's original game: games[].title and its console (consoles / basedOn), for the
-// Ports shelf's cover (the original game's box). Emulators and tools aren't ports: they stay on Custom
-const catOrig = e => { const g = e && Array.isArray(e.games) ? e.games.find(x => x && typeof x.title === 'string' && x.title.trim()) : null;
-  const plat = platOf(e && e.basedOn && e.basedOn.console) || platOf(e && Array.isArray(e.consoles) ? e.consoles[0] : '') || platOf(g && Array.isArray(g.originalSystems) ? g.originalSystems[0] : '');
-  return { artTitle: g ? g.title.trim() : '', plat, shelf: e && (e.projectType === 'emulator' || e.projectType === 'tool') ? '' : 'ports' }; };
+// Ports shelf's cover (the original game's box). Everything Quiver installed sits on Ports (Larry: compilations
+// and launcher apps, tools and emulators included), but only a single original game gives a box to wear: a
+// compilation, tool or emulator has none, so it keeps Quiver's capsule art (or the filled placeholder) and no
+// box is guessed from its name (noOrigBox). An entry the catalog doesn't know stays unknown, not noOrigBox.
+const catOrig = e => { const known = !!(e && typeof e === 'object' && Object.keys(e).length);
+  const games = e && Array.isArray(e.games) ? e.games.filter(x => x && typeof x.title === 'string' && x.title.trim()) : [];
+  const g = games.length === 1 && !/^(emulator|tool|launcher|collection|compilation)$/i.test(e.projectType || '') ? games[0] : null;
+  const plat = g ? platOf(e.basedOn && e.basedOn.console) || platOf(Array.isArray(e.consoles) ? e.consoles[0] : '') || platOf(Array.isArray(g.originalSystems) ? g.originalSystems[0] : '') : '';
+  return { artTitle: g ? g.title.trim() : '', plat, shelf: 'ports', ...(known && !g ? { noOrigBox: true } : {}) }; };
 const catIcon = e => { const a = e && e.libraryArt && typeof e.libraryArt === 'object' ? e.libraryArt : {}; const u = a.capsule || e.artwork || ''; return typeof u === 'string' && /^https:\/\//.test(u) ? u : ''; };
 function quiver4(root, data) {
   const d = data || quiverData(root), inst = d.inst, appsDir = d.appsDir, items = d.libItems;
@@ -457,7 +463,7 @@ function quiver4(root, data) {
     if (!exe || !isProgram(exe)) continue;
     const it = byId.get(String(id)) || {}, ov = it.overrides || {}, ce = cat[String(id)] || {}; // (issue 16: the catalog's name, as Quiver shows it)
     const title = cleanPortTitle(ov.name || (it.custom && it.custom.name) || (it.local && it.local.name) || ce.name || it.slug || ce.slug || i.folder || path.basename(path.dirname(exe)));
-    const orig = catOrig(ce); if (!orig.artTitle) orig.artTitle = title; out.push({ key: String(id), title, exe, icon: typeof ov.cover === 'string' && /^https:\/\//.test(ov.cover) ? ov.cover : catIcon(ce), coverUrl: catIcon(ce), tags: Array.isArray(ce.tags) ? ce.tags.map(String).slice(0, 20) : [], ...orig, shelf: /^(emulators|tools)$/i.test(grp[0] || '') ? '' : orig.shelf });
+    const orig = catOrig(ce); if (!orig.artTitle && !orig.noOrigBox) orig.artTitle = title; out.push({ key: String(id), title, exe, icon: typeof ov.cover === 'string' && /^https:\/\//.test(ov.cover) ? ov.cover : catIcon(ce), coverUrl: catIcon(ce), tags: Array.isArray(ce.tags) ? ce.tags.map(String).slice(0, 20) : [], ...orig, shelf: 'ports' });
   }
   return out;
 }
@@ -528,7 +534,7 @@ function quiverLoose(appsDir, listed, names, grouped, cands) {
     let hit = names && (names.get(qKey(e.name)) || names.get(qBare(e.name)) || names.get(qKey(clean)));
     if (!hit && names && qKey(clean).length >= 8) { // "BreathOfTheWild-…" -> catalog/original "The Legend of Zelda: Breath of the Wild"
       for (const [k, v] of names) if (k.length > qKey(clean).length && k.endsWith(qKey(clean))) { hit = v; break; } }
-    out.push({ key: e.name, title: hit ? cleanPortTitle(hit.title) : clean, exe, icon: hit ? hit.icon : '', coverUrl: hit ? hit.coverUrl || '' : '', tags: hit ? hit.tags : [], artTitle: (hit && hit.artTitle) || clean, plat: (hit && hit.plat) || platOf(group), shelf: /^(emulators|tools)$/i.test(group) ? '' : (hit && hit.shelf) || 'ports' });
+    out.push({ key: e.name, title: hit ? cleanPortTitle(hit.title) : clean, exe, icon: hit ? hit.icon : '', coverUrl: hit ? hit.coverUrl || '' : '', tags: hit ? hit.tags : [], artTitle: hit && hit.noOrigBox ? '' : (hit && hit.artTitle) || clean, plat: (hit && hit.plat) || platOf(group), shelf: 'ports', ...(hit && hit.noOrigBox ? { noOrigBox: true } : {}) });
   }
   return out;
 }

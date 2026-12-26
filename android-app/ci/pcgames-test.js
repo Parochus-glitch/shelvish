@@ -6,7 +6,8 @@
 //   half-installed ones) and starts them through the launcher's link; Quiver 3 (apps.json beside its program) and Quiver 4
 //   (installs.json + library.json) give each installed app its program and name; games added by hand whose program is
 //   gone are left out; a saved config keeps only clean entries.
-//   The demo page as Windows with ?pcx=1: the PC shelf has the Epic game, a Custom shelf has the Quiver recomp; Play on it
+//   The demo page as Windows with ?pcx=1: the PC shelf has the Epic game, the Ports shelf has everything from Quiver
+//   (recomp, compilation, tool, emulator) beside RecompLauncher's game; Play on it
 //   goes through launch:pc by id (and back to the shelf when it closes), the Epic game says it starts through Epic;
 //   Settings → Custom games adds three programs with separate settings pages, edits one, and removes them (twice);
 //   Settings → PC games has the Epic switch.
@@ -120,13 +121,13 @@ module.exports = async function pcGamesPass({ browser, base, check, newPage }) {
     await page.waitForFunction(() => window.Shelf && Shelf._qs && Shelf._qs().g && window.Setup, null, { timeout: 90000, polling: 250 });
     await page.waitForTimeout(1500);
     const sh = await page.evaluate(() => ({ counts: Shelf.gameCounts(), tabs: [...document.querySelectorAll('#tabs > *')].map(e => e.textContent.trim()) }));
-    check('PC games (Windows): a Custom shelf (its own tab) holds the Quiver recomp; the PC shelf has one more game (Epic\'s)',
-      sh.tabs.includes('Custom') && sh.counts.custom === 1 && sh.counts.pc >= 1, JSON.stringify(sh)); // (the demo has no Steam folder: PC holds Epic's game only)
-    // to the Custom shelf (↓ walks the shelves), then Play: launch:pc by id, the launch screen, back to the shelf when it closes
+    check('PC games (Windows): a Ports shelf (its own tab) holds everything from Quiver — recomp, compilation, tool and emulator — beside RecompLauncher\'s game; nothing from Quiver is left on Custom',
+      sh.tabs.includes('Ports') && sh.counts.ports === 5 && !sh.counts.custom && sh.counts.pc >= 1, JSON.stringify(sh)); // (the demo has no Steam folder: PC holds Epic's game only)
+    // to the Ports shelf (↓ walks the shelves), then Play: launch:pc by id, the launch screen, back to the shelf when it closes
     const play = await page.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms));
       const key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
       const word = () => (document.getElementById('sysWord') || {}).textContent || '';
-      for (let i = 0; i < 20 && !/Custom/i.test(word()); i++) { key('ArrowDown'); await w(500); }
+      for (let i = 0; i < 20 && !/^Ports/i.test(word().trim()); i++) { key('ArrowDown'); await w(500); }
       const out = { shelf: word(), game: Shelf._qs().g };
       key('i'); await w(900); out.how = ((document.getElementById('dDesc') || {}).textContent || '') + ' ' + ((document.getElementById('dHow') || {}).textContent || ''); out.chips = ((document.getElementById('dChips') || {}).textContent || ''); key('i'); await w(700);
       key('Enter'); await w(1500); out.mode = Shelf.getMode(); out.launched = (window.__pcLaunched || []).slice();
@@ -159,8 +160,8 @@ module.exports = async function pcGamesPass({ browser, base, check, newPage }) {
       ['GOG', 'Ubisoft', 'EA', 'Xbox'].every((s, i) => new RegExp(s).test(st7.chips[['Lantern Keep', 'Harbor Run', 'Dust Rally', 'Lumen Garden'][i]] || '')), JSON.stringify(st7.chips));
     check('PC stores (Windows): a Ubisoft game is handed to Ubisoft Connect (Back returns); a GOG game is started by Shelvish and the shelf comes back',
       !!st7.ubi && st7.ubi.launched && /Ubisoft Connect/.test(st7.ubi.note) && st7.ubi.back === 'browse' && !!st7.gog && st7.gog.launched && st7.gog.mode === 'launch' && st7.gog.back === 'browse', JSON.stringify({ ubi: st7.ubi, gog: st7.gog }));
-    check('PC games (Windows): Play on a Custom shelf game starts it by id (launch:pc) and the shelf comes back when it closes',
-      /Custom/i.test(play.shelf) && play.game === 'Quarantine' && play.launched.includes('quiver-quarantine') && play.mode === 'launch' && play.back === 'browse', JSON.stringify(play));
+    check('PC games (Windows): Play on a Ports shelf game starts it by id (launch:pc) and the shelf comes back when it closes',
+      /^Ports/i.test(play.shelf.trim()) && play.game === 'Quarantine' && play.launched.includes('quiver-quarantine') && play.mode === 'launch' && play.back === 'browse', JSON.stringify(play));
     check('PC games (Windows): a Quiver game says where it came from (no Steam wording)', /Quiver/.test(play.how + play.chips) && !/Steam/.test(play.how), JSON.stringify({ how: play.how, chips: play.chips }));
     // Settings → Custom games: add a program (named from its file), rename it, remove it (twice); PC games has the Epic switch
     const st = await page.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms)), out = {}, key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));

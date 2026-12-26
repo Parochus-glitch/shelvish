@@ -60,18 +60,26 @@ try {
   // "group" in installs.json), and their names only in catalog.json (the library just points at the catalog's id)
   const q4g = path.join(tmp, 'Quiver4g'), apps4g = path.join(tmp, 'QuiverApps4g');
   put(path.join(q4g, 'apps-folder.json'), JSON.stringify({ path: apps4g }));
-  put(path.join(q4g, 'installs.json'), JSON.stringify({ 'github:Zelda64Recomp/Zelda64Recomp': { folder: 'Zelda64Recomp', group: 'Ports/N64', executables: ['Zelda64Recompiled.exe'] } }));
+  put(path.join(q4g, 'installs.json'), JSON.stringify({ 'github:Zelda64Recomp/Zelda64Recomp': { folder: 'Zelda64Recomp', group: 'Ports/N64', executables: ['Zelda64Recompiled.exe'] },
+    'github:Someone/HaloCollection': { folder: 'HaloCollection', group: 'Tools', executables: ['HaloCollection.exe'] },
+    'github:Someone/SaveTool': { folder: 'SaveTool', group: 'Tools', executables: ['SaveTool.exe'] } }));
   put(path.join(q4g, 'library.json'), JSON.stringify([{ id: 'github:Zelda64Recomp/Zelda64Recomp' }, { id: 'github:Someone/LibraryOnly' }])); // (added to the library, never downloaded: no installs.json entry)
   put(path.join(q4g, 'catalog.json'), JSON.stringify({ 'github:Zelda64Recomp/Zelda64Recomp': { id: 'github:Zelda64Recomp/Zelda64Recomp', slug: 'zelda-64-recompiled', name: 'Zelda 64: Recompiled', projectType: 'port', games: [{ id: 'mm', slug: 'majoras-mask', title: "The Legend of Zelda: Majora's Mask" }], consoles: ['n64'], libraryArt: { capsule: 'https://example.com/z64.jpg' }, tags: ['recomp'] },
     'github:HarbourMasters/Starship': { id: 'github:HarbourMasters/Starship', slug: 'starship', name: 'Star Fox 64 (Starship)', projectType: 'port', games: [{ id: 'sf64', slug: 'star-fox-64', title: 'Star Fox 64' }], basedOn: { console: 'n64' }, tags: [] },
-    'github:Someone/LibraryOnly': { id: 'github:Someone/LibraryOnly', slug: 'library-only', name: 'Library Only Game', projectType: 'port', games: [{ id: 'lo', slug: 'lo', title: 'Library Only' }], consoles: ['snes'], tags: [] } }));
+    'github:Someone/LibraryOnly': { id: 'github:Someone/LibraryOnly', slug: 'library-only', name: 'Library Only Game', projectType: 'port', games: [{ id: 'lo', slug: 'lo', title: 'Library Only' }], consoles: ['snes'], tags: [] },
+    'github:Someone/HaloCollection': { id: 'github:Someone/HaloCollection', slug: 'halo-collection', name: 'Halo Collection Launcher', projectType: 'launcher', games: [{ title: 'Halo: Combat Evolved' }, { title: 'Halo 2' }], consoles: ['xbox'], libraryArt: { capsule: 'https://example.com/halo-collection.jpg' }, tags: [] },
+    'github:Someone/SaveTool': { id: 'github:Someone/SaveTool', slug: 'save-tool', name: 'Save Tool', projectType: 'tool', games: [], libraryArt: { capsule: 'https://example.com/save-tool.jpg' }, tags: [] },
+    'github:Someone/LooseTool': { id: 'github:Someone/LooseTool', slug: 'loose-tool', name: 'Loose Tool', projectType: 'tool', games: [], libraryArt: { capsule: 'https://example.com/loose-tool.jpg' }, tags: [] } }));
   exe(path.join(apps4g, 'Ports', 'N64', 'Zelda64Recomp', 'Zelda64Recompiled.exe'));
   exe(path.join(apps4g, 'Ports', 'N64', 'Starship', 'Starship.exe')); // (installed after installs.json was last read)
   exe(path.join(apps4g, 'Emulators', 'ares', 'ares.exe'));
+  exe(path.join(apps4g, 'Tools', 'HaloCollection', 'HaloCollection.exe'));
+  exe(path.join(apps4g, 'Tools', 'SaveTool', 'SaveTool.exe'));
+  exe(path.join(apps4g, 'Tools', 'LooseTool', 'LooseTool.exe')); // (a tool installs.json doesn't show yet)
   const g4g = pc.quiverGames(q4g).filter(x => x.exe.includes(apps4g)), t4g = g4g.map(x => x.title).sort();
   check('Quiver 4: an app in a console group folder (Ports\\N64) is read from installs.json, with the catalog\'s name and art', g4g.some(x => x.title === 'Zelda 64: Recompiled' && /Zelda64Recompiled\.exe$/.test(x.exe) && x.icon === 'https://example.com/z64.jpg'), JSON.stringify(g4g));
   check('Quiver 4: an app its installs.json doesn\'t show yet, inside a group folder, gets the catalog\'s name, not a folder\'s', t4g.includes('Star Fox 64 (Starship)') && t4g.includes('ares'), t4g);
-  check('Quiver 4: the group folders themselves (Ports, N64, Emulators) are never taken for apps, nothing twice', !t4g.some(t => /^(Ports|N64|Emulators)$/.test(t)) && g4g.length === 3, t4g);
+  check('Quiver 4: the group folders themselves (Ports, N64, Emulators, Tools) are never taken for apps, nothing twice', !t4g.some(t => /^(Ports|N64|Emulators|Tools)$/.test(t)) && g4g.length === 6, t4g);
   // (issue 16, a fourth time) moved from Quiver 3 to Quiver 4: Settings still points at the old Quiver 3 folder (read first),
   // and Quiver 4 (in AppData) keeps using that folder's Apps. An app installed with Quiver 4 isn't in Quiver 3's apps.json,
   // so the Quiver 3 pass took it from the folder under its folder's name, and Quiver 4's entry for it (the proper name)
@@ -88,13 +96,21 @@ try {
   check('Quiver 3 moved to Quiver 4, Settings on the old folder: the Quiver 4 app has Quiver 4\'s name, not its folder\'s; the Quiver 3 one keeps its own; nothing twice',
     JSON.stringify(tm) === JSON.stringify(['Mario Kart 64 (SpaghettiKart)', 'Ship of Harkinian']), JSON.stringify(gm.map(x => [x.id, x.title])));
   // (Shelvish, Ports) the catalog names the original game/console for the cover; a library-only game stays off;
-  // emulators stay on Custom, ports go to Ports
+  // everything Quiver installed sits on Ports — compilations, tools and emulators included (Larry)
   const z64 = g4g.find(x => x.title === 'Zelda 64: Recompiled'), sf = g4g.find(x => x.title === 'Star Fox 64 (Starship)'), ares = g4g.find(x => x.title === 'ares');
+  const halo = g4g.find(x => x.title === 'Halo Collection Launcher'), saveTool = g4g.find(x => x.title === 'Save Tool'), looseTool = g4g.find(x => x.title === 'Loose Tool');
   check('Ports: a Quiver port carries its original game and console for the cover, and sits on Ports',
     z64 && z64.artTitle === "The Legend of Zelda: Majora's Mask" && z64.plat === 'n64' && z64.shelf === 'ports' && z64.coverUrl === 'https://example.com/z64.jpg' &&
     sf && sf.artTitle === 'Star Fox 64' && sf.plat === 'n64' && sf.shelf === 'ports', JSON.stringify(g4g));
-  check('Ports: a game only added to Quiver\'s library (not downloaded) is not on the shelf; an emulator stays off Ports',
-    !t4g.includes('Library Only Game') && ares && ares.shelf !== 'ports', JSON.stringify(g4g.map(x => [x.title, x.shelf])));
+  check('Ports: a game only added to Quiver\'s library (not downloaded) is not on the shelf',
+    !t4g.includes('Library Only Game'), JSON.stringify(g4g.map(x => [x.title, x.shelf])));
+  check('Ports: everything from Quiver is on Ports — compilation/launcher, listed tool, loose tool and emulator alike',
+    g4g.every(x => x.shelf === 'ports') && halo && saveTool && looseTool && ares, JSON.stringify(g4g.map(x => [x.title, x.shelf])));
+  check('Ports: a compilation/tool with no single original game keeps Quiver\'s capsule and no guessed box',
+    halo.artTitle === '' && halo.noOrigBox === true && halo.coverUrl === 'https://example.com/halo-collection.jpg' &&
+    saveTool.artTitle === '' && saveTool.noOrigBox === true && saveTool.coverUrl === 'https://example.com/save-tool.jpg' &&
+    looseTool.artTitle === '' && looseTool.noOrigBox === true && looseTool.coverUrl === 'https://example.com/loose-tool.jpg',
+    JSON.stringify([halo, saveTool, looseTool]));
   // (Shelvish) a portable Quiver 4: state in data\ beside the program, Settings pointing at the program folder
   const qp = path.join(tmp, 'QuiverPortable');
   put(path.join(qp, 'QuiverLauncher.exe'), 'x'); put(path.join(qp, 'portable.txt'), '');
